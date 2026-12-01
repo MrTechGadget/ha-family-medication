@@ -7,7 +7,7 @@ from history_archive import records
 from profile_store import ProfileStore
 from sensor_projection import public_view
 from freshness import envelope
-from command_policy import consume, Denied, action_id
+from command_policy import consume, Denied, action_id, SNOOZE_ACTIONS
 
 
 def project(engine, profile, now):
@@ -92,8 +92,18 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         for dose in engine.doses.values():
             if dose.status in ('scheduled', 'due', 'snoozed', 'waiting_for_location'):
                 actions[dose.id] = {'acknowledge': action_id('acknowledge', dose.id, len(dose.history))}
+                if dose.status == 'due':
+                    actions[dose.id].update({a: action_id(a, dose.id, len(dose.history)) for a in SNOOZE_ACTIONS})
                 if dose.status != 'scheduled':
                     actions[dose.id]['skip'] = action_id('skip', dose.id, len(dose.history))
             elif dose.status == 'taken':
                 actions[dose.id] = {'undo': action_id('undo', dose.id, len(dose.history))}
-        return {'accepted': accepted, 'view': view, 'actions': actions}
+        # Last due transition is the reminder cadence anchor, including resume.
+        reminder = None
+        for dose in engine.doses.values():
+            if dose.status == 'due':
+                reminder = dict(period=dose.period, anchor=dose.history[-1]['at'],
+                                action=actions[dose.id]['acknowledge'],
+                                snooze={a: actions[dose.id][a] for a in SNOOZE_ACTIONS})
+                break
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder}

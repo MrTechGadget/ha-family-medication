@@ -100,3 +100,42 @@ class TransportTests(unittest.TestCase):
 
     def test_native_shell_has_no_duplicate_publisher(self):
         self.assertEqual(set(native_shell_package()), {'shell_command'})
+
+    def test_all_snooze_durations_and_resume(self):
+        for minutes in (15, 30, 60):
+            with self.subTest(minutes=minutes):
+                args = dict(root=self.root / str(minutes), config_dir=self.cfg.parent, include_actions=True)
+                first = run('p1', now=self.now, **args)
+                request = first['reminder']['snooze']['snooze' + str(minutes)]
+                result = run('p1', now=self.now, request=request, user='a'*32, **args)
+                self.assertTrue(result['accepted'])
+                self.assertIsNone(result['reminder'])
+                period = result['view']['periods']['morning']
+                deadline = self.now + timedelta(minutes=minutes)
+                self.assertEqual(period['status'], 'snoozed')
+                self.assertEqual(period['resume'], deadline.isoformat())
+                self.assertFalse(run('p1', now=self.now, request=request, user='a'*32, **args)['accepted'])
+                before = run('p1', now=deadline-timedelta(seconds=1), **args)
+                self.assertIsNone(before['reminder'])
+                after = run('p1', now=deadline, **args)
+                self.assertEqual(after['reminder']['anchor'], deadline.isoformat())
+                self.assertNotEqual(after['reminder']['action'], first['reminder']['action'])
+                self.assertFalse(run('p1', now=deadline, request=first['reminder']['action'], user='a'*32, **args)['accepted'])
+                self.assertTrue(run('p1', now=deadline, request=after['reminder']['action'], user='a'*32, **args)['accepted'])
+
+    def test_snooze_rollover_does_not_resume_old_dose(self):
+        self.data['periods']['afternoon'] = ['14:15', '14:15']
+        self.write()
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
+        first = run('p1', now=self.now, **args)
+        result = run('p1', now=self.now, request=first['reminder']['snooze']['snooze60'], user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        later = run('p1', now=self.now+timedelta(minutes=60), **args)
+        self.assertEqual(later['view']['periods']['morning']['status'], 'missed')
+        self.assertEqual(later['reminder']['period'], 'afternoon')
+
+    def test_unsupported_snooze_rejected(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, now=self.now)
+        first = run('p1', **args)
+        with self.assertRaises(ValueError):
+            run('p1', request=first['reminder']['snooze']['snooze30'].replace('snooze30', 'snooze45'), user='a'*32, **args)

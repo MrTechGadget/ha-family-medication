@@ -21,7 +21,8 @@
 - [ ] Validate preview on HAOS; add durable notification markers and remaining functional actions.
 - [ ] Validate native identity limitations, production reconciliation and notification failure behavior. No custom authentication or signed tokens.
 - [ ] Resolve D04 per-period escalation delay mismatch.
-- [ ] Implement iOS actions, snooze, zone fallback, escalation and resolution.
+- [x] Synthetic timed snooze and resume using native actions.
+- [ ] Implement location snooze, zone fallback, escalation and resolution; validate native notification presentation.
 - [ ] Validate five profiles and dashboard, then station firmware.
 - [ ] Complete schematic, PCB, enclosure, BOM and assembly.
 

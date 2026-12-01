@@ -10,7 +10,7 @@ import sys
 from zoneinfo import ZoneInfo
 from sensor_projection import profile_id, PERIODS
 from runtime_coordinator import reconcile
-from command_policy import Policy, Context
+from command_policy import Policy, Context, SNOOZE_ACTIONS
 
 ROOT = Path('/config/medication_history/transport_preview')
 CONFIG = Path('/config/medication_tools')
@@ -60,8 +60,8 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
         # supplied by the automation, never copied from event data.
         if not isinstance(user, str) or not re.fullmatch(r'[0-9a-f]{32}', user):
             raise ValueError('Native user identity required')
-        if not isinstance(request, str) or not request.startswith('FM:acknowledge:'):
-            raise ValueError('Only synthetic acknowledgment supported')
+        if not isinstance(request, str) or not request.startswith(tuple('FM:' + a + ':' for a in ('acknowledge',) + SNOOZE_ACTIONS)):
+            raise ValueError('Only synthetic acknowledgment and snooze supported')
         # Preview trusts authenticated household HA users. No separate login.
         options = dict(command=request, policy=Policy(profile, frozenset({user}), frozenset(), frozenset()),
                        context=Context(user, 'phone'))
@@ -70,16 +70,7 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
                        include_actions=include_actions, **options)
     if include_actions or request is not None:
         view = result['view']
-        # Only the current due period receives a reminder. Never send historical
-        # or future reminders. Use the durable action ID as the notification tag.
-        due = next((p for p, value in view['periods'].items() if value['status'] == 'due'), None)
-        reminder = None
-        if due:
-            occurrence = json.dumps([profile, due, view['periods'][due]['due']], separators=(',', ':'))
-            action = result['actions'].get(occurrence, {}).get('acknowledge')
-            if action:
-                reminder = dict(period=due, action=action)
-        return dict(view=view, accepted=result['accepted'], reminder=reminder)
+        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'])
     return result
 
 

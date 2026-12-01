@@ -7,7 +7,7 @@ Five family members, each with independent morning and evening schedules and opt
 See [approved functional decisions](decisions.md) for D01–D26.
 - Enable each profile and period; weekday/weekend time; reminder repetition; critical-alert preference.
 - Each profile maps to a person entity, notification target and home/work/school/custom zones. Hide unconfigured destinations. Already at destination: offer timed fallback.
-- Actions: taken, undo via phone/dashboard, explicit skipped status, snooze 30/60/120 minutes, remind at configured destination. Actual iOS action visibility needs testing.
+- Actions: taken, undo via phone/dashboard, explicit skipped status, snooze 15/30/60 minutes, remind at configured destination. Actual iOS action visibility needs testing.
 - Child escalation deadline independent of snooze; default 30 minutes, one notification per occurrence; configurable parent recipients. Parent confirmation records source.
 - Dashboard: status, schedules, history, manual acknowledgment. No assumption of per-user entity confidentiality in Home Assistant.
 - Physical station brightness, dimming, one-second hold (approved), connectivity status.
