@@ -265,7 +265,7 @@ conditions:
          and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+$')
          and (trigger.id != 'phone' or
            (trigger.event.data.action | default('') is string
-           and trigger.event.data.action | default('') is match('^FM:(acknowledge|snooze30|snooze60|snooze120):')
+           and trigger.event.data.action | default('') is match('^FM:(acknowledge|snooze15|snooze30|snooze60):')
            and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
            and trigger.event.context.user_id is not none)) }}
 actions:
@@ -339,12 +339,12 @@ actions:
                     actions:
                       - action: "{{ response.reminder.action }}"
                         title: Acknowledge test
+                      - action: "{{ response.reminder.snooze.snooze15 }}"
+                        title: Snooze 15 min
                       - action: "{{ response.reminder.snooze.snooze30 }}"
                         title: Snooze 30 min
                       - action: "{{ response.reminder.snooze.snooze60 }}"
                         title: Snooze 60 min
-                      - action: "{{ response.reminder.snooze.snooze120 }}"
-                        title: Snooze 120 min
     else:
       - event: family_medication_profile_invalidated
         event_data:
