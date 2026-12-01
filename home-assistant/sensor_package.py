@@ -3,31 +3,63 @@
 import argparse
 import json
 from sensor_projection import profile_id
+from freshness import LEASE_SECONDS
 
 
 def package(profile):
     profile_id(profile)
-    # Always invalidate restored state at startup and when the coordinator
-    # explicitly signals failure. The runtime must send periodic fresh views.
-    event = 'family_medication_profile_view'
+    # Timer re-evaluates the last accepted envelope, never extends its lease.
+    # A startup/invalidation event clears attributes, including lease timestamps.
+    # A restored sensor may briefly precede startup invalidation: not authority.
+    valid = (
+        "{% set incoming = trigger.id == 'view' %}"
+        "{% set data = trigger.event.data if incoming else this.attributes %}"
+        "{% set issued = as_timestamp(data.published_at | default(none), none) %}"
+        "{% set expires = as_timestamp(data.expires_at | default(none), none) %}"
+        "{% set current = as_timestamp(now()) %}"
+        "{% set valid = trigger.id in ['view', 'tick'] and data.healthy is sameas true "
+        "and data.schema_version is integer and data.schema_version == 1 "
+        "and data.revision is integer and data.revision > 0 "
+        "and issued is not none and expires is not none "
+        "and issued <= current and current < expires "
+        "and ((expires - issued - " + str(LEASE_SECONDS) + ") | abs) < 0.00001 "
+        "and (not incoming or (data.profile == '" + profile + "' "
+        "and data.periods is mapping and data.state in ['idle', 'due', 'snoozed', 'waiting_for_location'] "
+        "and data.periods.morning is mapping and data.periods.afternoon is mapping "
+        "and data.periods.evening is mapping)) and (incoming or this.state in ['idle', 'due', 'snoozed', 'waiting_for_location']) %}"
+    )
+    # Each entity template uses the same validity predicate.
+    # On a tick retain only previously accepted state; invalid state cannot revive.
     return {'template': [{
         'triggers': [
             {'trigger': 'homeassistant', 'event': 'start', 'id': 'invalidate'},
-            {'trigger': 'event', 'event_type': event, 'event_data': {'profile': profile}, 'id': 'view'},
+            {'trigger': 'event', 'event_type': 'family_medication_profile_view',
+             'event_data': {'profile': profile}, 'id': 'view'},
             {'trigger': 'event', 'event_type': 'family_medication_profile_invalidated',
              'event_data': {'profile': profile}, 'id': 'invalidate'},
+            {'trigger': 'time_pattern', 'seconds': '/5', 'id': 'tick'},
         ],
         'sensor': [{
             'name': 'Medication ' + profile,
             'unique_id': 'family_medication_' + profile + '_v1',
-            'state': "{{ trigger.event.data.state if trigger.id == 'view' and trigger.event.data.healthy | default(false) else 'unavailable' }}",
+            # The validity expression uses this, which is available in entity templates.
+            'state': valid
+                     "{{ (trigger.event.data.state if trigger.id == 'view' else this.state) "
+                     "if valid else 'unavailable' }}",
             'attributes': {
-                'schema_version': '1',
-                'healthy': "{{ trigger.id == 'view' and trigger.event.data.healthy | default(false) }}",
-                'revision': "{{ trigger.event.data.revision if trigger.id == 'view' else none }}",
-                'morning': "{{ trigger.event.data.periods.morning if trigger.id == 'view' else {} }}",
-                'afternoon': "{{ trigger.event.data.periods.afternoon if trigger.id == 'view' else {} }}",
-                'evening': "{{ trigger.event.data.periods.evening if trigger.id == 'view' else {} }}",
+                'schema_version': '{{ 1 }}',
+                'healthy': valid + '{{ valid }}',
+                'revision': valid
+                            "{{ (trigger.event.data.revision if trigger.id == 'view' else this.attributes.revision) "
+                            "if valid else none }}",
+                **{key: valid
+                        "{{ (trigger.event.data." + key + " if trigger.id == 'view' else this.attributes." + key + ") "
+                        "if valid else none }}"
+                   for key in ('published_at', 'expires_at')},
+                **{period: valid
+                           "{{ (trigger.event.data.periods." + period + " if trigger.id == 'view' else this.attributes." + period + ") "
+                           "if valid else {} }}"
+                   for period in ('morning', 'afternoon', 'evening')},
             },
         }],
     }]}
