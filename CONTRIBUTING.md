@@ -11,3 +11,7 @@ Run `python -m unittest discover -s tests -v` and the [static repository checks]
 ## Documentation governance
 
 Every change to functionality, configuration, public interfaces or security controls must update relevant documentation and tests in the same PR. Record new approved decisions, update traceability and changelog, and distinguish reference tests from live integration evidence. Markdown remains canonical; D26 plans MkDocs Material on GitHub Pages. Never publish real household data. See [security policy](SECURITY.md).
+
+## Native-first review (D27)
+
+Favor built-in Home Assistant and ESPHome capabilities, reliable operation, maintainability and easy installation. Justify each custom runtime component by an approved functional requirement that native features cannot reasonably satisfy. Avoid new services, secrets, dependencies and enterprise-style security infrastructure for the trusted household deployment. Preserve regression tests for correctness and recovery. See [D27](docs/decisions.md) and [simplification review](docs/simplification-review.md).
