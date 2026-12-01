@@ -20,4 +20,4 @@ Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 
 ## Canonical future runtime path
 
-Use /config/medication_history/history.jsonl and history.lock, matching ProfileStore. The existing events.jsonl preview is synthetic-only and must not run concurrently with the production writer. Unify the native prune/append configuration in a runtime PR; no path or deployment behavior is changed by this documentation decision. See [backup and recovery](backup-recovery.md).
+Use /config/medication_history/history.jsonl and history.lock, matching ProfileStore. The HAOS preview now uses history.jsonl and the shared archive_lock.py implementation. Its synthetic event listener is isolated from the native history event. Do not enable the synthetic append listener with the future live runtime; archive writes must originate from validated transactions. See [backup and recovery](backup-recovery.md).

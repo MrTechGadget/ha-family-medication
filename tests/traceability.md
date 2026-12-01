@@ -24,11 +24,11 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D18 | Critical alerts default | blueprint | None specific | Schema only |
 | D19 | Generic lock screen | blueprint; sensor_projection.py | test_sensor_projection.py (projection only) | Pending notification runtime |
 | D20 | Overdue resolution alert | blueprint | None specific | Pending runtime |
-| D21 | 90-day retention; Recorder unchanged | history_archive.py; archive_bridge.py | test_history_archive.py; test_haos_preview.py | Reference; HA policy verification pending |
+| D21 | 90-day retention; Recorder unchanged | history_archive.py; archive_bridge.py | test_history_archive.py; test_haos_preview.py; test_runtime_foundation.py | Reference; HA policy verification pending |
 | D22 | HAOS target | history_package.haos.example.yaml | test_haos_preview.py | Preview only |
 | D23 | Offline recovery | recovery_reference.py; profile_store.py | test_recovery.py; test_profile_store.py; test_transition_journal.py | Reference |
 | D24 | Ambiguous physical hold rejected | state_engine.py | test_recovery.py; test_state_engine.py | Reference |
-| D25 | One read-only sensor per profile | sensor_projection.py; sensor_package.py | test_sensor_projection.py; test_configuration.py | Preview; watchdog pending |
+| D25 | One read-only sensor per profile | sensor_projection.py; sensor_package.py | test_sensor_projection.py; test_configuration.py; test_runtime_foundation.py | Preview; watchdog pending |
 | D26 | Future MkDocs site | Documentation policy | None; site build planned | Planned |
 
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).

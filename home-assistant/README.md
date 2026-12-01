@@ -54,7 +54,7 @@ JSON is valid YAML. Match the profile ID to the blueprint. Remove obsolete synth
 ### HAOS 2026.10.x development target
 
 The target installation is Home Assistant OS 2026.10.x; the blueprint remains inert.
-For synthetic archive testing only, copy `archive_bridge.py` and `history_archive.py`
+For synthetic archive testing only, copy `archive_bridge.py`, `archive_lock.py` and `history_archive.py`
 to `/config/medication_tools/` and install `history_package.haos.example.yaml` as a
 package. Do not install the File-based archive writer at the same time. To retain
 native history, keep only the `template:` section from `history_package.example.yaml`.
@@ -78,4 +78,4 @@ consumed by the inactive blueprint.
 Do not deploy this reference as a medication reminder. Ambiguous physical presses
 must be rejected without confirming either occurrence.
 
-The future canonical runtime archive is /config/medication_history/history.jsonl (history.lock). The events.jsonl example above is synthetic-only. Do not enable competing writers. See [backup and recovery](../docs/backup-recovery.md).
+The canonical runtime archive is /config/medication_history/history.jsonl (history.lock). The HAOS preview now uses the canonical path and listens only for synthetic record events. The separate File example is synthetic-only. Do not enable competing writers. See [backup and recovery](../docs/backup-recovery.md).

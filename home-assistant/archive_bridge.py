@@ -2,10 +2,9 @@
 """HAOS archive entry point. All writers must use the same advisory lock."""
 import argparse
 import base64
-import fcntl
 import json
 from pathlib import Path
-from history_archive import update
+from archive_lock import locked_update
 
 
 def run(path, payload=None):
@@ -22,9 +21,7 @@ def run(path, payload=None):
         if not required <= record.keys() or record['period'] not in ('morning','afternoon','evening'):
             raise ValueError('Invalid event')
         incoming = [record]
-    with path.with_suffix('.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        return update(path, incoming, days=90)
+    return locked_update(path, incoming)
 
 
 if __name__ == '__main__':

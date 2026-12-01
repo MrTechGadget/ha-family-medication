@@ -20,3 +20,5 @@ Future command envelope must bind profile, action, exact occurrence where applic
 Keep schema versions explicit; reject unknown versions, preserve stable blueprint input keys and document migrations. See [sensor projection](sensor-projection.md) and [state machine](state-machine.md).
 
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+The freshness reference adds `published_at` and `expires_at` to a view envelope, both UTC ISO timestamps, with a 90-second maximum lease (exactly 90 seconds in the reference). Live transport must invalidate on startup/reload and enforce expiry independently; neither timestamps nor `healthy` authorize commands.
