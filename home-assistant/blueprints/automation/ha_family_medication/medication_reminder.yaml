@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.5-dev — synthetic reminder preview
+# Version: 0.0.6-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -55,6 +55,16 @@ blueprint:
           selector:
             time: {}
           default: 08:00:00
+        morning_escalation_minutes:
+          name: Parent escalation delay override (0 uses default)
+          selector:
+            number:
+              min: 0
+              max: 720
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 0
         morning_medication_names:
           name: Optional medication names (local only)
           selector:
@@ -79,6 +89,16 @@ blueprint:
           selector:
             time: {}
           default: '13:00:00'
+        afternoon_escalation_minutes:
+          name: Parent escalation delay override (0 uses default)
+          selector:
+            number:
+              min: 0
+              max: 720
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 0
         afternoon_medication_names:
           name: Optional medication names (local only)
           selector:
@@ -103,6 +123,16 @@ blueprint:
           selector:
             time: {}
           default: '20:00:00'
+        evening_escalation_minutes:
+          name: Parent escalation delay override (0 uses default)
+          selector:
+            number:
+              min: 0
+              max: 720
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 0
         evening_medication_names:
           name: Optional medication names (local only)
           selector:
@@ -179,7 +209,7 @@ blueprint:
             boolean: {}
           default: false
         escalation_minutes:
-          name: Parent escalation delay (one notification per dose)
+          name: Default parent escalation delay (one notification per dose)
           selector:
             number:
               min: 1
@@ -254,6 +284,13 @@ variables:
   school: !input school_zone
   custom: !input custom_zones
   fallback: !input location_fallback_minutes
+  escalation_enabled: !input escalation_enabled
+  escalation_default: !input escalation_minutes
+  morning_escalation: !input morning_escalation_minutes
+  afternoon_escalation: !input afternoon_escalation_minutes
+  evening_escalation: !input evening_escalation_minutes
+  parent_targets: !input parent_notify_actions
+  display_name: !input profile_name
 triggers:
   - trigger: homeassistant
     event: start
@@ -286,10 +323,17 @@ actions:
         {% if afternoon %}{% set ns.rows = ns.rows + [('afternoon', [afternoon_weekday[:5], afternoon_weekend[:5]])] %}{% endif %}
         {% if evening %}{% set ns.rows = ns.rows + [('evening', [evening_weekday[:5], evening_weekend[:5]])] %}{% endif %}
         {{ dict(ns.rows) }}
+      parents: >-
+        {{ parent_targets.splitlines() | map('trim') | select('match', '^notify[.]mobile_app_[a-z0-9_]+$') | unique | list }}
       destinations: "{{ ([home] + work + school + custom) | unique | list }}"
       request: "{{ trigger.event.data.action if trigger.id == 'phone' else '' }}"
       user: "{{ trigger.event.context.user_id if trigger.id == 'phone' else '' }}"
   - variables:
+      escalation_delays: >-
+        {{ dict(morning=(morning_escalation | int or escalation_default | int),
+                afternoon=(afternoon_escalation | int or escalation_default | int),
+                evening=(evening_escalation | int or escalation_default | int))
+           if escalation_enabled and parents | length > 0 else {} }}
       present_zones: >-
         {% set ns = namespace(found=[]) %}
         {% set location = states(person) %}
@@ -311,7 +355,7 @@ actions:
   - action: shell_command.family_medication_native_preview
     data:
       profile: "{{ profile }}"
-      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int) | to_json | base64_encode }}"
+      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays) | to_json | base64_encode }}"
     response_variable: result
     continue_on_error: true
   - variables:
@@ -332,6 +376,20 @@ actions:
           healthy: "{{ view.healthy }}"
           published_at: "{{ view.published_at }}"
           expires_at: "{{ view.expires_at }}"
+      - if:
+          - condition: template
+            value_template: "{{ response.escalation is mapping }}"
+        then:
+          - repeat:
+              for_each: "{{ parents }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: Synthetic escalation test
+                    message: "{{ display_name }} has an unacknowledged test reminder. This is not a medication instruction."
+                    data:
+                      tag: "{{ 'FM:escalation:' ~ response.escalation.occurrence }}"
       - choose:
           - conditions:
               - condition: template
