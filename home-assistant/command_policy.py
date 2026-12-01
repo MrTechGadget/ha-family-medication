@@ -2,6 +2,7 @@
 """Native action identifiers and occurrence validation for trusted HA callers."""
 from dataclasses import dataclass
 import json
+import re
 from state_engine import instant
 from sensor_projection import PERIODS, timestamp
 
@@ -24,13 +25,17 @@ class Policy:
 SNOOZE_MINUTES = (15, 30, 60)
 SNOOZE_ACTIONS = tuple('snooze' + str(m) for m in SNOOZE_MINUTES)
 
+def location_action(action):
+    return isinstance(action, str) and re.fullmatch(r'arrive@zone\.[a-z0-9_]+', action) is not None
+
+
 def action_id(action, occurrence, generation):
     """Plain native Companion action ID; generation is the dose history length."""
-    if action not in ('acknowledge', 'skip', 'undo') + SNOOZE_ACTIONS or type(generation) is not int or generation < 0:
+    if (action not in ('acknowledge', 'skip', 'undo') + SNOOZE_ACTIONS and not location_action(action)) or type(generation) is not int or generation < 0:
         raise Denied('Invalid action')
     return 'FM:' + action + ':' + str(generation) + ':' + occurrence
 
-def consume(engine, request, policy, context, now, *, early_minutes=60, undo_minutes=15):
+def consume(engine, request, policy, context, now, *, early_minutes=60, undo_minutes=15, destinations=(), location_minutes=120):
     """Use current occurrence/history generation as the durable replay guard."""
     now = instant(now)
     if not isinstance(request, str) or len(request) > 512 or not isinstance(context, Context):
@@ -70,4 +75,9 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
         return engine.skip(profile, occurrence, now, actor, context.channel)
     if action in SNOOZE_ACTIONS:
         return engine.defer(profile, occurrence, now, int(action[6:]), actor=actor, channel=context.channel)
+    if location_action(action):
+        destination = action.split('@', 1)[1]
+        if destination not in destinations or type(location_minutes) is not int or not 1 <= location_minutes <= 720:
+            raise Denied('Destination not configured or invalid fallback')
+        return engine.defer(profile, occurrence, now, location_minutes, destination=destination, actor=actor, channel=context.channel)
     return engine.undo(profile, occurrence, now, actor, context.channel, undo_minutes)

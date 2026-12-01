@@ -29,7 +29,7 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -58,12 +58,21 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             raise ValueError('Recovery gap requires review')
         before = {r['event_id'] for r in records(engine)}
         recover(engine, profile, checkpoint, now, periods, zone, early_minutes)
+        # Reconcile reported presence with the current durable destination.
+        current_dose = engine.current(profile, now)
+        if current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
+            engine.arrive(profile, current_dose.destination, now)
         accepted = None
         if command is not None:
             if not current['revision'] or policy is None or policy.profile != profile:
                 raise Denied('Initialized profile and scoped policy required')
             accepted = consume(engine, command, policy, context, now,
-                                         early_minutes=early_minutes, undo_minutes=undo_minutes)
+                                         early_minutes=early_minutes, undo_minutes=undo_minutes,
+                                         destinations=destinations, location_minutes=location_minutes)
+        # A selection made while already at its destination resumes immediately.
+        current_dose = engine.current(profile, now)
+        if accepted and current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
+            engine.arrive(profile, current_dose.destination, now)
         projection = project(engine, profile, now)
         # Keep the latest elapsed and earliest future occurrence per period,
         # plus the current occurrence; archive all transitions before pruning.
@@ -104,6 +113,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             if dose.status == 'due':
                 reminder = dict(period=dose.period, anchor=dose.history[-1]['at'],
                                 action=actions[dose.id]['acknowledge'],
-                                snooze={a: actions[dose.id][a] for a in SNOOZE_ACTIONS})
+                                snooze={a: actions[dose.id][a] for a in SNOOZE_ACTIONS},
+                                locations={z: action_id('arrive@' + z, dose.id, len(dose.history))
+                                           for z in destinations if z not in present_zones})
                 break
         return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder}

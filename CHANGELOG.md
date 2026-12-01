@@ -75,3 +75,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic timed snooze
 - Add native 15/30/60-minute snooze actions, durable resume timestamps and actor provenance, resume-relative repeat anchor, notification clearing after acceptance and three transport tests. No additional helpers or timers. HAOS/iOS validation pending.
+
+### Synthetic native location reminders
+- Reuse existing location deferral state and fallback deadline; add configured zone actions, native person state reconciliation and four transport tests. No extra tracking or timers. HAOS/iOS validation pending.

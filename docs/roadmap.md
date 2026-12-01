@@ -22,7 +22,8 @@
 - [ ] Validate native identity limitations, production reconciliation and notification failure behavior. No custom authentication or signed tokens.
 - [ ] Resolve D04 per-period escalation delay mismatch.
 - [x] Synthetic timed snooze and resume using native actions.
-- [ ] Implement location snooze, zone fallback, escalation and resolution; validate native notification presentation.
+- [x] Synthetic location-based deferral and fallback using native person state.
+- [ ] Implement escalation and resolution; validate native notification presentation.
 - [ ] Validate five profiles and dashboard, then station firmware.
 - [ ] Complete schematic, PCB, enclosure, BOM and assembly.
 
