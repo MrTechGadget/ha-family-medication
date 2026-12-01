@@ -7,6 +7,7 @@ from history_archive import records
 from profile_store import ProfileStore
 from sensor_projection import public_view
 from freshness import envelope
+from command_policy import consume, Denied
 
 
 def project(engine, profile, now):
@@ -28,11 +29,12 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
-    in the snapshot; no HA command transport is enabled.
+    in the snapshot; no HA command transport is enabled. A trusted in-process caller may
+    submit a command; its receipt is committed with the resulting engine state.
     """
     now = instant(now)
     store = ProfileStore(root, profile)
@@ -56,6 +58,13 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             raise ValueError('Recovery gap requires review')
         before = {r['event_id'] for r in records(engine)}
         recover(engine, profile, checkpoint, now, periods, zone, early_minutes)
+        receipts = current['projection'].get('receipts', {})
+        accepted = None
+        if command is not None:
+            if not current['revision'] or policy is None or policy.profile != profile:
+                raise Denied('Initialized profile and scoped policy required')
+            accepted, receipts = consume(engine, command, policy, context, now, receipts,
+                                         early_minutes=early_minutes, undo_minutes=undo_minutes)
         projection = project(engine, profile, now)
         # Keep the latest elapsed and earliest future occurrence per period,
         # plus the current occurrence; archive all transitions before pruning.
@@ -69,10 +78,15 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         projection['engine'] = engine.dumps()
         if schedule_identity is not None:
             projection['schedule_identity'] = schedule_identity
+        if receipts or 'receipts' in current['projection']:
+            projection['receipts'] = receipts
         target = dict(version=1, profile=profile, revision=current['revision'] + 1, projection=projection)
         public_view(target)
         if projection != current['projection']:
             store.journal.prepare(target, incoming)
             store._recover()
         committed = store._snapshot()
-        return envelope(committed, now)
+        view = envelope(committed, now)
+        if command is not None:
+            return {'accepted': accepted, 'view': view}
+        return view

@@ -13,7 +13,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D07 | Undo | state_engine.py | test_state_engine.py | Reference |
 | D08 | Optional medication names | blueprint | None specific | Schema only |
 | D09 | Explicit skip | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
-| D10 | Parent confirmation | state_engine.py | None for authorization | Partial |
+| D10 | Parent confirmation | state_engine.py; command_policy.py | test_command_policy.py | Reference; live identity enforcement pending |
 | D11 | History and JSONL | history_archive.py; profile_store.py | test_history_archive.py; test_profile_store.py | Reference |
 | D12 | One blueprint per person | blueprint; sensor_package.py | test_configuration.py | Preview |
 | D13 | Early default 60 min | blueprint | None specific | Schema only |
@@ -27,7 +27,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D21 | 90-day retention; Recorder unchanged | history_archive.py; archive_bridge.py | test_history_archive.py; test_haos_preview.py; test_runtime_foundation.py | Reference; HA policy verification pending |
 | D22 | HAOS target | history_package.haos.example.yaml | test_haos_preview.py | Preview only |
 | D23 | Offline recovery | recovery_reference.py; profile_store.py | test_recovery.py; test_profile_store.py; test_transition_journal.py; test_runtime_coordinator.py; test_reconcile_transport.py | Reference |
-| D24 | Ambiguous physical hold rejected | state_engine.py | test_recovery.py; test_state_engine.py | Reference |
+| D24 | Ambiguous physical hold rejected | state_engine.py | test_recovery.py; test_state_engine.py; test_command_policy.py | Reference |
 | D25 | One read-only sensor per profile | sensor_projection.py; sensor_package.py | test_sensor_projection.py; test_configuration.py; test_runtime_foundation.py; test_runtime_coordinator.py; test_reconcile_transport.py | Preview; native expiry generated, station watchdog and live validation pending |
 | D26 | Future MkDocs site | Documentation policy | None; site build planned | Planned |
 
