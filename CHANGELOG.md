@@ -96,3 +96,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic optional medication labels
 - Enable existing opt-in label preference for personal reminders only; generic by default and no labels in bridge, sensor or archive. Add static configuration test. HAOS/iOS validation pending.
+
+### Native family dashboard preview
+- Add standard Lovelace Markdown dashboard generator with one card per profile, per-period status and scheduled time, unavailable/expired view handling, and two configuration tests. Read-only preview; HAOS rendering and dashboard actions pending.
