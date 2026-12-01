@@ -20,7 +20,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D14 | Location default 120 min | blueprint | None specific | Schema only |
 | D15 | Repeat default 15 min | blueprint | None specific | Schema only |
 | D16 | Undo default 15 min | blueprint | None specific | Schema only |
-| D17 | Immediate child skip alert | blueprint | None specific | Pending runtime |
+| D17 | Immediate child skip alert | runtime_coordinator.py; blueprint | test_reconcile_transport.py | Preview; live HAOS pending |
 | D18 | Critical alerts default | blueprint | None specific | Schema only |
 | D19 | Generic lock screen | blueprint; sensor_projection.py | test_sensor_projection.py (projection only) | Pending notification runtime |
 | D20 | Overdue resolution alert | runtime_coordinator.py; blueprint | test_reconcile_transport.py | Preview; live HAOS pending |
