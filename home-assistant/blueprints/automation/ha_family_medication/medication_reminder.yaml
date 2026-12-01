@@ -444,6 +444,21 @@ actions:
                         actions:
                           - action: "{{ response.correction.action }}"
                             title: Undo acknowledgment
+              - if:
+                  - condition: template
+                    value_template: "{{ request.startswith('FM:undo:') and response.reminder is mapping }}"
+                then:
+                  - action: "{{ notification_action }}"
+                    data:
+                      title: Synthetic medication test
+                      message: Test acknowledgment undone; reminder active again.
+                      data:
+                        tag: "{{ response.reminder.action }}"
+                        actions:
+                          - action: "{{ response.reminder.action }}"
+                            title: Acknowledge test
+                          - action: "{{ response.reminder.skip }}"
+                            title: Mark test skipped
           - conditions:
               - condition: template
                 value_template: >-
