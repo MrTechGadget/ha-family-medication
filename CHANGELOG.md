@@ -90,3 +90,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic critical alerts
 - Wire existing critical-alert preference to native iOS interruption level for reminders and parent escalation/skip alerts. Keep routine confirmations ordinary. Add static contract test and update documentation. No runtime dependencies or services.
+
+### Synthetic parent confirmation
+- Add native parent escalation confirmation action and linked HA person/user mapping, preserve actual confirming actor, reject unauthorized and obsolete actions, and add four transport tests. Native identity rendering and device delivery remain unverified.
