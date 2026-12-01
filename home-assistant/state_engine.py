@@ -26,6 +26,7 @@ class Dose:
     destination: str | None = None
     history: list = field(default_factory=list)
     resolution_notice_issued: bool = False
+    skip_notice_issued: bool = False
 
     @property
     def id(self):
