@@ -31,3 +31,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Approve D23–D24: recover latest period, record earlier missed occurrences, reject ambiguous station acknowledgments.
 - Add staged calendar recovery reference, deterministic reconciliation ordering and five recovery tests.
 - Provision per-profile recovery checkpoint; native runtime and durable outbox remain pending.
+
+### Durable transition reference
+- Add write-ahead intent prototype, replay tests and recovery protocol; native runtime remains inactive.
