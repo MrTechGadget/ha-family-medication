@@ -3,7 +3,7 @@
 import argparse
 import json
 from sensor_projection import profile_id
-from freshness import LEASE_SECONDS
+from freshness import LEASE_SECONDS, EXPIRY_POLL_SECONDS
 
 
 def package(profile):
@@ -37,7 +37,7 @@ def package(profile):
              'event_data': {'profile': profile}, 'id': 'view'},
             {'trigger': 'event', 'event_type': 'family_medication_profile_invalidated',
              'event_data': {'profile': profile}, 'id': 'invalidate'},
-            {'trigger': 'time_pattern', 'seconds': '/5', 'id': 'tick'},
+            {'trigger': 'time_pattern', 'seconds': f'/{EXPIRY_POLL_SECONDS}', 'id': 'tick'},
         ],
         'sensor': [{
             'name': 'Medication ' + profile,
