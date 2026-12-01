@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Synthetic-only reconciliation CLI; no user commands or notification effects."""
+"""Synthetic-only reconciliation and acknowledgment CLI; no notification dispatch."""
 import argparse
 import base64
 from datetime import datetime, time, timezone, timedelta
@@ -23,6 +23,8 @@ def configuration(path, *, override=None):
         raise ValueError('Configuration too large')
     cfg = json.loads(raw)
     if override is not None:
+        if not isinstance(cfg, dict) or set(override) != {'periods', 'early_minutes'}:
+            raise ValueError('Invalid schedule override')
         cfg = dict(cfg, **override)
     if not isinstance(cfg, dict) or set(cfg) != {'schema_version', 'synthetic_only', 'timezone', 'periods', 'trusted_start', 'early_minutes'}:
         raise ValueError('Invalid configuration fields')
