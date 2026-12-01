@@ -63,3 +63,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Reference command authorization
 - Add profile-scoped trusted-context policy, exact occurrence binding, time-limited command envelopes, and durable replay receipts committed with engine transitions. Add nine tests and document live identity/transport limitations. No command ingress or notification effects enabled.
+
+### Native-first direction (D27)
+- Record approved simplicity policy, close signed-token proposal without merge, and document runtime simplification priorities. No runtime behavior changes in this PR.
