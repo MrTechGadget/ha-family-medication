@@ -26,10 +26,27 @@ Status: accepted for implementation; not implemented or runtime-tested.
 
 ## Still to resolve
 
-Exact early-window default and allowed range, undo window and authorization, skip interaction and caregiver notification policy, escalation delivery failure handling, helper provisioning, and one-blueprint-per-person versus per-period architecture. Keep the existing per-period scaffold until that architecture decision is explicitly settled.
+Remaining: authorization and delivery failure handling, helper persistence/reconciliation, runtime notification integration and archive writer coordination. D12–D21 settle the configuration defaults below.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 
 ## D11 — Native history plus JSONL (approved)
 
-Use native blueprint/helper state, structured `family_medication_record` events, template sensors and Recorder, plus a local JSONL archive. Desired retention is 90 days. No custom integration required for the initial architecture. Recorder retention is global; do not automatically override the owner's settings. JSONL retention is independent. See [history design](history.md). Blueprint instance granularity remains undecided.
+Use native blueprint/helper state, structured `family_medication_record` events, template sensors and Recorder, plus a local JSONL archive. Desired retention is 90 days. No custom integration required for the initial architecture. Recorder retention is global; do not automatically override the owner's settings. JSONL retention is independent. See [history design](history.md). One instance per person is approved in D12.
+
+## Approved implementation defaults
+
+| ID | Decision | Approved behavior |
+|---|---|---|
+| D12 | Blueprint instances | One per person, all three periods. |
+| D13 | Early acknowledgment | 60 minutes by default. |
+| D14 | Location timeout | 120 minutes by default. |
+| D15 | Unanswered reminder interval | 15 minutes by default. |
+| D16 | Undo window | 15 minutes by default. |
+| D17 | Child skip | Notify configured parents immediately. |
+| D18 | Critical alerts | Enabled by default, configurable. |
+| D19 | Medication names | Hidden on lock screen by default. |
+| D20 | Overdue resolution | Notify configured parents when overdue medication is acknowledged; enabled by default. |
+| D21 | Recorder retention | Preserve existing global setting; JSONL retains 90 days. |
+
+Defaults are configurable where appropriate. Parent alerts require a configured child and caregiver recipients. Resolution after an already-issued escalation is a distinct event, not another escalation. No global Recorder setting is changed.

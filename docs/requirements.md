@@ -17,3 +17,16 @@ Optional medication names per period; no individual pill inventory, prescribing,
 
 
 D11: Native structured history plus local JSONL archive; target 90-day retention, preserving correction events and avoiding automatic changes to global Recorder settings.
+
+## Approved defaults (D12–D21)
+
+- Blueprint instances: One per person, all three periods.
+- Early acknowledgment: 60 minutes by default.
+- Location timeout: 120 minutes by default.
+- Unanswered reminder interval: 15 minutes by default.
+- Undo window: 15 minutes by default.
+- Child skip: Notify configured parents immediately.
+- Critical alerts: Enabled by default, configurable.
+- Medication names: Hidden on lock screen by default.
+- Overdue resolution: Notify configured parents when overdue medication is acknowledged; enabled by default.
+- Recorder retention: Preserve existing global setting; JSONL retains 90 days.

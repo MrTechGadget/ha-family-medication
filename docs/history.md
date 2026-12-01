@@ -8,7 +8,7 @@ Use persistent helpers for current state, a versioned event contract for history
 
 ## Native example
 
-`home-assistant/history_package.example.yaml` is a synthetic-test package with a shared latest-event sensor and queued File notification consumer. Configure File integration with a private existing directory in `allowlist_external_dirs`, filename `events.jsonl`, timestamp prefix disabled, and notify entity matching the example. Merge into an existing package configuration rather than replacing it. The sensor stores the latest record; Recorder stores changes. Ensure the sensor is not excluded. Set `recorder.purge_keep_days: 90` only if the owner approves 90 days for the entire Recorder database. Longer existing retention may retain medication data longer; backups also have separate retention. No automatic global setting changes.
+`home-assistant/history_package.example.yaml` is a synthetic-test package with a shared latest-event sensor and queued File notification consumer. Configure File integration with a private existing directory in `allowlist_external_dirs`, filename `events.jsonl`, timestamp prefix disabled, and notify entity matching the example. Merge into an existing package configuration rather than replacing it. The sensor stores the latest record; Recorder stores changes. Ensure the sensor is not excluded. D21 explicitly preserves the existing global Recorder configuration; JSONL alone provides the 90-day retention target. Longer existing retention may retain medication data longer; backups also have separate retention. No automatic global setting changes.
 
 ## Archive prototype
 

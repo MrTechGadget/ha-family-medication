@@ -25,3 +25,19 @@
 
 
 D11: verify unique history records, undo preservation, restart/replay deduplication, 90-day pruning, malformed archive preservation, Recorder inclusion, private archive path, writer/rotation coordination and observable delivery failures. Runtime tests pending.
+
+## D12–D21 runtime acceptance (pending)
+
+- Verify D12: One per person, all three periods.
+- Verify D13: 60 minutes by default.
+- Verify D14: 120 minutes by default.
+- Verify D15: 15 minutes by default.
+- Verify D16: 15 minutes by default.
+- Verify D17: Notify configured parents immediately.
+- Verify D18: Enabled by default, configurable.
+- Verify D19: Hidden on lock screen by default.
+- Verify D20: Notify configured parents when overdue medication is acknowledged; enabled by default.
+- Verify D21: Preserve existing global setting; JSONL retains 90 days.
+- Check critical alert permissions and no medication names in default notification payloads.
+- Check five instances have isolated helper entities and each handles three slots.
+- Verify resolution and skip alerts are distinct from the one-time overdue escalation and do not duplicate on replay.

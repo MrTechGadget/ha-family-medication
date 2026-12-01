@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.1-dev — inert configuration scaffold
+# Version: 0.0.2-dev — inert configuration scaffold
 blueprint:
   name: Family Medication — DEVELOPMENT SCAFFOLD (not functional)
-  description: 'Configuration schema preview only. Does not send reminders, track
-    medication, or acknowledge doses. Do not rely on this automation. Planned configuration:
-    one instance per person and medication period.'
+  description: Development configuration preview only. One instance per person, covering
+    morning, optional afternoon and evening. Does not send reminders or acknowledge
+    doses.
   domain: automation
   homeassistant:
     min_version: 2024.6.0
@@ -28,34 +28,87 @@ blueprint:
           name: iPhone notification action
           selector:
             text: {}
-    schedule:
-      name: Medication schedule (one instance per period)
-      collapsed: false
-      input:
-        period:
-          name: Period
-          selector:
-            select:
-              options:
-              - morning
-              - afternoon
-              - evening
-          default: morning
-        enabled:
-          name: Enable period
+        profile_enabled:
+          name: Enable profile
           selector:
             boolean: {}
           default: false
-        weekday_time:
+        profile_id:
+          name: Stable profile ID (matches helper package)
+          selector:
+            text: {}
+    morning_schedule:
+      name: Morning schedule
+      collapsed: false
+      input:
+        morning_enabled:
+          name: Enable morning
+          selector:
+            boolean: {}
+          default: true
+        morning_weekday_time:
           name: Weekday time
           selector:
             time: {}
           default: 08:00:00
-        weekend_time:
+        morning_weekend_time:
           name: Weekend time
           selector:
             time: {}
           default: 08:00:00
+        morning_medication_names:
+          name: Optional medication names (local only)
+          selector:
+            text: {}
+          default: ''
+    afternoon_schedule:
+      name: Afternoon schedule
+      collapsed: true
+      input:
+        afternoon_enabled:
+          name: Enable afternoon
+          selector:
+            boolean: {}
+          default: false
+        afternoon_weekday_time:
+          name: Weekday time
+          selector:
+            time: {}
+          default: '13:00:00'
+        afternoon_weekend_time:
+          name: Weekend time
+          selector:
+            time: {}
+          default: '13:00:00'
+        afternoon_medication_names:
+          name: Optional medication names (local only)
+          selector:
+            text: {}
+          default: ''
+    evening_schedule:
+      name: Evening schedule
+      collapsed: false
+      input:
+        evening_enabled:
+          name: Enable evening
+          selector:
+            boolean: {}
+          default: true
+        evening_weekday_time:
+          name: Weekday time
+          selector:
+            time: {}
+          default: '20:00:00'
+        evening_weekend_time:
+          name: Weekend time
+          selector:
+            time: {}
+          default: '20:00:00'
+        evening_medication_names:
+          name: Optional medication names (local only)
+          selector:
+            text: {}
+          default: ''
     locations:
       name: Arrival reminders
       collapsed: true
@@ -101,7 +154,7 @@ blueprint:
               step: 1
               unit_of_measurement: min
               mode: box
-          default: 60
+          default: 120
     notifications:
       name: Notifications and escalation
       collapsed: true
@@ -110,7 +163,7 @@ blueprint:
           name: Critical alerts
           selector:
             boolean: {}
-          default: false
+          default: true
         repeat_minutes:
           name: Repeat interval (0 disables)
           selector:
@@ -120,7 +173,7 @@ blueprint:
               step: 1
               unit_of_measurement: min
               mode: box
-          default: 30
+          default: 15
         escalation_enabled:
           name: Parent escalation
           selector:
@@ -142,6 +195,45 @@ blueprint:
             text:
               multiline: true
           default: ''
+        show_medication_names:
+          name: Show medication names on lock screen
+          selector:
+            boolean: {}
+          default: false
+        notify_parents_on_skip:
+          name: Notify configured parents immediately on skip
+          selector:
+            boolean: {}
+          default: true
+        notify_parents_on_resolution:
+          name: Notify parents when an overdue dose is acknowledged
+          selector:
+            boolean: {}
+          default: true
+    acknowledgment:
+      name: Acknowledgment
+      collapsed: true
+      input:
+        early_minutes:
+          name: Early acknowledgment window
+          selector:
+            number:
+              min: 0
+              max: 240
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 60
+        undo_minutes:
+          name: Undo window
+          selector:
+            number:
+              min: 0
+              max: 120
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 15
 trigger:
 - platform: event
   event_type: ha_family_medication_scaffold_preview

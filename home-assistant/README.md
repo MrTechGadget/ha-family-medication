@@ -11,7 +11,7 @@ Third-party material retains its own license. See the [project licensing policy]
 
 ## Blueprint installation and updates
 
-**Development only:** the [blueprint scaffold](blueprints/automation/ha_family_medication/medication_reminder.yaml) previews the configuration UI; its condition is always false and it cannot send reminders. Do not use it for medication management. No helpers or firmware are implemented yet.
+**Development only:** the [blueprint scaffold](blueprints/automation/ha_family_medication/medication_reminder.yaml) previews the configuration UI; its condition is always false and it cannot send reminders. Do not use it for medication management. A helper package generator is available for development; runtime wiring and firmware are pending.
 
 For local UI inspection, copy `blueprints/automation/ha_family_medication/medication_reminder.yaml` into `/config/blueprints/automation/ha_family_medication/medication_reminder.yaml`, then reload automations. Open Settings → Automations & scenes → Blueprints and create a disabled test automation. The minimum schema version is 2024.6.0 (input sections); actual supported runtime versions will be established by testing.
 
@@ -19,7 +19,7 @@ For local UI inspection, copy `blueprints/automation/ha_family_medication/medica
 
 After the repository is published and a tested release exists, import the canonical GitHub file URL using Settings → Automations & scenes → Blueprints → Import Blueprint. Provide a My Home Assistant import badge in the root README at release. Set `blueprint.source_url` to the actual stable canonical file URL at publication; do not use a guessed owner or URL. Keep the public file path stable. The development scaffold must not be advertised as ready to use.
 
-Create one automation instance per enabled person/period (up to 15), selecting the person's entity, iPhone notification action, schedule, zones and escalation preferences. A shared state/acknowledgment interface must coordinate the five physical buttons and all instances. Persistent helpers must be provisioned separately; a blueprint import does not create them. Document helper setup and migration before releasing.
+Create one automation instance per person (five for this family), selecting the person's entity, iPhone notification action, three period schedules, zones and escalation preferences. The previous inert per-period scaffold is incompatible: recreate preview instances only; no production data migration is required. A shared state/acknowledgment interface must coordinate the five physical buttons and all instances. Persistent helpers must be provisioned separately; a blueprint import does not create them. Document helper setup and migration before releasing.
 
 ### Upgrade policy
 
@@ -40,3 +40,13 @@ Architecture approved (D11): native blueprint/helpers, structured sensors and Re
 ## History development
 
 See [history design](../docs/history.md) for the native example package, JSONL utility and 90-day retention policy. Neither package nor blueprint has been runtime-tested.
+
+## Development helper provisioning
+
+Generate a package for each stable opaque profile ID on a development machine:
+
+```bash
+python home-assistant/helper_package.py p1 > medication_p1.local.yaml
+```
+
+Output is JSON syntax, which is valid YAML. Use a separate file per profile in the existing HA packages configuration. Match the blueprint profile ID to the generated package. Do not overwrite existing helper definitions or reset state. Three slots each have status, occurrence, destination, actor, source, timestamps and notice markers. No `initial` values are set, allowing native restore behavior. Fresh or inconsistent helper states must be treated as uninitialized until reconciled. This generator does not create live entities automatically or configure a working automation. Helper updates are not atomic; runtime reconciliation, unique event IDs, and crash behavior remain to be designed and tested. Local timestamps require DST testing. Actual profile IDs and packages stay local.

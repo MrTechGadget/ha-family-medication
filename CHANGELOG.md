@@ -18,3 +18,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 ### History development
 - Adopt native history plus JSONL (D11), 90-day retention.
 - Add reference archive utility, escalation event recording, synthetic HA package and tests.
+
+### Per-person configuration and helper provisioning
+- Adopt D12–D21, replace inert per-period schema with per-person schema, and add development helper generator and tests. Preserve Recorder configuration.
