@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Synthetic testing only. Do not enable alongside the File example.
+# Synthetic testing only. Do not enable alongside the File example or live runtime.
 shell_command:
   family_medication_archive_append: >-
-    python3 /config/medication_tools/archive_bridge.py /config/medication_history/events.jsonl --event {{ record | to_json | base64_encode }}
+    python3 /config/medication_tools/archive_bridge.py /config/medication_history/history.jsonl --event {{ record | to_json | base64_encode }}
   family_medication_archive_prune: >-
-    python3 /config/medication_tools/archive_bridge.py /config/medication_history/events.jsonl
+    python3 /config/medication_tools/archive_bridge.py /config/medication_history/history.jsonl
 automation:
   - id: family_medication_archive_haos
     alias: Family medication archive HAOS preview
@@ -12,7 +12,7 @@ automation:
     max: 100
     triggers:
       - trigger: event
-        event_type: family_medication_record
+        event_type: family_medication_synthetic_record
         id: record
       - trigger: time
         at: '03:30:00'
