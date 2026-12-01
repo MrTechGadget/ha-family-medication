@@ -59,7 +59,7 @@ def parse(request, policy, context, now):
         if context.principal not in policy.stations or action != 'acknowledge':
             raise Denied('Station not authorized')
         hold = request['hold_seconds']
-        if type(hold) not in (int, float) or not 1 <= hold <= 60 or request['occurrence'] is not None:
+        if type(hold) not in (int, float) or not 1 <= hold <= 60 or request['occurrence'] is None:
             raise Denied('Invalid station hold or target')
         ttl = STATION_TTL
     else:
@@ -67,21 +67,21 @@ def parse(request, policy, context, now):
             raise Denied('Principal not authorized')
         if action not in ('acknowledge', 'skip', 'undo') or request['hold_seconds'] is not None:
             raise Denied('Invalid action or hold')
-        occurrence = request['occurrence']
-        try:
-            if not isinstance(occurrence, str) or len(occurrence) > 256:
-                raise ValueError()
-            parts = json.loads(occurrence)
-            if not isinstance(parts, list) or len(parts) != 3:
-                raise ValueError()
-            profile, period, due = parts
-            if profile != policy.profile or period not in PERIODS or due != timestamp(due):
-                raise ValueError()
-            if occurrence != json.dumps(parts, separators=(',', ':')):
-                raise ValueError()
-        except (ValueError, TypeError, OverflowError):
-            raise Denied('Invalid occurrence') from None
         ttl = COMMAND_TTL
+    occurrence = request['occurrence']
+    try:
+        if not isinstance(occurrence, str) or len(occurrence) > 256:
+            raise ValueError()
+        parts = json.loads(occurrence)
+        if not isinstance(parts, list) or len(parts) != 3:
+            raise ValueError()
+        profile, period, due = parts
+        if profile != policy.profile or period not in PERIODS or due != timestamp(due):
+            raise ValueError()
+        if occurrence != json.dumps(parts, separators=(',', ':')):
+            raise ValueError()
+    except (ValueError, TypeError, OverflowError):
+        raise Denied('Invalid occurrence') from None
     try:
         issued = datetime.fromisoformat(request['issued_at'])
         issued = instant(issued)
@@ -124,7 +124,7 @@ def consume(engine, request, policy, context, now, receipts, *, early_minutes=60
     target = request['occurrence']
     if context.channel == 'station':
         eligible = engine.eligible(profile, now, early_minutes)
-        target = eligible[0] if len(eligible) == 1 else None
+        target = eligible[0] if len(eligible) == 1 and eligible[0] == target else None
     actor = profile if context.channel == 'station' else context.principal
     accepted = False
     if target is not None:
