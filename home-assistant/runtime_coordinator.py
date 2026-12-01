@@ -7,7 +7,7 @@ from history_archive import records
 from profile_store import ProfileStore
 from sensor_projection import public_view
 from freshness import envelope
-from command_policy import consume, Denied
+from command_policy import consume, Denied, action_id
 
 
 def project(engine, profile, now):
@@ -34,7 +34,7 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
 
     Retain histories of active occurrences in a private engine field embedded
     in the snapshot; no HA command transport is enabled. A trusted in-process caller may
-    submit a command; its receipt is committed with the resulting engine state.
+    submit an occurrence-specific action; the resulting history invalidates old actions.
     """
     now = instant(now)
     store = ProfileStore(root, profile)
@@ -58,12 +58,11 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             raise ValueError('Recovery gap requires review')
         before = {r['event_id'] for r in records(engine)}
         recover(engine, profile, checkpoint, now, periods, zone, early_minutes)
-        receipts = current['projection'].get('receipts', {})
         accepted = None
         if command is not None:
             if not current['revision'] or policy is None or policy.profile != profile:
                 raise Denied('Initialized profile and scoped policy required')
-            accepted, receipts = consume(engine, command, policy, context, now, receipts,
+            accepted = consume(engine, command, policy, context, now,
                                          early_minutes=early_minutes, undo_minutes=undo_minutes)
         projection = project(engine, profile, now)
         # Keep the latest elapsed and earliest future occurrence per period,
@@ -78,8 +77,6 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         projection['engine'] = engine.dumps()
         if schedule_identity is not None:
             projection['schedule_identity'] = schedule_identity
-        if receipts or 'receipts' in current['projection']:
-            projection['receipts'] = receipts
         target = dict(version=1, profile=profile, revision=current['revision'] + 1, projection=projection)
         public_view(target)
         if projection != current['projection']:
@@ -87,6 +84,14 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             store._recover()
         committed = store._snapshot()
         view = envelope(committed, now)
+        # Generate action identifiers from durable occurrence state, not sensor data.
+        # Keep them separate from the public sensor view.
+        actions = {}
+        for dose in engine.doses.values():
+            if dose.status in ('scheduled', 'due', 'snoozed', 'waiting_for_location'):
+                actions[dose.id] = action_id('acknowledge', dose.id, len(dose.history))
+            elif dose.status == 'taken':
+                actions[dose.id] = action_id('undo', dose.id, len(dose.history))
         if command is not None:
-            return {'accepted': accepted, 'view': view}
+            return {'accepted': accepted, 'view': view, 'actions': actions}
         return view
