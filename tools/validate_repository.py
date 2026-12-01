@@ -67,7 +67,7 @@ def validate():
         require(not any(part in ('.storage', '.esphome', 'medication_history') for part in rel.parts),
                 f'private runtime data tracked: {rel}')
         require(not (path.name == 'secrets.yaml' or path.name == '.env' or
-                     path.name.startswith('.env.') or path.name.endswith(('.jsonl', '.local.yaml', '.local.yml'))),
+                     path.name.startswith('.env.') or path.name.endswith(('.jsonl', '.local.yaml', '.local.yml', '.local.json'))),
                 f'private configuration tracked: {rel}')
         if path.suffix in ('.py', '.yaml', '.yml') and rel.parts[0] in ('home-assistant', 'tests', 'tools', '.github', 'esphome'):
             require('SPDX-License-Identifier: GPL-3.0-or-later' in '\n'.join(path.read_text(encoding='utf-8').splitlines()[:4]),
