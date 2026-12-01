@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.8-dev — synthetic reminder preview
+# Version: 0.0.9-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -294,6 +294,7 @@ variables:
   skip_notice_enabled: !input notify_parents_on_skip
   undo_window: !input undo_minutes
   display_name: !input profile_name
+  critical: !input critical_alerts
 triggers:
   - trigger: homeassistant
     event: start
@@ -320,6 +321,7 @@ conditions:
 actions:
   - variables:
       result: {}
+      reminder_push: "{{ {'interruption-level': 'critical' if critical else 'active'} }}"
       periods: >-
         {% set ns = namespace(rows=[]) %}
         {% if morning %}{% set ns.rows = ns.rows + [('morning', [morning_weekday[:5], morning_weekend[:5]])] %}{% endif %}
@@ -393,6 +395,7 @@ actions:
                     message: "{{ display_name }} has an unacknowledged test reminder. This is not a medication instruction."
                     data:
                       tag: "{{ 'FM:escalation:' ~ response.escalation.occurrence }}"
+                      push: "{{ reminder_push }}"
       - if:
           - condition: template
             value_template: "{{ response.resolution is mapping }}"
@@ -421,6 +424,7 @@ actions:
                     message: "{{ display_name }} explicitly marked the {{ response.skipped.period }} test reminder skipped. This is not medication advice."
                     data:
                       tag: "{{ 'FM:escalation:' ~ response.skipped.occurrence }}"
+                      push: "{{ reminder_push }}"
       - choose:
           - conditions:
               - condition: template
@@ -454,6 +458,7 @@ actions:
                       message: Test acknowledgment undone; reminder active again.
                       data:
                         tag: "{{ response.reminder.action }}"
+                        push: "{{ reminder_push }}"
                         actions:
                           - action: "{{ response.reminder.action }}"
                             title: Acknowledge test
@@ -475,6 +480,7 @@ actions:
                   message: Test reminder only — not a medication instruction.
                   data:
                     tag: "{{ response.reminder.action }}"
+                    push: "{{ reminder_push }}"
                     actions: >-
                       {% set ns = namespace(rows=[
                         dict(action=response.reminder.action, title='Acknowledge test'),
