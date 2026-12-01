@@ -71,3 +71,7 @@ D11: verify unique history records, undo preservation, restart/replay deduplicat
 - Verify archive and snapshot replay republish the current view without duplicate history.
 
 D26: before website deployment, verify strict MkDocs build, navigation, license notices, version labels and absence of private data.
+
+- For D25, publish a valid synthetic 90-second lease, verify a timer tick retains rather than renews expiry, stop publication and confirm state and attributes clear at expiry (allow normal 30-second polling latency). Test malformed, expired and future-dated envelopes, startup invalidation and reload; verify the station independently fails closed.
+
+- Verify the 30-second heartbeat and polling targets, 90-second original lease, and planned one-second local station watchdog. Verify disconnect fails closed on detection and timer ticks or replays do not extend the original deadline. Measure actual HA scheduling latency; user actions must not wait for polling.
