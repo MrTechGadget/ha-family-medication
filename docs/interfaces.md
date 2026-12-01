@@ -23,4 +23,6 @@ Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 
 The freshness reference adds `published_at` and `expires_at` to a view envelope, both UTC ISO timestamps, with a 90-second maximum lease (exactly 90 seconds in the reference). Live transport must invalidate on startup/reload and enforce expiry independently; neither timestamps nor `healthy` authorize commands.
 
-The generated native sensor preview retains the original published_at and expires_at attributes only while the view passes lease validation. It reevaluates every five seconds, never extends the lease on a tick and clears stale attributes. Live integration and station watchdog validation remain pending.
+The generated native sensor preview retains the original published_at and expires_at attributes only while the view passes lease validation. It reevaluates every 30 seconds, never extends the lease on a tick and clears stale attributes. Live integration and station watchdog validation remain pending.
+
+Timing defaults are centralized in freshness.py. Heartbeat target: 30 seconds; HA polling: 30 seconds; planned local station watchdog check: one second. These constants do not activate the coordinator or firmware.
