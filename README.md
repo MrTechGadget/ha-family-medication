@@ -1,5 +1,7 @@
 # HA Family Medication
 
+[![CI](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/ci.yml)
+
 Open-source project for family medication reminders using Home Assistant, actionable iOS notifications and an ESPHome five-button station.
 
 **Status:** development / pre-alpha. A tested reference state engine exists; no working automation or firmware yet. This is an acknowledgment aid, not a medical device or proof of ingestion. Follow prescribed schedules; never infer that a missed dose should be taken or doubled.
@@ -13,6 +15,8 @@ Open-source project for family medication reminders using Home Assistant, action
 - Persistent state, separate dose identities and synchronized dashboard, phone and station.
 
 ## Project layout
+- [Documentation index](docs/README.md)
+- [Security policy](SECURITY.md)
 - [Requirements](docs/requirements.md)
 - [Approved functional decisions](docs/decisions.md)
 - [Architecture and state model](docs/architecture.md)
@@ -40,3 +44,5 @@ See the [Home Assistant installation and upgrade guide](home-assistant/README.md
 
 
 History architecture approved: durable local state, one read-only sensor per profile (D25), structured events and Recorder plus JSONL, with 90-day retention target. See [history design](docs/history.md).
+
+Documentation website planned: MkDocs Material on GitHub Pages (D26); not deployed yet.
