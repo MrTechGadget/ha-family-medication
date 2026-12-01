@@ -8,8 +8,11 @@
 - [x] GitHub CI foundation and branch ruleset (owner configured).
 
 ## Next: runtime
-- [ ] Unify archive path/lock and retention scheduling; validate HAOS.
-- [ ] Implement sensor freshness watchdog, engine-to-slot conversion and serialized shell-command coordinator.
+- [x] Unify reference archive path/lock and retention preview.
+- [ ] Validate archive maintenance on HAOS.
+- [x] Reference freshness lease and native sensor expiry preview.
+- [ ] Validate native expiry on HAOS; implement independent station watchdog.
+- [ ] Implement engine-to-slot conversion and serialized shell-command coordinator.
 - [ ] Implement authorization, command validation, startup/scheduled reconciliation and notification effect handling.
 - [ ] Resolve D04 per-period escalation delay mismatch.
 - [ ] Implement iOS actions, snooze, zone fallback, escalation and resolution.
