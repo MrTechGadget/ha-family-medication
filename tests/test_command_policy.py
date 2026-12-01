@@ -56,17 +56,27 @@ class CommandTests(unittest.TestCase):
             self.submit(self.request(occurrence=self.morning.replace('p1', 'p2')))
         self.assertFalse(self.submit(self.request(generation=0))['accepted'])
 
+    def test_short_station_hold(self):
+        with self.assertRaises(Denied):
+            self.submit(context=Context('station1', 'station', 0.5))
+
+    def test_private_action_ids(self):
+        result = self.call(include_actions=True)
+        self.assertEqual(result['actions'][self.morning]['acknowledge'], self.request())
+        self.assertNotIn('actions', result['view'])
+        self.assertTrue(self.submit(result['actions'][self.morning]['acknowledge'])['accepted'])
+
     def test_station_ambiguity(self):
-        self.assertFalse(self.submit(context=Context('station1', 'station'))['accepted'])
+        self.assertFalse(self.submit(context=Context('station1', 'station', 1))['accepted'])
 
     def test_station_wrong_target(self):
         later = self.now.replace(hour=13, minute=0)
-        self.assertFalse(self.submit(self.request(), Context('station1', 'station'), later)['accepted'])
+        self.assertFalse(self.submit(self.request(), Context('station1', 'station', 1), later)['accepted'])
 
     def test_station_valid_target(self):
         later = self.now.replace(hour=13, minute=0)
         request = self.request(occurrence=self.afternoon, generation=1)
-        self.assertTrue(self.submit(request, Context('station1', 'station'), later)['accepted'])
+        self.assertTrue(self.submit(request, Context('station1', 'station', 1), later)['accepted'])
 
     def test_undo_does_not_enable_replay(self):
         self.assertTrue(self.submit()['accepted'])
