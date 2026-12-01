@@ -16,7 +16,8 @@
 - [x] Synthetic shell-command transport and single-publisher automation preview.
 - [ ] Validate HAOS response rendering, timeout and publication ordering; implement production schedule migration and longer recovery handling.
 - [x] Reference command policy, occurrence binding and durable replay receipts.
-- [ ] Implement and validate trusted HA identity adapter, command ingress, production reconciliation and notification effect handling.
+- [x] Reference recipient-bound notification action issuance and verification.
+- [ ] Validate trusted HA identity provenance, token compatibility and secret lifecycle; implement command ingress, production reconciliation and notification effect handling.
 - [ ] Resolve D04 per-period escalation delay mismatch.
 - [ ] Implement iOS actions, snooze, zone fallback, escalation and resolution.
 - [ ] Validate five profiles and dashboard, then station firmware.
