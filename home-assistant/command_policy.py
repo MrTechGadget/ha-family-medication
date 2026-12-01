@@ -21,9 +21,12 @@ class Policy:
     caregivers: frozenset
     stations: frozenset
 
+SNOOZE_MINUTES = (30, 60, 120)
+SNOOZE_ACTIONS = tuple('snooze' + str(m) for m in SNOOZE_MINUTES)
+
 def action_id(action, occurrence, generation):
     """Plain native Companion action ID; generation is the dose history length."""
-    if action not in ('acknowledge', 'skip', 'undo') or type(generation) is not int or generation < 0:
+    if action not in ('acknowledge', 'skip', 'undo') + SNOOZE_ACTIONS or type(generation) is not int or generation < 0:
         raise Denied('Invalid action')
     return 'FM:' + action + ':' + str(generation) + ':' + occurrence
 
@@ -65,4 +68,6 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
         return engine.acknowledge(profile, occurrence, now, actor, context.channel, early_minutes)
     if action == 'skip':
         return engine.skip(profile, occurrence, now, actor, context.channel)
+    if action in SNOOZE_ACTIONS:
+        return engine.defer(profile, occurrence, now, int(action[6:]), actor=actor, channel=context.channel)
     return engine.undo(profile, occurrence, now, actor, context.channel, undo_minutes)
