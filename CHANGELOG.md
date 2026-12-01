@@ -60,3 +60,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic reconciliation transport
 - Add fixed-profile shell-command bridge and generated single-mode HA automation for startup and 30-second reconciliation. Persist private schedule identity, reject unknown changes and recovery gaps over seven days in the preview, isolate synthetic storage, and add six tests. Live HAOS validation remains pending.
+
+### Reference command authorization
+- Add profile-scoped trusted-context policy, exact occurrence binding, time-limited command envelopes, and durable replay receipts committed with engine transitions. Add nine tests and document live identity/transport limitations. No command ingress or notification effects enabled.
