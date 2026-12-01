@@ -46,3 +46,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Documentation governance
 - Record D26 (future MkDocs Material site), reconcile D25 documentation, add security/privacy, interface/state machine, backup/release and traceability documentation. Add baseline documentation checks to existing CI. No live runtime or site deployment changes.
+
+### Runtime foundation
+- Share archive lock implementation across profile commits and maintenance, align HAOS preview path, and isolate its synthetic event listener. Add a reference 90-second sensor freshness envelope and six tests; live sensor expiry and station watchdog remain pending.
