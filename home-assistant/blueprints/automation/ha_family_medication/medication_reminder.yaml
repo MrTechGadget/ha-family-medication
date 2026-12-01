@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.9-dev — synthetic reminder preview
+# Version: 0.0.10-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -218,6 +218,14 @@ blueprint:
               unit_of_measurement: min
               mode: box
           default: 30
+        caregiver_people:
+          name: Parent or caregiver person entities (linked to HA users)
+          selector:
+            entity:
+              filter:
+              - domain: person
+              multiple: true
+          default: []
         parent_notify_actions:
           name: Parent notification actions, one per line
           selector:
@@ -290,6 +298,7 @@ variables:
   afternoon_escalation: !input afternoon_escalation_minutes
   evening_escalation: !input evening_escalation_minutes
   parent_targets: !input parent_notify_actions
+  caregiver_people: !input caregiver_people
   resolution_enabled: !input notify_parents_on_resolution
   skip_notice_enabled: !input notify_parents_on_skip
   undo_window: !input undo_minutes
@@ -315,7 +324,7 @@ conditions:
          and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+$')
          and (trigger.id != 'phone' or
            (trigger.event.data.action | default('') is string
-           and trigger.event.data.action | default('') is match('^FM:(acknowledge|skip|undo|snooze15|snooze30|snooze60|arrive@zone[.][a-z0-9_]+):')
+           and trigger.event.data.action | default('') is match('^FM:(acknowledge|parent_ack|skip|undo|snooze15|snooze30|snooze60|arrive@zone[.][a-z0-9_]+):')
            and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
            and trigger.event.context.user_id is not none)) }}
 actions:
@@ -330,6 +339,8 @@ actions:
         {{ dict(ns.rows) }}
       parents: >-
         {{ parent_targets.splitlines() | map('trim') | select('match', '^notify[.]mobile_app_[a-z0-9_]+$') | unique | list }}
+      member_ids: "{{ [state_attr(person, 'user_id')] if state_attr(person, 'user_id') else [] }}"
+      caregiver_ids: "{{ caregiver_people | map('state_attr', 'user_id') | reject('none') | unique | list }}"
       destinations: "{{ ([home] + work + school + custom) | unique | list }}"
       request: "{{ trigger.event.data.action if trigger.id == 'phone' else '' }}"
       user: "{{ trigger.event.context.user_id if trigger.id == 'phone' else '' }}"
@@ -360,7 +371,7 @@ actions:
   - action: shell_command.family_medication_native_preview
     data:
       profile: "{{ profile }}"
-      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0), skip_notice_enabled=(skip_notice_enabled and parents | length > 0), undo_minutes=undo_window | int) | to_json | base64_encode }}"
+      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0), skip_notice_enabled=(skip_notice_enabled and parents | length > 0), undo_minutes=undo_window | int, member_ids=member_ids, caregiver_ids=caregiver_ids) | to_json | base64_encode }}"
     response_variable: result
     continue_on_error: true
   - variables:
@@ -396,6 +407,8 @@ actions:
                     data:
                       tag: "{{ 'FM:escalation:' ~ response.escalation.occurrence }}"
                       push: "{{ reminder_push }}"
+                      actions: >-
+                        {{ [dict(action=response.escalation.action, title='Confirm test acknowledgment')] if caregiver_ids | length > 0 else [] }}
       - if:
           - condition: template
             value_template: "{{ response.resolution is mapping }}"
@@ -430,14 +443,31 @@ actions:
               - condition: template
                 value_template: "{{ trigger.id == 'phone' and response.accepted is sameas true }}"
             sequence:
-              - action: "{{ notification_action }}"
-                data:
-                  message: clear_notification
-                  data:
-                    tag: "{{ ('FM:undo:' if request.startswith('FM:undo:') else 'FM:acknowledge:') ~ request.split(':', 2)[2] }}"
               - if:
                   - condition: template
-                    value_template: "{{ response.correction is mapping }}"
+                    value_template: "{{ not request.startswith('FM:parent_ack:') or response.clear_tag is string }}"
+                then:
+                  - action: "{{ notification_action }}"
+                    data:
+                      message: clear_notification
+                      data:
+                        tag: "{{ response.clear_tag if request.startswith('FM:parent_ack:') else ('FM:undo:' if request.startswith('FM:undo:') else 'FM:acknowledge:') ~ request.split(':', 2)[2] }}"
+              - if:
+                  - condition: template
+                    value_template: "{{ request.startswith('FM:parent_ack:') and response.resolution is not mapping }}"
+                then:
+                  - repeat:
+                      for_each: "{{ parents }}"
+                      sequence:
+                        - action: "{{ repeat.item }}"
+                          continue_on_error: true
+                          data:
+                            message: clear_notification
+                            data:
+                              tag: "{{ 'FM:escalation:' ~ request.split(':', 3)[3] }}"
+              - if:
+                  - condition: template
+                    value_template: "{{ response.correction is mapping and not request.startswith('FM:parent_ack:') }}"
                 then:
                   - action: "{{ notification_action }}"
                     data:

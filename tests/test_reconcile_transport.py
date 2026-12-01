@@ -327,3 +327,43 @@ class TransportTests(unittest.TestCase):
                                  request=accepted['correction']['action'], user='a'*32, **args)
                     self.assertFalse(result['accepted'])
                     self.assertEqual(result['view']['periods']['morning']['status'], 'taken')
+
+    def test_parent_confirmation_records_actor_and_resolves(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30}, resolution_enabled=True,
+                    member_ids=['a'*32], caregiver_ids=['b'*32])
+        first = run('p1', now=self.now, **args)
+        result = run('p1', now=self.now, request=first['escalation']['action'], user='b'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertEqual(result['clear_tag'], first['reminder']['action'])
+        self.assertIsNotNone(result['resolution'])
+        slot = ProfileStore(self.root, 'p1').read()['projection']['slots']['morning']
+        self.assertEqual(slot['actor'], 'b'*32)
+        self.assertEqual(slot['source'], 'phone')
+        self.assertFalse(run('p1', now=self.now, request=first['escalation']['action'], user='b'*32, **args)['accepted'])
+
+    def test_parent_confirmation_survives_deferral_but_not_undo(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30}, member_ids=['a'*32], caregiver_ids=['b'*32])
+        first = run('p1', now=self.now, **args)
+        run('p1', now=self.now, request=first['reminder']['snooze']['snooze15'], user='a'*32, **args)
+        accepted = run('p1', now=self.now, request=first['escalation']['action'], user='b'*32, **args)
+        self.assertTrue(accepted['accepted'])
+        self.assertTrue(run('p1', now=self.now, request=accepted['correction']['action'], user='b'*32, **args)['accepted'])
+        self.assertFalse(run('p1', now=self.now, request=first['escalation']['action'], user='b'*32, **args)['accepted'])
+
+    def test_parent_confirmation_requires_configured_caregiver(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30}, member_ids=['a'*32], caregiver_ids=['b'*32])
+        first = run('p1', now=self.now, **args)
+        for user in ('a'*32, 'c'*32):
+            with self.assertRaises(ValueError):
+                run('p1', now=self.now, request=first['escalation']['action'], user=user, **args)
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now, request=first['reminder']['action'], user='c'*32, **args)
+
+    def test_parent_confirmation_rejects_unlinked_profile(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=[])
+        first = run('p1', now=self.now, **args)
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now, request=first['reminder']['action'], user='a'*32, **args)

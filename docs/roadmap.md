@@ -19,6 +19,7 @@
 - [ ] Simplify runtime installation per D27; connect native action identifiers and existing HA context.
 - [x] Synthetic native blueprint with scheduled test reminders and acknowledgment.
 - [ ] Validate preview on HAOS; add durable notification markers and remaining functional actions.
+- [x] Synthetic parent confirmation and native person-to-user authorization mapping.
 - [ ] Validate native identity limitations, production reconciliation and notification failure behavior. No custom authentication or signed tokens.
 - [x] D04 per-period escalation delay overrides in synthetic blueprint.
 - [x] Synthetic timed snooze and resume using native actions.
