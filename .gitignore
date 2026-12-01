@@ -13,3 +13,6 @@ __pycache__/
 medication_history/
 *.jsonl
 .history-*
+
+# Private runtime configuration
+*.local.json

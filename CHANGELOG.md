@@ -57,3 +57,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Runtime reconciliation preview
 - Add serialized engine reconciliation, private active occurrence persistence, sanitized freshness envelope and seven tests. Update deferred firmware connectivity policy. No live commands, firmware or notification dispatch.
+
+### Synthetic reconciliation transport
+- Add fixed-profile shell-command bridge and generated single-mode HA automation for startup and 30-second reconciliation. Persist private schedule identity, reject unknown changes and recovery gaps over seven days in the preview, isolate synthetic storage, and add six tests. Live HAOS validation remains pending.

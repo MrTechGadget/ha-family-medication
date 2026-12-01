@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
+from reconcile_bridge import run, configuration
+from reconcile_package import package
+from profile_store import ProfileStore
+
+
+class TransportTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / 'state'
+        self.cfg = Path(temp.name) / 'p1.local.json'
+        self.now = datetime.now(timezone.utc).replace(hour=14, minute=0, second=0, microsecond=0)
+        self.data = dict(schema_version=1, synthetic_only=True, timezone='UTC',
+                         periods={'morning': ['07:00', '07:00']},
+                         trusted_start=self.now.replace(hour=6).isoformat(), early_minutes=60)
+        self.write()
+
+    def write(self):
+        self.cfg.write_text(json.dumps(self.data))
+
+    def invoke(self):
+        return run('p1', root=self.root, config_dir=self.cfg.parent, now=self.now)
+
+    def test_roundtrip(self):
+        view = self.invoke()
+        self.assertEqual(view['periods']['morning']['status'], 'due')
+        self.assertNotIn('schedule_identity', view)
+        self.assertEqual(view, self.invoke())
+
+    def test_changed_schedule_rejected(self):
+        self.invoke()
+        self.data['periods']['morning'] = ['08:00', '08:00']
+        self.write()
+        with self.assertRaises(ValueError):
+            self.invoke()
+        self.assertEqual(ProfileStore(self.root, 'p1').read()['revision'], 1)
+
+    def test_unknown_history_gap_rejected(self):
+        self.data['trusted_start'] = (self.now - timedelta(days=8)).isoformat()
+        self.write()
+        with self.assertRaises(ValueError):
+            self.invoke()
+        self.assertEqual(ProfileStore(self.root, 'p1').read()['revision'], 0)
+
+    def test_synthetic_opt_in_required(self):
+        self.data['synthetic_only'] = False
+        self.write()
+        with self.assertRaises(ValueError):
+            self.invoke()
+
+    def test_invalid_profile_and_schedule(self):
+        with self.assertRaises(ValueError):
+            package('../p')
+        self.data['periods']['morning'] = ['07:00; touch x', '07:00']
+        self.write()
+        with self.assertRaises(ValueError):
+            configuration(self.cfg)
+
+    def test_fixed_command_and_serial_automation(self):
+        config = package('p1')
+        self.assertEqual(config['shell_command']['family_medication_preview_p1'],
+                         'python3 /config/medication_tools/reconcile_bridge.py p1')
+        automation = config['automation'][0]
+        self.assertEqual(automation['mode'], 'single')
+        self.assertIn(dict(trigger='time_pattern', seconds='/30', id='heartbeat'), automation['triggers'])
+        self.assertEqual(automation['actions'][-1]['else'][0]['event'], 'family_medication_profile_invalidated')
+        self.assertEqual(automation['actions'][-1]['then'][0]['event_data']['profile'], 'p1')
+        self.assertNotIn('engine', automation['actions'][-1]['then'][0]['event_data'])

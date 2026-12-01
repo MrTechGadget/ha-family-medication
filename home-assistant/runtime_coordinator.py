@@ -28,7 +28,7 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -41,6 +41,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         current = store._snapshot()
         if current['revision']:
             prior = current['projection']
+            if prior.get('schedule_identity') != schedule_identity:
+                raise ValueError('Historical schedule identity mismatch')
             engine = Engine.loads(prior['engine'])
             checkpoint = datetime.fromisoformat(prior['checkpoint'])
             if project(engine, profile, checkpoint) != {k: prior[k] for k in ('checkpoint', 'slots')}:
@@ -50,6 +52,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 raise ValueError('Trusted initial checkpoint required')
             checkpoint = instant(trusted_start)
             engine = Engine()
+        if max_gap is not None and now - checkpoint > max_gap:
+            raise ValueError('Recovery gap requires review')
         before = {r['event_id'] for r in records(engine)}
         recover(engine, profile, checkpoint, now, periods, zone, early_minutes)
         projection = project(engine, profile, now)
@@ -63,6 +67,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 keep.add(future[0].id)
         engine.doses = {k: d for k, d in engine.doses.items() if k in keep}
         projection['engine'] = engine.dumps()
+        if schedule_identity is not None:
+            projection['schedule_identity'] = schedule_identity
         target = dict(version=1, profile=profile, revision=current['revision'] + 1, projection=projection)
         public_view(target)
         if projection != current['projection']:
