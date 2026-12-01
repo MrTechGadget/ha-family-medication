@@ -1,7 +1,7 @@
 # Durable profile state (reference implementation)
 
 The file-backed snapshot retains the most recently accepted projection even
-after the pending intent is removed. Native helpers are a recoverable view,
+after the pending intent is removed. Native profile sensors are a recoverable view,
 not the authority for accepted acknowledgments. Home Assistant remains the
 system coordinator; there is no external server, HACS or custom integration.
 
@@ -12,10 +12,10 @@ has advanced it. Archive append precedes the snapshot write. A pending
 intent is replayed before a new read or write; a matching already-committed
 snapshot is accepted idempotently.
 
-The next adapter must project the snapshot into native helpers, verify readback
-and update the recovery checkpoint last. Do not dispatch confirmation or turn
-the station green based on a failed or stale projection. This commit does not
-implement helper projection, actor authorization, schedule reconciliation or
+The next adapter must publish a validated read-only profile sensor view, withhold
+confirmation until verified, and keep the checkpoint in the durable snapshot. Do not dispatch confirmation or turn
+the station green based on a failed or stale projection. The store does not
+implement native sensor transport, actor authorization, schedule reconciliation or
 notification dispatch. The projection is an opaque mapping; the caller must
 validate all fields. Never use this prototype for live medication reminders.
 
