@@ -29,7 +29,7 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -86,12 +86,14 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         view = envelope(committed, now)
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
+        if command is None and not include_actions:
+            return view
         actions = {}
         for dose in engine.doses.values():
             if dose.status in ('scheduled', 'due', 'snoozed', 'waiting_for_location'):
-                actions[dose.id] = action_id('acknowledge', dose.id, len(dose.history))
+                actions[dose.id] = {'acknowledge': action_id('acknowledge', dose.id, len(dose.history))}
+                if dose.status != 'scheduled':
+                    actions[dose.id]['skip'] = action_id('skip', dose.id, len(dose.history))
             elif dose.status == 'taken':
-                actions[dose.id] = action_id('undo', dose.id, len(dose.history))
-        if command is not None:
-            return {'accepted': accepted, 'view': view, 'actions': actions}
-        return view
+                actions[dose.id] = {'undo': action_id('undo', dose.id, len(dose.history))}
+        return {'accepted': accepted, 'view': view, 'actions': actions}
