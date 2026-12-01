@@ -12,6 +12,7 @@ class Denied(ValueError):
 class Context:
     principal: str
     channel: str
+    hold_seconds: float = 0
 
 @dataclass(frozen=True)
 class Policy:
@@ -36,6 +37,8 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
     try:
         prefix, action, generation, occurrence = request.split(':', 3)
         parts = json.loads(occurrence)
+        if not isinstance(parts, list) or len(parts) != 3:
+            raise ValueError()
         profile, period, due = parts
         if prefix != 'FM' or profile != policy.profile or period not in PERIODS or timestamp(due) != due:
             raise ValueError()
@@ -43,8 +46,10 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
             raise ValueError()
     except (ValueError, TypeError, OverflowError):
         raise Denied('Invalid action identifier') from None
+    if type(early_minutes) is not int or not 0 <= early_minutes <= 240 or type(undo_minutes) is not int or not 0 <= undo_minutes <= 240:
+        raise Denied('Invalid timing configuration')
     if context.channel == 'station':
-        if context.principal not in policy.stations or action != 'acknowledge':
+        if context.principal not in policy.stations or action != 'acknowledge' or not 1 <= context.hold_seconds <= 60:
             raise Denied('Station not authorized')
     elif context.channel not in ('phone', 'dashboard') or context.principal not in (policy.members | policy.caregivers):
         raise Denied('User not authorized')
