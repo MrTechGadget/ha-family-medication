@@ -4,6 +4,23 @@
 - [Approved functional decisions](decisions.md)
 - [Architecture](architecture.md)
 - [Roadmap](roadmap.md)
+- [State machine](state-machine.md)
+- [Interfaces](interfaces.md)
+- [History](history.md)
+- [Durable profile store](profile-store.md)
+- [Transition protocol](transition-protocol.md)
+- [Sensor projection](sensor-projection.md)
+- [Threat model](threat-model.md)
+- [Privacy](privacy.md)
+- [Backup and recovery](backup-recovery.md)
+- [Release checklist](release-checklist.md)
+- [Security reporting](../SECURITY.md)
+- [HA development guide](../home-assistant/README.md)
+- [Acceptance tests](../tests/acceptance.md)
+- [Decision traceability](../tests/traceability.md)
+- [HAOS validation](../tests/haos-validation.md)
+
+D26 plans a future MkDocs Material site on GitHub Pages. Markdown here remains canonical; no site is deployed yet.
 
 ## Licensing
 
