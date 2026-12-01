@@ -102,7 +102,7 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(set(native_shell_package()), {'shell_command'})
 
     def test_all_snooze_durations_and_resume(self):
-        for minutes in (30, 60, 120):
+        for minutes in (15, 30, 60):
             with self.subTest(minutes=minutes):
                 args = dict(root=self.root / str(minutes), config_dir=self.cfg.parent, include_actions=True)
                 first = run('p1', now=self.now, **args)
@@ -128,9 +128,9 @@ class TransportTests(unittest.TestCase):
         self.write()
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
         first = run('p1', now=self.now, **args)
-        result = run('p1', now=self.now, request=first['reminder']['snooze']['snooze120'], user='a'*32, **args)
+        result = run('p1', now=self.now, request=first['reminder']['snooze']['snooze60'], user='a'*32, **args)
         self.assertTrue(result['accepted'])
-        later = run('p1', now=self.now+timedelta(minutes=120), **args)
+        later = run('p1', now=self.now+timedelta(minutes=60), **args)
         self.assertEqual(later['view']['periods']['morning']['status'], 'missed')
         self.assertEqual(later['reminder']['period'], 'afternoon')
 
