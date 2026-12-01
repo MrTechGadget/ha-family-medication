@@ -261,7 +261,260 @@ triggers:
 conditions:
   - condition: template
     value_template: >-
-      {{ enabled and profile is match('^[a-z][a-z0-9_]{0,23})
+      {{ enabled and profile is match('^[a-z][a-z0-9_]{0,23}
+         and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+
+         and (trigger.id != 'phone' or
+           (trigger.event.data.action | default('') is string
+           and trigger.event.data.action | default('') is match('^FM:acknowledge:[0-9]+:')
+           and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
+           and trigger.event.context.user_id is not none)) }}
+actions:
+  - variables:
+      result: {}
+      response: {}
+      periods: >-
+        {% set ns = namespace(rows=[]) %}
+        {% if morning %}{% set ns.rows = ns.rows + [('morning', [morning_weekday[:5], morning_weekend[:5]])] %}{% endif %}
+        {% if afternoon %}{% set ns.rows = ns.rows + [('afternoon', [afternoon_weekday[:5], afternoon_weekend[:5]])] %}{% endif %}
+        {% if evening %}{% set ns.rows = ns.rows + [('evening', [evening_weekday[:5], evening_weekend[:5]])] %}{% endif %}
+        {{ dict(ns.rows) }}
+      request: "{{ trigger.event.data.action if trigger.id == 'phone' else none }}"
+      user: "{{ trigger.event.context.user_id if trigger.id == 'phone' else none }}"
+  - if:
+      - condition: trigger
+        id: startup
+    then:
+      - event: family_medication_profile_invalidated
+        event_data:
+          profile: "{{ profile }}"
+  - action: shell_command.family_medication_native_preview
+    data:
+      profile: "{{ profile }}"
+      payload: "{{ dict(action=request, user=user, periods=periods, early_minutes=early | int) | to_json | base64_encode }}"
+    response_variable: result
+    continue_on_error: true
+  - variables:
+      response: "{{ result.stdout | from_json({}) if result is mapping and result.returncode | default(-1) == 0 and result.stdout is string else {} }}"
+  - variables:
+      view: "{{ response.view | default({}) }}"
+  - if:
+      - condition: template
+        value_template: "{{ view is mapping and view.profile | default('') == profile and view.healthy | default(false) is sameas true and as_timestamp(view.expires_at | default(none), 0) > as_timestamp(now()) }}"
+    then:
+      - event: family_medication_profile_view
+        event_data:
+          profile: "{{ profile }}"
+          schema_version: "{{ view.schema_version }}"
+          revision: "{{ view.revision }}"
+          state: "{{ view.state }}"
+          periods: "{{ view.periods }}"
+          healthy: "{{ view.healthy }}"
+          published_at: "{{ view.published_at }}"
+          expires_at: "{{ view.expires_at }}"
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.id == 'phone' and response.accepted is sameas true }}"
+            sequence:
+              - action: "{{ notification_action }}"
+                data:
+                  message: clear_notification
+                  data:
+                    tag: "{{ request }}"
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ trigger.id in ['startup', 'tick'] and response.reminder is mapping
+                     and (trigger.id == 'startup' or
+                       (now().second < 30 and
+                        (as_timestamp(now()) - as_timestamp(view.periods[response.reminder.period].due)) >= 0
+                        and (((as_timestamp(now()) - as_timestamp(view.periods[response.reminder.period].due)) / 60) | int) % ([repeat | int, 1] | max) == 0
+                        and (repeat | int > 0 or
+                          as_timestamp(now()) - as_timestamp(view.periods[response.reminder.period].due) < 60))) }}
+            sequence:
+              - action: "{{ notification_action }}"
+                data:
+                  title: Synthetic medication test
+                  message: Test reminder only — not a medication instruction.
+                  data:
+                    tag: "{{ response.reminder.action }}"
+                    actions:
+                      - action: "{{ response.reminder.action }}"
+                        title: Acknowledge test
+    else:
+      - event: family_medication_profile_invalidated
+        event_data:
+          profile: "{{ profile }}"
+mode: queued
+max: 10
+)
+         and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+)
+         and (trigger.id != 'phone' or
+           (trigger.event.data.action | default('') is string
+           and trigger.event.data.action | default('') is match('^FM:acknowledge:[0-9]+:')
+           and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
+           and trigger.event.context.user_id is not none)) }}
+actions:
+  - variables:
+      result: {}
+      response: {}
+      periods: >-
+        {% set ns = namespace(rows=[]) %}
+        {% if morning %}{% set ns.rows = ns.rows + [('morning', [morning_weekday[:5], morning_weekend[:5]])] %}{% endif %}
+        {% if afternoon %}{% set ns.rows = ns.rows + [('afternoon', [afternoon_weekday[:5], afternoon_weekend[:5]])] %}{% endif %}
+        {% if evening %}{% set ns.rows = ns.rows + [('evening', [evening_weekday[:5], evening_weekend[:5]])] %}{% endif %}
+        {{ dict(ns.rows) }}
+      request: "{{ trigger.event.data.action if trigger.id == 'phone' else none }}"
+      user: "{{ trigger.event.context.user_id if trigger.id == 'phone' else none }}"
+  - if:
+      - condition: trigger
+        id: startup
+    then:
+      - event: family_medication_profile_invalidated
+        event_data:
+          profile: "{{ profile }}"
+  - action: shell_command.family_medication_native_preview
+    data:
+      profile: "{{ profile }}"
+      payload: "{{ dict(action=request, user=user, periods=periods, early_minutes=early | int) | to_json | base64_encode }}"
+    response_variable: result
+    continue_on_error: true
+  - variables:
+      response: "{{ result.stdout | from_json({}) if result is mapping and result.returncode | default(-1) == 0 and result.stdout is string else {} }}"
+      view: "{{ response.view | default({}) }}"
+  - if:
+      - condition: template
+        value_template: "{{ view is mapping and view.profile | default('') == profile and view.healthy | default(false) is sameas true and as_timestamp(view.expires_at | default(none), 0) > as_timestamp(now()) }}"
+    then:
+      - event: family_medication_profile_view
+        event_data:
+          profile: "{{ profile }}"
+          schema_version: "{{ view.schema_version }}"
+          revision: "{{ view.revision }}"
+          state: "{{ view.state }}"
+          periods: "{{ view.periods }}"
+          healthy: "{{ view.healthy }}"
+          published_at: "{{ view.published_at }}"
+          expires_at: "{{ view.expires_at }}"
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.id == 'phone' and response.accepted is sameas true }}"
+            sequence:
+              - action: "{{ notification_action }}"
+                data:
+                  message: clear_notification
+                  data:
+                    tag: "{{ request }}"
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ trigger.id in ['startup', 'tick'] and response.reminder is mapping
+                     and (trigger.id == 'startup' or
+                       (now().second < 30 and
+                        (now().minute % ([repeat | int, 1] | max) == 0)
+                        and (repeat | int > 0 or
+                          as_timestamp(now()) - as_timestamp(view.periods[response.reminder.period].due) < 60))) }}
+            sequence:
+              - action: "{{ notification_action }}"
+                data:
+                  title: Synthetic medication test
+                  message: Test reminder only — not a medication instruction.
+                  data:
+                    tag: "{{ response.reminder.action }}"
+                    actions:
+                      - action: "{{ response.reminder.action }}"
+                        title: Acknowledge test
+    else:
+      - event: family_medication_profile_invalidated
+        event_data:
+          profile: "{{ profile }}"
+mode: queued
+max: 10
+)
+         and (trigger.id != 'phone' or
+           (trigger.event.data.action | default('') is string
+           and trigger.event.data.action | default('') is match('^FM:acknowledge:[0-9]+:')
+           and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
+           and trigger.event.context.user_id is not none)) }}
+actions:
+  - variables:
+      result: {}
+      response: {}
+      periods: >-
+        {% set ns = namespace(rows=[]) %}
+        {% if morning %}{% set ns.rows = ns.rows + [('morning', [morning_weekday[:5], morning_weekend[:5]])] %}{% endif %}
+        {% if afternoon %}{% set ns.rows = ns.rows + [('afternoon', [afternoon_weekday[:5], afternoon_weekend[:5]])] %}{% endif %}
+        {% if evening %}{% set ns.rows = ns.rows + [('evening', [evening_weekday[:5], evening_weekend[:5]])] %}{% endif %}
+        {{ dict(ns.rows) }}
+      request: "{{ trigger.event.data.action if trigger.id == 'phone' else none }}"
+      user: "{{ trigger.event.context.user_id if trigger.id == 'phone' else none }}"
+  - if:
+      - condition: trigger
+        id: startup
+    then:
+      - event: family_medication_profile_invalidated
+        event_data:
+          profile: "{{ profile }}"
+  - action: shell_command.family_medication_native_preview
+    data:
+      profile: "{{ profile }}"
+      payload: "{{ dict(action=request, user=user, periods=periods, early_minutes=early | int) | to_json | base64_encode }}"
+    response_variable: result
+    continue_on_error: true
+  - variables:
+      response: "{{ result.stdout | from_json({}) if result is mapping and result.returncode | default(-1) == 0 and result.stdout is string else {} }}"
+      view: "{{ response.view | default({}) }}"
+  - if:
+      - condition: template
+        value_template: "{{ view is mapping and view.profile | default('') == profile and view.healthy | default(false) is sameas true and as_timestamp(view.expires_at | default(none), 0) > as_timestamp(now()) }}"
+    then:
+      - event: family_medication_profile_view
+        event_data:
+          profile: "{{ profile }}"
+          schema_version: "{{ view.schema_version }}"
+          revision: "{{ view.revision }}"
+          state: "{{ view.state }}"
+          periods: "{{ view.periods }}"
+          healthy: "{{ view.healthy }}"
+          published_at: "{{ view.published_at }}"
+          expires_at: "{{ view.expires_at }}"
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.id == 'phone' and response.accepted is sameas true }}"
+            sequence:
+              - action: "{{ notification_action }}"
+                data:
+                  message: clear_notification
+                  data:
+                    tag: "{{ request }}"
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ trigger.id in ['startup', 'tick'] and response.reminder is mapping
+                     and (trigger.id == 'startup' or
+                       (now().second < 30 and
+                        (now().minute % ([repeat | int, 1] | max) == 0)
+                        and (repeat | int > 0 or
+                          as_timestamp(now()) - as_timestamp(view.periods[response.reminder.period].due) < 60))) }}
+            sequence:
+              - action: "{{ notification_action }}"
+                data:
+                  title: Synthetic medication test
+                  message: Test reminder only — not a medication instruction.
+                  data:
+                    tag: "{{ response.reminder.action }}"
+                    actions:
+                      - action: "{{ response.reminder.action }}"
+                        title: Acknowledge test
+    else:
+      - event: family_medication_profile_invalidated
+        event_data:
+          profile: "{{ profile }}"
+mode: queued
+max: 10
+)
          and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+)
          and (trigger.id != 'phone' or
            (trigger.event.data.action | default('') is string
