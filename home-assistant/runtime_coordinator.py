@@ -69,6 +69,10 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             accepted = consume(engine, command, policy, context, now,
                                          early_minutes=early_minutes, undo_minutes=undo_minutes,
                                          destinations=destinations, location_minutes=location_minutes)
+        # A selection made while already at its destination resumes immediately.
+        current_dose = engine.current(profile, now)
+        if accepted and current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
+            engine.arrive(profile, current_dose.destination, now)
         projection = project(engine, profile, now)
         # Keep the latest elapsed and earliest future occurrence per period,
         # plus the current occurrence; archive all transitions before pruning.
