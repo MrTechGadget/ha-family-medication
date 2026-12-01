@@ -2,6 +2,7 @@
 
 ## 0.0.1-dev — Unreleased
 
+- Record ten approved functional decisions, update acceptance tests and set the inert blueprint escalation default to 30 minutes.
 - Establish native Home Assistant blueprint path and grouped configuration schema.
 - Add inert UI scaffold, not a working reminder automation.
 - Document import, re-import, compatibility and migration policy.

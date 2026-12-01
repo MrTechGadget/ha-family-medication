@@ -13,15 +13,17 @@ flowchart TD
 Home Assistant is authoritative. Proposed native blueprint/packages with per-period helpers; evaluate whether native persistence adequately supports outstanding historical doses before selecting implementation. No HACS or external database required as a design goal, not a verified capability.
 
 ## State model
-Each profile/period/scheduled occurrence has a unique dose ID, due timestamp, status, next reminder timestamp, escalation deadline, optional destination and acknowledgment metadata (time, actor where verifiable, channel). Keep historical missed doses distinct from new doses. Restore state on restart and reconcile overdue deadlines without replaying duplicate alerts. Use local timezone and test DST.
+Each profile/period/scheduled occurrence has a unique dose ID, due timestamp, status, next reminder timestamp, escalation deadline, optional destination, persistent escalation-issued marker, correction history and acknowledgment metadata (time, actor where verifiable, channel). Keep historical missed doses distinct from new doses. Restore state on restart and reconcile overdue deadlines without replaying duplicate alerts. Use local timezone and test DST.
 
-States: disabled, scheduled, due, snoozed, waiting for location, overdue, acknowledged, missed. Escalation is independent of snooze. Define configurable expiry policy; do not automatically suggest taking late doses. Acknowledgment is idempotent and must target the correct occurrence. Reject stale or mismatched notification actions. Validate sender where platform metadata supports it; otherwise document limits. Use unique notification tags per occurrence; clear on acknowledgment where supported.
+States: disabled, scheduled, due, snoozed, waiting for location, overdue, acknowledged, missed, skipped. Escalation is independent of snooze. Mark an unresolved previous period missed when the next enabled period becomes due; do not automatically suggest taking late doses. Acknowledgment is idempotent and must target the correct occurrence. Reject stale or mismatched notification actions. Validate sender where platform metadata supports it; otherwise document limits. Use unique notification tags per occurrence; clear on acknowledgment where supported.
 
-Physical button: acknowledge only a single eligible, unambiguous occurrence. If multiple are eligible, do not guess; indicate ambiguity and require phone/dashboard selection. Duplicate presses are harmless. Confirm green only after Home Assistant accepts the action. On disconnect or stale data show fault, not green; do not replay offline presses automatically.
+Physical button: require a one-second hold; allow configurable early acknowledgment and acknowledge only a single eligible, unambiguous occurrence. If multiple are eligible, do not guess; indicate ambiguity and require phone/dashboard selection. Duplicate presses are harmless. Confirm green only after Home Assistant accepts the action. On disconnect or stale data show fault, not green; do not replay offline presses automatically.
 
 Location: trigger on arrival of the assigned person at selected zone; reconcile current location after restart; use configurable timed fallback if already there or tracking unavailable. Presence is best effort.
 
-Parent alerts describe lack of acknowledgment, not proven missed ingestion. Parent actions may resend, snooze parent alerts, open dashboard or confirm only with actual knowledge. Protect private information in notifications, logs and backups. Dashboard visibility is not authorization.
+Parent alerts describe lack of acknowledgment, not proven missed ingestion. Send one escalation per occurrence, default 30 minutes after due time, independent of snooze. Parents may open the dashboard or confirm with actual knowledge; record source. Undo through phone/dashboard must target the original occurrence and retain correction history. Explicit skips remain separate from missed doses. Protect private information in notifications, logs and backups. Dashboard visibility is not authorization.
+
+See [approved functional decisions](decisions.md) for detailed guardrails and unresolved implementation choices.
 
 ## Blueprint distribution contract
 

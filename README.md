@@ -14,6 +14,7 @@ Open-source project for family medication reminders using Home Assistant, action
 
 ## Project layout
 - [Requirements](docs/requirements.md)
+- [Approved functional decisions](docs/decisions.md)
 - [Architecture and state model](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
 - [Hardware concept](hardware/README.md)

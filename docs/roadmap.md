@@ -8,4 +8,6 @@
 - [ ] Implement virtual button interface and ESPHome firmware.
 - [ ] Prototype five-button station, verify electrical design, create PCB and enclosure.
 - [ ] Exercise acceptance tests, privacy review and installation instructions.
-- [ ] Choose license and publish initial release.
+- [x] Choose strong copyleft licenses.
+- [x] Approve ten functional design decisions ([decision record](decisions.md)).
+- [ ] Resolve remaining implementation details and publish initial release.

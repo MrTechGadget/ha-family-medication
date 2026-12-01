@@ -1,6 +1,7 @@
 # Documentation
 
 - [Requirements](requirements.md)
+- [Approved functional decisions](decisions.md)
 - [Architecture](architecture.md)
 - [Roadmap](roadmap.md)
 

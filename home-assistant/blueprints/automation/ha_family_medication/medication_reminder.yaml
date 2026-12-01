@@ -127,7 +127,7 @@ blueprint:
             boolean: {}
           default: false
         escalation_minutes:
-          name: Parent escalation delay
+          name: Parent escalation delay (one notification per dose)
           selector:
             number:
               min: 1
@@ -135,7 +135,7 @@ blueprint:
               step: 1
               unit_of_measurement: min
               mode: box
-          default: 60
+          default: 30
         parent_notify_actions:
           name: Parent notification actions, one per line
           selector:
