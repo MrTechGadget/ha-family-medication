@@ -1,6 +1,6 @@
 # Durable transition protocol (development proposal)
 
-The native per-person blueprint remains the coordinator; helpers are the
+The native per-person blueprint remains the coordinator; the read-only profile sensor is the
 current-state projection, and the JSONL archive retains 90 days. The new
 reference journal demonstrates a write-ahead intent without adding HACS or a
 custom integration. The runtime adapter has not been implemented.
@@ -10,24 +10,23 @@ custom integration. The runtime adapter has not been implemented.
 1. Serialize operations per profile; recover any pending intent before accepting
    another command. Validate actor, occurrence, schedule and current state.
 2. Compute the new projection and immutable history events. Persist the intent
-   with a unique transaction ID and stable event IDs before any helper mutation.
+   with a unique transaction ID and stable event IDs before any state mutation.
 3. Append events using the existing locked archive writer. Replay must deduplicate
    identical events and reject conflicting event IDs.
-4. Apply the complete helper projection idempotently, updating the recovery
-   checkpoint last. Verify the projection before reporting success.
+4. Persist the complete private snapshot including the checkpoint. Publish the
+   read-only view only after durable acceptance; verify before confirmation.
 5. Remove the pending intent only after both callbacks accept the operation.
 6. Publish native history events and notification effects through a future
    runtime adapter. Notification dispatch is not transactional with iOS.
 
 The prototype fsyncs the journal file and containing directory on Linux. HA
-helper service completion is not proof that HA has persisted state to disk.
-Runtime recovery must verify restored helpers against a retained durable
-projection before clearing or accepting new transitions. The reference journal
+sensor restoration is not proof of current durable state. Runtime recovery must
+republish and verify the retained durable projection before allowing confirmation. The reference journal
 alone does not guarantee this across power loss. All callers must serialize
 per-profile access; this module does not acquire locks itself.
 
-A failed archive append must block acknowledgment confirmation; a partially
-updated projection must be recovered before accepting another operation.
+A failed archive append must block acknowledgment confirmation; a failed or stale
+projection must be recovered before accepting another operation.
 The system must surface errors and avoid displaying a false green indicator.
 A corrupt journal is preserved for investigation, never silently discarded.
 
