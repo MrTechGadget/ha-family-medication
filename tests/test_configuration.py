@@ -27,3 +27,19 @@ class PackageTests(unittest.TestCase):
         for invalid in ('', '../p', 'P1', 'a-b', 'a'*25):
             with self.assertRaises(ValueError):
                 package(invalid)
+
+    def test_expiry_trigger_and_lease_fields(self):
+        config = package('p1')['template'][0]
+        self.assertIn(dict(trigger='time_pattern', seconds='/5', id='tick'), config['triggers'])
+        attrs = config['sensor'][0]['attributes']
+        self.assertIn('published_at', attrs)
+        self.assertIn('expires_at', attrs)
+        self.assertIn('current < expires', attrs['healthy'])
+        self.assertIn('issued <= current', attrs['healthy'])
+
+    def test_expiry_cannot_renew_timestamp(self):
+        sensor = package('p1')['template'][0]['sensor'][0]
+        self.assertIn('else this.attributes.expires_at', sensor['attributes']['expires_at'])
+        self.assertIn('else none', sensor['attributes']['expires_at'])
+        self.assertIn("else 'unavailable'", sensor['state'])
+        self.assertIn("trigger.id in ['view', 'tick']", sensor['state'])
