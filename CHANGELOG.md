@@ -84,3 +84,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic overdue resolution
 - Add durable once-per-occurrence resolution marker and native parent notification update after acknowledgment of an escalated reminder. Three transport tests; no new helper or service. Delivery and tag replacement remain unverified on HAOS/iOS.
+
+### Synthetic skip and undo
+- Wire native skip and phone correction actions, configurable undo window, durable immediate parent skip notice, and four transport tests. Preserve original history and reject stale actions. Dashboard and HAOS/iOS validation pending.

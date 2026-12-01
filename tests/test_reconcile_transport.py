@@ -275,3 +275,55 @@ class TransportTests(unittest.TestCase):
         self.assertTrue(result['accepted'])
         self.assertIsNone(result['resolution'])
         self.assertIsNone(run('p1', now=self.now, **dict(args, resolution_enabled=True))['resolution'])
+
+    def test_skip_notifies_once_and_stops_reminders(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    skip_notice_enabled=True, escalation_delays={'morning': 30})
+        first = run('p1', now=self.now, **args)
+        action = first['reminder']['skip']
+        result = run('p1', now=self.now, request=action, user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertEqual(result['view']['periods']['morning']['status'], 'skipped')
+        self.assertEqual(result['skipped']['period'], 'morning')
+        self.assertIsNone(result['reminder'])
+        self.assertIsNone(result['correction'])
+        duplicate = run('p1', now=self.now, request=action, user='a'*32, **args)
+        self.assertFalse(duplicate['accepted'])
+        self.assertIsNone(duplicate['skipped'])
+        self.assertIsNone(run('p1', now=self.now+timedelta(minutes=10), **args)['escalation'])
+
+    def test_skip_alert_disabled(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
+        first = run('p1', now=self.now, **args)
+        result = run('p1', now=self.now, request=first['reminder']['skip'], user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertIsNone(result['skipped'])
+
+    def test_undo_and_old_action_rejection(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
+        first = run('p1', now=self.now, **args)
+        action = first['reminder']['action']
+        accepted = run('p1', now=self.now, request=action, user='a'*32, **args)
+        self.assertEqual(accepted['correction']['expires_at'], (self.now+timedelta(minutes=15)).isoformat())
+        later = self.now+timedelta(minutes=5)
+        undone = run('p1', now=later, request=accepted['correction']['action'], user='a'*32, **args)
+        self.assertTrue(undone['accepted'])
+        self.assertEqual(undone['view']['periods']['morning']['status'], 'due')
+        self.assertNotEqual(undone['reminder']['action'], action)
+        self.assertFalse(run('p1', now=later, request=action, user='a'*32, **args)['accepted'])
+        self.assertFalse(run('p1', now=later, request=accepted['correction']['action'], user='a'*32, **args)['accepted'])
+
+    def test_undo_expired_and_disabled(self):
+        for window in (0, 15):
+            with self.subTest(window=window):
+                args = dict(root=self.root / str(window), config_dir=self.cfg.parent,
+                            include_actions=True, undo_minutes=window)
+                first = run('p1', now=self.now, **args)
+                accepted = run('p1', now=self.now, request=first['reminder']['action'], user='a'*32, **args)
+                if window == 0:
+                    self.assertIsNone(accepted['correction'])
+                else:
+                    result = run('p1', now=self.now+timedelta(minutes=16),
+                                 request=accepted['correction']['action'], user='a'*32, **args)
+                    self.assertFalse(result['accepted'])
+                    self.assertEqual(result['view']['periods']['morning']['status'], 'taken')

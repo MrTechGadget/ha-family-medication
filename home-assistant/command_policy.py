@@ -84,4 +84,4 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
         if destination not in destinations or type(location_minutes) is not int or not 1 <= location_minutes <= 720:
             raise Denied('Destination not configured or invalid fallback')
         return engine.defer(profile, occurrence, now, location_minutes, destination=destination, actor=actor, channel=context.channel)
-    return engine.undo(profile, occurrence, now, actor, context.channel, undo_minutes)
+    return undo_minutes > 0 and engine.undo(profile, occurrence, now, actor, context.channel, undo_minutes)
