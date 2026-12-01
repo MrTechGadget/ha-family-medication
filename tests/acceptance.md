@@ -77,3 +77,5 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 - Verify the 30-second heartbeat and polling targets, 90-second original lease, and planned 30-second native API watchdog. Verify disconnect fails closed on detection and timer ticks or replays do not extend the original deadline. Measure actual HA scheduling latency; user actions must not wait for polling.
 
 - Verify coordinator recovery across restart and archive failure; no fresh view on failed persistence, no duplicate history, and no private engine payload in the public view. Validate schedule changes and clock regression before enabling the runtime.
+
+- Synthetic transport: test startup and 30-second reconciliation, fixed per-profile commands, malformed or failed response, timeout, duplicate publisher avoidance, changed schedule rejection, long gap rejection, reload and expiry. Verify transport preview files are isolated from the canonical archive and no real notifications or acknowledgments occur.
