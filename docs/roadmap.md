@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Completed reference milestones
-- [x] Strong copyleft licensing and approved decisions D01–D26.
+- [x] Strong copyleft licensing and approved decisions D01–D27.
 - [x] Reference state engine, scheduling and offline reconciliation.
 - [x] Durable journal, revisioned profile store and archive reference.
 - [x] D25 read-only sensor projection and package preview.
@@ -16,7 +16,9 @@
 - [x] Synthetic shell-command transport and single-publisher automation preview.
 - [ ] Validate HAOS response rendering, timeout and publication ordering; implement production schedule migration and longer recovery handling.
 - [x] Reference command policy, occurrence binding and durable replay receipts.
-- [ ] Implement and validate trusted HA identity adapter, command ingress, production reconciliation and notification effect handling.
+- [ ] Simplify command policy and runtime installation per D27; use native action identifiers and existing HA context where available.
+- [ ] Implement a functional native blueprint with serialized commands, reminders and durable notification markers; validate on HAOS.
+- [ ] Validate native identity limitations, production reconciliation and notification failure behavior. No custom authentication or signed tokens.
 - [ ] Resolve D04 per-period escalation delay mismatch.
 - [ ] Implement iOS actions, snooze, zone fallback, escalation and resolution.
 - [ ] Validate five profiles and dashboard, then station firmware.

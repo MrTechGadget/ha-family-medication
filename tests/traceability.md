@@ -1,6 +1,6 @@
 # Decision traceability
 
-Reference coverage is module-level, not a claim that every approved behavior has a dedicated passing test. All functional live HAOS validation remains pending; D26 is a documentation delivery decision. See [decisions](../docs/decisions.md) and [acceptance](acceptance.md).
+Reference coverage is module-level, not a claim that every approved behavior has a dedicated passing test. All functional live HAOS validation remains pending; D26 is a documentation delivery decision; D27 is an architectural policy. See [decisions](../docs/decisions.md) and [acceptance](acceptance.md).
 
 | Decision | Requirement | Implementation or target | Relevant reference tests | Maturity |
 |---|---|---|---|---|
@@ -30,5 +30,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D24 | Ambiguous physical hold rejected | state_engine.py | test_recovery.py; test_state_engine.py; test_command_policy.py | Reference |
 | D25 | One read-only sensor per profile | sensor_projection.py; sensor_package.py | test_sensor_projection.py; test_configuration.py; test_runtime_foundation.py; test_runtime_coordinator.py; test_reconcile_transport.py | Preview; native expiry generated, station watchdog and live validation pending |
 | D26 | Future MkDocs site | Documentation policy | None; site build planned | Planned |
+
+| D27 | Native-first simplicity | Architecture and contribution policy; simplification review | Documentation validation; functional regression tests | Approved; runtime simplification pending |
 
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
