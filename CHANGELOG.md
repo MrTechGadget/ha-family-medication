@@ -49,3 +49,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Runtime foundation
 - Share archive lock implementation across profile commits and maintenance, align HAOS preview path, and isolate its synthetic event listener. Add a reference 90-second sensor freshness envelope and six tests; live sensor expiry and station watchdog remain pending.
+
+### Native sensor expiry preview
+- Generate a five-second freshness reevaluation trigger, retain original lease timestamps, clear expired/invalid views, and add two package contract tests. Live HAOS template rendering and station watchdog remain pending.
