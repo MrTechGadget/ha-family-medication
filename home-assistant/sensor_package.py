@@ -43,20 +43,20 @@ def package(profile):
             'name': 'Medication ' + profile,
             'unique_id': 'family_medication_' + profile + '_v1',
             # The validity expression uses this, which is available in entity templates.
-            'state': valid
+            'state': valid +
                      "{{ (trigger.event.data.state if trigger.id == 'view' else this.state) "
                      "if valid else 'unavailable' }}",
             'attributes': {
                 'schema_version': '{{ 1 }}',
                 'healthy': valid + '{{ valid }}',
-                'revision': valid
+                'revision': valid +
                             "{{ (trigger.event.data.revision if trigger.id == 'view' else this.attributes.revision) "
                             "if valid else none }}",
-                **{key: valid
+                **{key: valid +
                         "{{ (trigger.event.data." + key + " if trigger.id == 'view' else this.attributes." + key + ") "
                         "if valid else none }}"
                    for key in ('published_at', 'expires_at')},
-                **{period: valid
+                **{period: valid +
                            "{{ (trigger.event.data.periods." + period + " if trigger.id == 'view' else this.attributes." + period + ") "
                            "if valid else {} }}"
                    for period in ('morning', 'afternoon', 'evening')},
