@@ -87,3 +87,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic skip and undo
 - Wire native skip and phone correction actions, configurable undo window, durable immediate parent skip notice, and four transport tests. Preserve original history and reject stale actions. Dashboard and HAOS/iOS validation pending.
+
+### Synthetic critical alerts
+- Wire existing critical-alert preference to native iOS interruption level for reminders and parent escalation/skip alerts. Keep routine confirmations ordinary. Add static contract test and update documentation. No runtime dependencies or services.
