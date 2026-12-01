@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Synthetic-only reconciliation CLI; no user commands or notification effects."""
+import argparse
+from datetime import datetime, time, timezone, timedelta
+import json
+from pathlib import Path
+import re
+import sys
+from zoneinfo import ZoneInfo
+from sensor_projection import profile_id, PERIODS
+from runtime_coordinator import reconcile
+
+ROOT = Path('/config/medication_history/transport_preview')
+CONFIG = Path('/config/medication_tools')
+
+
+def configuration(path):
+    with Path(path).open(encoding='utf-8') as f:
+        raw = f.read(8193)
+    if len(raw) > 8192:
+        raise ValueError('Configuration too large')
+    cfg = json.loads(raw)
+    if not isinstance(cfg, dict) or set(cfg) != {'schema_version', 'synthetic_only', 'timezone', 'periods', 'trusted_start', 'early_minutes'}:
+        raise ValueError('Invalid configuration fields')
+    if type(cfg['schema_version']) is not int or cfg['schema_version'] != 1 or cfg['synthetic_only'] is not True:
+        raise ValueError('Synthetic opt-in required')
+    zone = ZoneInfo(cfg['timezone'])
+    early = cfg['early_minutes']
+    if type(early) is not int or not 0 <= early <= 240:
+        raise ValueError('Invalid early window')
+    periods = {}
+    if not isinstance(cfg['periods'], dict) or not cfg['periods'] or not set(cfg['periods']) <= set(PERIODS):
+        raise ValueError('Invalid periods')
+    for period, times in cfg['periods'].items():
+        if not isinstance(times, list) or len(times) != 2 or any(not isinstance(t, str) or not re.fullmatch(r'[0-9]{2}:[0-9]{2}', t) for t in times):
+            raise ValueError('Invalid schedule')
+        periods[period] = tuple(time.fromisoformat(t) for t in times)
+    start = datetime.fromisoformat(cfg['trusted_start'])
+    if start.utcoffset() is None:
+        raise ValueError('Timezone-aware checkpoint required')
+    # Canonical schedule identity excludes initial checkpoint, which is only used
+    # for a new profile. Changes to schedule are rejected under the profile lock.
+    identity = json.dumps({k: cfg[k] for k in ('timezone', 'periods', 'early_minutes')}, sort_keys=True, separators=(',', ':'))
+    return periods, zone, start, early, identity
+
+
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None):
+    profile_id(profile)
+    periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'))
+    now = now or datetime.now(timezone.utc)
+    return reconcile(root, profile, now, periods, zone, trusted_start=start,
+                     early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('profile')
+    args = parser.parse_args(argv)
+    try:
+        view = run(args.profile)
+        print(json.dumps(view, allow_nan=False, separators=(',', ':')))
+        return 0
+    except Exception:
+        # Do not print local paths, configuration, raw errors or medication data.
+        print('Reconciliation preview failed', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
