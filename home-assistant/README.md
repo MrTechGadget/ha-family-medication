@@ -79,3 +79,7 @@ Do not deploy this reference as a medication reminder. Ambiguous physical presse
 must be rejected without confirming either occurrence.
 
 The canonical runtime archive is /config/medication_history/history.jsonl (history.lock). The HAOS preview now uses the canonical path and listens only for synthetic record events. The separate File example is synthetic-only. Do not enable competing writers. See [backup and recovery](../docs/backup-recovery.md).
+
+### Reconciliation preview
+
+The runtime_coordinator.py module serializes recovery and reconciliation under the profile lock, persists state and history, and returns a sanitized freshness envelope. Initial reconciliation requires an explicitly trusted checkpoint and unchanged historical schedule. It retains active engine histories privately to preserve event IDs. It is not a shell command or live HA event publisher; the blueprint remains disabled.

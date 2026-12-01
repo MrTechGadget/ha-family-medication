@@ -25,4 +25,6 @@ The freshness reference adds `published_at` and `expires_at` to a view envelope,
 
 The generated native sensor preview retains the original published_at and expires_at attributes only while the view passes lease validation. It reevaluates every 30 seconds, never extends the lease on a tick and clears stale attributes. Live integration and station watchdog validation remain pending.
 
-Timing defaults are centralized in freshness.py. Heartbeat target: 30 seconds; HA polling: 30 seconds; planned local station watchdog check: one second. These constants do not activate the coordinator or firmware.
+Timing defaults are centralized in freshness.py. Heartbeat target: 30 seconds; HA polling: 30 seconds; planned native ESPHome API reboot timeout: 30 seconds. These constants do not activate the coordinator or firmware.
+
+Coordinator preview: reconcile(root, profile, now, periods, zone, trusted_start, early_minutes) returns a sanitized lease envelope after serialized reconciliation and persistence. The private snapshot adds an engine JSON string retaining active occurrence histories. Initial reconciliation requires a trusted checkpoint; the caller must establish unchanged historical schedules. No command endpoint or live event emission is enabled.

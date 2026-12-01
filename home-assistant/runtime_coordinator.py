@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Serialized reconciliation preview; no commands or notification dispatch."""
+from datetime import datetime
+from state_engine import Engine, instant
+from recovery_reference import recover
+from history_archive import records
+from profile_store import ProfileStore
+from sensor_projection import public_view
+from freshness import envelope
+
+
+def project(engine, profile, now):
+    now = instant(now)
+    slots = {}
+    for dose in sorted(engine.doses.values(), key=lambda d: d.due_at):
+        if dose.profile != profile:
+            raise ValueError('Cross-profile engine')
+        # Prefer latest elapsed occurrence over upcoming occurrence of same period.
+        previous = slots.get(dose.period)
+        if previous and dose.due_at > now:
+            continue
+        ack = next((e for e in reversed(dose.history) if e['status'] == 'taken'), {}) if dose.status == 'taken' else {}
+        slots[dose.period] = dict(status=dose.status, occurrence=dose.id, due=dose.due,
+                                  resume=dose.resume_at, acknowledged=ack.get('at'),
+                                  destination=dose.destination or '', actor=ack.get('actor', ''),
+                                  source=ack.get('channel', ''), escalation_issued=dose.escalation_issued,
+                                  skip_notice_issued=False, resolution_notice_issued=False)
+    return dict(checkpoint=now.isoformat(), slots=slots)
+
+
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60):
+    """Recover known schedule only. Caller guarantees unchanged historical schedule.
+
+    Retain histories of active occurrences in a private engine field embedded
+    in the snapshot; no HA command transport is enabled.
+    """
+    now = instant(now)
+    store = ProfileStore(root, profile)
+    with store._locked():
+        store._recover()
+        current = store._snapshot()
+        if current['revision']:
+            prior = current['projection']
+            engine = Engine.loads(prior['engine'])
+            checkpoint = datetime.fromisoformat(prior['checkpoint'])
+            if project(engine, profile, checkpoint) != {k: prior[k] for k in ('checkpoint', 'slots')}:
+                raise ValueError('Snapshot engine mismatch')
+        else:
+            if trusted_start is None:
+                raise ValueError('Trusted initial checkpoint required')
+            checkpoint = instant(trusted_start)
+            engine = Engine()
+        before = {r['event_id'] for r in records(engine)}
+        recover(engine, profile, checkpoint, now, periods, zone, early_minutes)
+        projection = project(engine, profile, now)
+        # Keep the latest elapsed and earliest future occurrence per period,
+        # plus the current occurrence; archive all transitions before pruning.
+        incoming = [r for r in records(engine) if r['event_id'] not in before]
+        keep = {slot['occurrence'] for slot in projection['slots'].values()}
+        for period in ('morning', 'afternoon', 'evening'):
+            future = sorted((d for d in engine.doses.values() if d.period == period and d.due_at > now), key=lambda d: d.due_at)
+            if future:
+                keep.add(future[0].id)
+        engine.doses = {k: d for k, d in engine.doses.items() if k in keep}
+        projection['engine'] = engine.dumps()
+        target = dict(version=1, profile=profile, revision=current['revision'] + 1, projection=projection)
+        public_view(target)
+        if projection != current['projection']:
+            store.journal.prepare(target, incoming)
+            store._recover()
+        committed = store._snapshot()
+        return envelope(committed, now)

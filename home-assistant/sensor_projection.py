@@ -40,9 +40,11 @@ def public_view(snapshot):
             raise ValueError('Unexpected initial projection')
         slots = {}
     else:
-        if set(projection) != {'checkpoint', 'slots'}:
+        if set(projection) not in ({'checkpoint', 'slots'}, {'checkpoint', 'slots', 'engine'}):
             raise ValueError('Invalid projection fields')
         timestamp(projection['checkpoint'])
+        if 'engine' in projection and not isinstance(projection['engine'], str):
+            raise ValueError('Invalid private engine state')
         slots = projection['slots']
         if not isinstance(slots, dict) or not set(slots) <= set(PERIODS):
             raise ValueError('Invalid slots')
