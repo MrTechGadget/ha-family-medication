@@ -12,11 +12,12 @@ class HelperTests(unittest.TestCase):
         for i in range(1, 6):
             p = package(f'p{i}')
             names = {k for domain in p.values() for k in domain}
-            self.assertEqual(len(names), 33)
+            self.assertEqual(len(names), 34)
+            self.assertIn(f'med_p{i}_recovery_checkpoint', p['input_text'])
             for period in PERIODS:
                 self.assertIn(f'med_p{i}_{period}_status', p['input_select'])
             sets.append(names)
-        self.assertEqual(len(set.union(*sets)), 165)
+        self.assertEqual(len(set.union(*sets)), 170)
 
     def test_restoration_and_limits(self):
         for domain in package('p1').values():

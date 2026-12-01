@@ -57,7 +57,7 @@ class Engine:
         current = self.current(profile, now)
         if current is None:
             return
-        for d in self.doses.values():
+        for d in sorted(self.doses.values(), key=lambda dose: dose.due_at):
             if d.profile != profile or d.due_at > now or d.status in ('taken', 'skipped', 'missed'):
                 continue
             if d.id != current.id:

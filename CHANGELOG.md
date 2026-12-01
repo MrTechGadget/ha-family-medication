@@ -26,3 +26,8 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Add native shell-command archive preview with locked append/prune and startup/daily retention.
 - Add local-calendar scheduling reference and DST/weekend/overlap tests.
 - Document HAOS 2026.10.x target; blueprint remains inactive pending runtime reconciliation.
+
+### Recovery contract
+- Approve D23–D24: recover latest period, record earlier missed occurrences, reject ambiguous station acknowledgments.
+- Add staged calendar recovery reference, deterministic reconciliation ordering and five recovery tests.
+- Provision per-profile recovery checkpoint; native runtime and durable outbox remain pending.

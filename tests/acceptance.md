@@ -49,3 +49,17 @@ D11: verify unique history records, undo preservation, restart/replay deduplicat
 - Simulate malformed archive, timeout and restart during delivery; surface failures.
 - Confirm no File writer operates concurrently with locked bridge.
 - Verify spring-forward and fall-back scheduling against local timezone; verify overlapping periods fail safely.
+
+## D23–D24 recovery and station acceptance
+- Offline 06:00–14:00 with 07:00 and 13:00 schedules: morning missed, afternoon due;
+  no historical reminder burst. Repeating recovery does not duplicate records.
+- Multi-day downtime: all earlier unresolved occurrences become missed, latest is
+  active; taken and skipped records remain unchanged; unrelated profiles unaffected.
+- Expired location wait or snooze: earlier occurrence becomes missed at rollover.
+- Missing/corrupt checkpoint or unknown prior schedule: flag uncertainty, do not
+  fabricate missed history; checkpoint must not advance after a failed archive write.
+- Current pending dose plus next dose in early window: one-second station hold is
+  refused without green feedback; an explicitly selected eligible phone/dashboard
+  occurrence can be acknowledged. Repeated or stale commands must remain safe.
+- Restart during helper writes or history append: verify replay and no duplicate
+  effects. Native HA runtime tests remain pending.

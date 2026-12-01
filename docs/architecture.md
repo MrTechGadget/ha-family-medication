@@ -48,3 +48,18 @@ resolution. These are engineering proposals, not medication dosing advice.
 Next: native blueprint minute tick/startup reconciliation, occurrence IDs, helper
 consistency checks and acknowledgment commands. Do not activate real reminders
 until integration tests pass. Archive delivery is not transactional with helpers.
+
+## Recovery contract (D23–D24)
+The per-profile `input_text.med_<profile>_recovery_checkpoint` stores an ISO UTC
+instant. It must only advance after reconciled helper changes and their durable history
+records have been accepted. An empty or invalid checkpoint is not permission to
+backfill arbitrary history. Schedule changes require reconciliation under the old
+schedule before switching, or an explicit uncertainty indication if unavailable.
+The reference `recovery_reference.py` stages all schedule additions before committing
+in-memory changes, then reconciles in chronological order. It preserves prior terminal
+states, resumes the current eligible period, and does not emit historical reminders.
+It includes the future early window when generating candidate occurrences. Physical
+commands require exactly one eligible occurrence; explicit phone/dashboard commands
+must carry a valid occurrence ID. No successful station feedback until persisted
+acknowledgment. An interrupted multi-helper update or archive failure is not solved
+by this reference model; a durable transition/outbox protocol is still needed.

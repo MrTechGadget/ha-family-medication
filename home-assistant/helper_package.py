@@ -16,6 +16,8 @@ def package(profile):
     # Separate slots retain occurrence state, including an early acknowledgment.
     # Runtime must validate all restored fields before accepting commands.
     result = {'input_select': {}, 'input_text': {}, 'input_boolean': {}, 'input_datetime': {}}
+    # UTC ISO timestamp, blank until a trusted initial checkpoint is established.
+    result['input_text'][prefix+'_recovery_checkpoint'] = {'name': prefix+' recovery checkpoint', 'max': 64}
     for period in PERIODS:
         base = f'{prefix}_{period}'
         result['input_select'][base+'_status'] = {'name': base+' status', 'options': ['uninitialized','scheduled','due','snoozed','waiting_for_location','taken','missed','skipped']}

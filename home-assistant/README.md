@@ -68,3 +68,13 @@ still be lost if HA stops between state update and archive delivery; there is no
 outbox yet. Shell command timeouts and action exceptions need additional recovery tests.
 Keep records and backups private; base64 is transport encoding, not encryption.
 See [HA shell command documentation](https://www.home-assistant.io/integrations/shell_command/).
+
+### Recovery reference and checkpoint
+D23–D24 are approved. `recovery_reference.py` generates scheduled occurrences across a
+known offline interval and reconciles them with the state engine. It requires a
+trusted checkpoint and unchanged historical schedule for that interval. The package
+generator now creates 34 helpers per profile (170 for five), including a UTC recovery
+checkpoint. Regenerate development packages before future runtime testing; preserve
+existing helper states. The checkpoint is not yet consumed by the inactive blueprint.
+Do not deploy this reference as a medication reminder. Ambiguous physical presses
+must be rejected without confirming either occurrence.

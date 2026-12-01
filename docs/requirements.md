@@ -30,3 +30,8 @@ D11: Native structured history plus local JSONL archive; target 90-day retention
 - Medication names: Hidden on lock screen by default.
 - Overdue resolution: Notify configured parents when overdue medication is acknowledged; enabled by default.
 - Recorder retention: Preserve existing global setting; JSONL retains 90 days.
+
+- D23: recover the current period and record earlier unresolved periods as missed;
+  preserve already recorded terminal states and do not fabricate unknown history.
+- D24: refuse ambiguous physical acknowledgments; require explicit dose selection
+  through the phone or dashboard instead.

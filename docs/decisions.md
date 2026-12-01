@@ -57,3 +57,18 @@ Home Assistant OS 2026.10.x. Retain native blueprint + helpers and 90-day JSONL.
 Proposed implementation: native shell_command bridge with locked archive operations.
 DST policy (first valid minute for gap, first occurrence for repeated time) remains
 an implementation assumption pending validation. No change to minimum blueprint version yet.
+
+### D23 — Offline recovery (approved)
+Restore the latest scheduled occurrence at startup; record earlier unresolved occurrences
+as missed, preserving taken/skipped/missed history. Do not replay reminders for earlier
+periods. Generate missing occurrences from a trusted persisted checkpoint using the
+schedule applicable to that interval. On first installation or an unknown schedule
+history, do not invent missed doses; flag the uncertainty for review. Replay must be
+idempotent. The recovery timestamp is the observed reconciliation time, not a claim
+about when medication was taken or missed.
+
+### D24 — Overlapping acknowledgment windows (approved)
+Reject a physical button acknowledgment when more than one occurrence is eligible,
+including the current pending occurrence and a future occurrence in its early window.
+Require explicit occurrence selection on phone or dashboard. Do not mark either taken
+or show a green confirmation. A one-second hold remains required; never infer ingestion.
