@@ -22,3 +22,7 @@ No medication commands are enabled by this change. No production migration
 is needed; remove obsolete synthetic helper packages before testing the preview.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+## Freshness reference
+
+`freshness.py` defines a 90-second lease from a timezone-aware UTC publication time. The future coordinator should publish after each successful reconciliation and at least every 30 seconds during healthy operation. Reject expired, future-dated, malformed, uninitialized or wrong-profile views. Lease checks are not authentication, do not prove reconciliation occurred, and cannot by themselves detect replay within a lease or restored state before expiry. The HA sensor expiry trigger and independent station monotonic watchdog remain unimplemented. Do not use the reference for positive acknowledgment feedback.
