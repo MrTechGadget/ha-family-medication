@@ -1,6 +1,6 @@
 # Medication history (D11)
 
-Use persistent helpers for current state, a versioned event contract for history, a trigger-based sensor for native Recorder history, and a local JSONL archive outside `/config/www`. Default retention target: 90 days based on recorded UTC time. No medication names or precise location data in history by default. Records describe acknowledgment, not ingestion. 
+Use the private durable profile store for current state (D25), a versioned event contract for history, a trigger-based sensor for native Recorder history, and a local JSONL archive outside `/config/www`. Default retention target: 90 days based on recorded UTC time. No medication names or precise location data in history by default. Records describe acknowledgment, not ingestion. 
 
 ## Contract
 
@@ -12,7 +12,7 @@ Use persistent helpers for current state, a versioned event contract for history
 
 ## Archive prototype
 
-`history_archive.py` exports reference engine transitions with deterministic event IDs and merges/deduplicates/prunes JSONL using a same-directory temporary file and atomic replacement. Run `python home-assistant/history_archive.py /private/path/events.jsonl` with exclusive access to prune at 90 days. This is a reference utility, not an automatically scheduled HA service. Do not run against an active File integration writer: coordinate exclusive access first. Automatic daily retention and serialized writer/rotation are required before release; HA installation type determines deployment options. Atomic replacement does not ensure full power-loss durability. Event loss between helper writes and archive writes, queue overflow, retries and cross-sink reconciliation remain unresolved. Do not claim a transactional audit ledger. Keep archives private, exclude from Git, protect backups and restrict HA access; dashboards are not security boundaries.
+`history_archive.py` exports reference engine transitions with deterministic event IDs and merges/deduplicates/prunes JSONL using a same-directory temporary file and atomic replacement. Run `python home-assistant/history_archive.py /private/path/events.jsonl` with exclusive access to prune at 90 days. This is a reference utility, not an automatically scheduled HA service. Do not run against an active File integration writer: coordinate exclusive access first. Automatic daily retention and serialized writer/rotation are required before release; HA installation type determines deployment options. Atomic replacement does not ensure full power-loss durability. The journal addresses durable archive/state replay; native event delivery, queue overflow and cross-sink reconciliation remain unresolved. Do not claim a transactional audit ledger. Keep archives private, exclude from Git, protect backups and restrict HA access; dashboards are not security boundaries.
 
 References: [Recorder](https://www.home-assistant.io/integrations/recorder/), [Template](https://www.home-assistant.io/integrations/template/), [File](https://www.home-assistant.io/integrations/file/).
 
