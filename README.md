@@ -9,7 +9,7 @@ Open-source project for family medication reminders using Home Assistant, action
 ## Goals
 - Five independently configurable family profiles; morning and evening, optional afternoon.
 - Adjustable weekday/weekend schedules, repeat intervals and critical alerts.
-- iOS acknowledgment, 30/60/120-minute snooze, and arrival at home, work, school or custom zones.
+- iOS acknowledgment, 15/30/60-minute snooze, and arrival at home, work, school or custom zones.
 - Parent notifications for unacknowledged child doses.
 - Central station: one RGB indicator and momentary switch per person.
 - Persistent state, separate dose identities and synchronized dashboard, phone and station.
