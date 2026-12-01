@@ -78,3 +78,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic native location reminders
 - Reuse existing location deferral state and fallback deadline; add configured zone actions, native person state reconciliation and four transport tests. No extra tracking or timers. HAOS/iOS validation pending.
+
+### Synthetic parent escalation
+- Add native parent notification fanout, per-period delay overrides, durable once-per-occurrence escalation issuance and four transport tests. Preserve reminder cadence and action validity across issuance. Delivery is best effort; HAOS validation pending.

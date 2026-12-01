@@ -20,10 +20,11 @@
 - [x] Synthetic native blueprint with scheduled test reminders and acknowledgment.
 - [ ] Validate preview on HAOS; add durable notification markers and remaining functional actions.
 - [ ] Validate native identity limitations, production reconciliation and notification failure behavior. No custom authentication or signed tokens.
-- [ ] Resolve D04 per-period escalation delay mismatch.
+- [x] D04 per-period escalation delay overrides in synthetic blueprint.
 - [x] Synthetic timed snooze and resume using native actions.
 - [x] Synthetic location-based deferral and fallback using native person state.
-- [ ] Implement escalation and resolution; validate native notification presentation.
+- [x] Synthetic parent escalation with durable once-per-occurrence issuance.
+- [ ] Implement resolution and skip alerts; validate native notification presentation.
 - [ ] Validate five profiles and dashboard, then station firmware.
 - [ ] Complete schematic, PCB, enclosure, BOM and assembly.
 

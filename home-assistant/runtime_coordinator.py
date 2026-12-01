@@ -7,7 +7,7 @@ from history_archive import records
 from profile_store import ProfileStore
 from sensor_projection import public_view
 from freshness import envelope
-from command_policy import consume, Denied, action_id, SNOOZE_ACTIONS
+from command_policy import consume, Denied, action_id, SNOOZE_ACTIONS, generation
 
 
 def project(engine, profile, now):
@@ -29,7 +29,7 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -73,6 +73,12 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         current_dose = engine.current(profile, now)
         if accepted and current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
             engine.arrive(profile, current_dose.destination, now)
+        escalation = None
+        current_dose = engine.current(profile, now)
+        if current_dose and escalation_delays and current_dose.period in escalation_delays:
+            issued = engine.escalation(profile, now, enabled=True, delay_minutes=escalation_delays[current_dose.period])
+            if issued:
+                escalation = dict(period=current_dose.period, occurrence=issued)
         projection = project(engine, profile, now)
         # Keep the latest elapsed and earliest future occurrence per period,
         # plus the current occurrence; archive all transitions before pruning.
@@ -95,26 +101,26 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         view = envelope(committed, now)
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
-        if command is None and not include_actions:
+        if command is None and not include_actions and not escalation_delays:
             return view
         actions = {}
         for dose in engine.doses.values():
             if dose.status in ('scheduled', 'due', 'snoozed', 'waiting_for_location'):
-                actions[dose.id] = {'acknowledge': action_id('acknowledge', dose.id, len(dose.history))}
+                actions[dose.id] = {'acknowledge': action_id('acknowledge', dose.id, generation(dose))}
                 if dose.status == 'due':
-                    actions[dose.id].update({a: action_id(a, dose.id, len(dose.history)) for a in SNOOZE_ACTIONS})
+                    actions[dose.id].update({a: action_id(a, dose.id, generation(dose)) for a in SNOOZE_ACTIONS})
                 if dose.status != 'scheduled':
-                    actions[dose.id]['skip'] = action_id('skip', dose.id, len(dose.history))
+                    actions[dose.id]['skip'] = action_id('skip', dose.id, generation(dose))
             elif dose.status == 'taken':
-                actions[dose.id] = {'undo': action_id('undo', dose.id, len(dose.history))}
+                actions[dose.id] = {'undo': action_id('undo', dose.id, generation(dose))}
         # Last due transition is the reminder cadence anchor, including resume.
         reminder = None
         for dose in engine.doses.values():
             if dose.status == 'due':
-                reminder = dict(period=dose.period, anchor=dose.history[-1]['at'],
+                reminder = dict(period=dose.period, anchor=next(e['at'] for e in reversed(dose.history) if e['status'] == 'due' and e.get('action') != 'escalation_issued'),
                                 action=actions[dose.id]['acknowledge'],
                                 snooze={a: actions[dose.id][a] for a in SNOOZE_ACTIONS},
-                                locations={z: action_id('arrive@' + z, dose.id, len(dose.history))
+                                locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation}

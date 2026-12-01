@@ -190,3 +190,54 @@ class TransportTests(unittest.TestCase):
         later = run('p1', now=self.now+timedelta(minutes=20), present_zones=['zone.work'], **args)
         self.assertEqual(later['view']['periods']['morning']['status'], 'missed')
         self.assertEqual(later['reminder']['period'], 'afternoon')
+
+    def test_escalation_deadline_and_no_duplicate_after_restart(self):
+        self.data['periods']['morning'] = ['14:00', '14:00']
+        self.write()
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30})
+        first = run('p1', now=self.now, **args)
+        self.assertIsNone(first['escalation'])
+        deadline = self.now + timedelta(minutes=30)
+        self.assertIsNone(run('p1', now=deadline-timedelta(seconds=1), **args)['escalation'])
+        issued = run('p1', now=deadline, **args)
+        self.assertEqual(issued['escalation']['period'], 'morning')
+        self.assertEqual(issued['reminder']['action'], first['reminder']['action'])
+        self.assertEqual(issued['reminder']['anchor'], first['reminder']['anchor'])
+        self.assertIsNone(run('p1', now=deadline, **args)['escalation'])
+        self.assertTrue(run('p1', now=deadline, request=first['reminder']['action'], user='a'*32, **args)['accepted'])
+
+    def test_escalation_independent_of_snooze_and_location(self):
+        self.data['periods']['morning'] = ['14:00', '14:00']
+        self.write()
+        for mode in ('snooze', 'location'):
+            with self.subTest(mode=mode):
+                args = dict(root=self.root / mode, config_dir=self.cfg.parent, include_actions=True,
+                            escalation_delays={'morning': 10}, destinations=['zone.work'])
+                first = run('p1', now=self.now, **args)
+                action = first['reminder']['snooze']['snooze60'] if mode == 'snooze' else first['reminder']['locations']['zone.work']
+                self.assertTrue(run('p1', now=self.now, request=action, user='a'*32, **args)['accepted'])
+                result = run('p1', now=self.now+timedelta(minutes=10), **args)
+                self.assertEqual(result['escalation']['period'], 'morning')
+                self.assertIsNone(result['reminder'])
+
+    def test_acknowledgment_cancels_escalation(self):
+        self.data['periods']['morning'] = ['14:00', '14:00']
+        self.write()
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30})
+        first = run('p1', now=self.now, **args)
+        result = run('p1', now=self.now+timedelta(minutes=30), request=first['reminder']['action'], user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertIsNone(result['escalation'])
+
+    def test_per_period_delay_and_no_historical_alert(self):
+        self.data['periods']['afternoon'] = ['14:10', '14:10']
+        self.write()
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30, 'afternoon': 60})
+        result = run('p1', now=self.now+timedelta(minutes=30), **args)
+        self.assertEqual(result['view']['periods']['morning']['status'], 'missed')
+        self.assertIsNone(result['escalation'])
+        result = run('p1', now=self.now+timedelta(minutes=70), **args)
+        self.assertEqual(result['escalation']['period'], 'afternoon')

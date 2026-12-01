@@ -7,8 +7,8 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D01 | Early acknowledgment | state_engine.py | test_state_engine.py | Reference |
 | D02 | Rollover | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
 | D03 | One-second hold | state_engine.py | test_state_engine.py | Reference; hardware pending |
-| D04 | Per-period escalation delay | state_engine.py; blueprint | test_state_engine.py | Partial: blueprint shared delay |
-| D05 | One-time escalation | state_engine.py | test_state_engine.py | Reference |
+| D04 | Per-period escalation delay | state_engine.py; blueprint | test_state_engine.py | Preview; live HAOS pending |
+| D05 | One-time escalation | state_engine.py; runtime_coordinator.py; blueprint | test_state_engine.py; test_reconcile_transport.py | Preview |
 | D06 | Location timeout | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
 | D07 | Undo | state_engine.py | test_state_engine.py | Reference |
 | D08 | Optional medication names | blueprint | None specific | Schema only |
