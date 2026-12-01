@@ -11,7 +11,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D05 | One-time escalation | state_engine.py; runtime_coordinator.py; blueprint | test_state_engine.py; test_reconcile_transport.py | Preview |
 | D06 | Location timeout | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
 | D07 | Undo | state_engine.py | test_state_engine.py | Reference |
-| D08 | Optional medication names | blueprint | None specific | Schema only |
+| D08 | Optional medication names | blueprint | test_configuration.py | Preview; live rendering pending |
 | D09 | Explicit skip | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
 | D10 | Parent confirmation | state_engine.py; command_policy.py | test_command_policy.py | Reference; live identity enforcement pending |
 | D11 | History and JSONL | history_archive.py; profile_store.py | test_history_archive.py; test_profile_store.py | Reference |
@@ -22,7 +22,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D16 | Undo default 15 min | blueprint | None specific | Schema only |
 | D17 | Immediate child skip alert | runtime_coordinator.py; blueprint | test_reconcile_transport.py | Preview; live HAOS pending |
 | D18 | Critical alerts default | blueprint | test_configuration.py | Preview; iOS validation pending |
-| D19 | Generic lock screen | blueprint; sensor_projection.py | test_sensor_projection.py (projection only) | Pending notification runtime |
+| D19 | Generic lock screen | blueprint; sensor_projection.py | test_configuration.py; test_sensor_projection.py | Preview; iOS validation pending |
 | D20 | Overdue resolution alert | runtime_coordinator.py; blueprint | test_reconcile_transport.py | Preview; live HAOS pending |
 | D21 | 90-day retention; Recorder unchanged | history_archive.py; archive_bridge.py | test_history_archive.py; test_haos_preview.py; test_runtime_foundation.py | Reference; HA policy verification pending |
 | D22 | HAOS target | history_package.haos.example.yaml | test_haos_preview.py | Preview only |
