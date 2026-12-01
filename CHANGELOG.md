@@ -43,3 +43,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### D25 — Consolidated profile sensors
 - Supersede the 34-helper preview with one native read-only sensor per profile and zero writable helpers. Retain private durable state and replace helper tests with sensor projection tests. Live runtime remains inactive.
+
+### Documentation governance
+- Record D26 (future MkDocs Material site), reconcile D25 documentation, add security/privacy, interface/state machine, backup/release and traceability documentation. Add baseline documentation checks to existing CI. No live runtime or site deployment changes.
