@@ -49,7 +49,7 @@ Generate one native template sensor package per opaque profile ID:
 python home-assistant/sensor_package.py p1 > medication_p1.local.yaml
 ```
 
-JSON is valid YAML. Match the profile ID to the blueprint. Remove obsolete synthetic helper packages; do not delete unrelated entities. Five profiles need five read-only profile sensors and zero writable helpers. The optional shared history sensor is separate. The private durable store remains authoritative. Keep packages and actual profile mappings local. The preview listens for sanitized view events and invalidation; live transport and freshness watchdog are not yet implemented. Do not use for live medication reminders.
+JSON is valid YAML. Match the profile ID to the blueprint. Remove obsolete synthetic helper packages; do not delete unrelated entities. Five profiles need five read-only profile sensors and zero writable helpers. The optional shared history sensor is separate. The private durable store remains authoritative. Keep packages and actual profile mappings local. The preview listens for sanitized view events and invalidation; the generated preview now has a five-second expiry check for the 90-second lease. Live transport and the independent station watchdog remain pending. Do not use for live medication reminders.
 
 ### HAOS 2026.10.x development target
 
