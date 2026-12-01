@@ -72,3 +72,6 @@ Reject a physical button acknowledgment when more than one occurrence is eligibl
 including the current pending occurrence and a future occurrence in its early window.
 Require explicit occurrence selection on phone or dashboard. Do not mark either taken
 or show a green confirmation. A one-second hold remains required; never infer ingestion.
+
+### D25 — Consolidated read-only profile state (approved)
+One native read-only template sensor per profile exposes status and structured period attributes. The durable local profile store holds internal state, occurrence IDs, notification markers and recovery checkpoint. All changes pass through the validated coordinator; no writable per-period helpers are required. This supersedes the helper-storage portions of D11, D22 and D23 while preserving native history, Recorder policy, 90-day JSONL retention, scheduling and recovery behavior. Five family profiles require five profile sensors; optional shared history sensor is separate. Startup invalidation, freshness watchdog, and live HAOS validation remain required.
