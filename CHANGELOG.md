@@ -81,3 +81,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic parent escalation
 - Add native parent notification fanout, per-period delay overrides, durable once-per-occurrence escalation issuance and four transport tests. Preserve reminder cadence and action validity across issuance. Delivery is best effort; HAOS validation pending.
+
+### Synthetic overdue resolution
+- Add durable once-per-occurrence resolution marker and native parent notification update after acknowledgment of an escalated reminder. Three transport tests; no new helper or service. Delivery and tag replacement remain unverified on HAOS/iOS.
