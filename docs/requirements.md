@@ -14,3 +14,6 @@ See [approved functional decisions](decisions.md) for D01–D10.
 
 ## Non-goals
 Optional medication names per period; no individual pill inventory, prescribing, dose recommendations or verifying ingestion. No family names, real addresses, medication names or credentials in public source.
+
+
+D11: Native structured history plus local JSONL archive; target 90-day retention, preserving correction events and avoiding automatic changes to global Recorder settings.

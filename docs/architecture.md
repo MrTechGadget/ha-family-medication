@@ -32,3 +32,6 @@ Use one reusable automation blueprint instance per person and medication period,
 ## Development prototype
 
 The reference engine in `home-assistant/state_engine.py` models occurrence transitions with explicit UTC timestamps and versioned JSON snapshots. The runtime adapter remains undecided. The prototype assumes authorized requests and ordered, pre-generated occurrences; it is not an authentication boundary or durable database. Escalation issuance is a state marker, not delivery confirmation.
+
+
+D11 selects native helpers and structured event sensors/Recorder plus JSONL. See [history design](history.md) for the event contract and runtime limitations.

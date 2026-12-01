@@ -133,6 +133,7 @@ class Engine:
         d = self.current(profile, now)
         if enabled and d and d.status in ('due', 'snoozed', 'waiting_for_location') and not d.escalation_issued and instant(now) >= d.due_at + timedelta(minutes=delay_minutes):
             d.escalation_issued = True
+            d.history.append(dict(previous=d.status, status=d.status, at=instant(now).isoformat(), actor="system", channel="escalation", action="escalation_issued"))
             return d.id
         return None
 

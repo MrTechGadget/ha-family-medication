@@ -29,3 +29,7 @@ Status: accepted for implementation; not implemented or runtime-tested.
 Exact early-window default and allowed range, undo window and authorization, skip interaction and caregiver notification policy, escalation delivery failure handling, helper provisioning, and one-blueprint-per-person versus per-period architecture. Keep the existing per-period scaffold until that architecture decision is explicitly settled.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+## D11 — Native history plus JSONL (approved)
+
+Use native blueprint/helper state, structured `family_medication_record` events, template sensors and Recorder, plus a local JSONL archive. Desired retention is 90 days. No custom integration required for the initial architecture. Recorder retention is global; do not automatically override the owner's settings. JSONL retention is independent. See [history design](history.md). Blueprint instance granularity remains undecided.

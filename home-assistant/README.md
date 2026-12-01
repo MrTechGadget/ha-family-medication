@@ -33,6 +33,10 @@ References: [Blueprint schema](https://www.home-assistant.io/docs/blueprint/sche
 
 ## Reference state engine
 
-`state_engine.py` is an executable, platform-independent model of dose identity, early acknowledgment, rollover, skips, deferral, arrival, undo and one-time escalation. JSON serialization exercises state restoration but does not itself write durable storage. The caller must authorize actors, supply scheduled UTC occurrences, serialize transactions, persist before dispatching notifications and reconcile after downtime. No notification delivery, calendar generation, HA helper adapter or history retention is implemented. The station channel identifies the assigned profile, not the actual person pressing the button. The blueprint remains inactive.
+`state_engine.py` is an executable, platform-independent model of dose identity, early acknowledgment, rollover, skips, deferral, arrival, undo and one-time escalation. JSON serialization exercises state restoration but does not itself write durable storage. The caller must authorize actors, supply scheduled UTC occurrences, serialize transactions, persist before dispatching notifications and reconcile after downtime. No notification delivery, calendar generation or HA helper adapter is implemented. A separate reference JSONL retention utility is implemented; runtime retention is pending. The station channel identifies the assigned profile, not the actual person pressing the button. The blueprint remains inactive.
 
-Architecture decision pending: retain native helpers and use the model as a test oracle, or implement a custom integration with durable storage and a blueprint front end. Do not install the Python file as a Home Assistant integration.
+Architecture approved (D11): native blueprint/helpers, structured sensors and Recorder plus JSONL; use the model as a test oracle. Do not install the Python file as a Home Assistant integration.
+
+## History development
+
+See [history design](../docs/history.md) for the native example package, JSONL utility and 90-day retention policy. Neither package nor blueprint has been runtime-tested.

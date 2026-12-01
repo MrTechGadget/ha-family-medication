@@ -22,3 +22,6 @@
 - D08: optional medication names do not create independent dose records; generic notifications protect privacy.
 - D09: explicit skipped status remains distinct from missed/taken and stops occurrence reminders.
 - D10: authorized parent confirmation records source, time and actor where verifiable; reject unrelated or stale requests.
+
+
+D11: verify unique history records, undo preservation, restart/replay deduplication, 90-day pruning, malformed archive preservation, Recorder inclusion, private archive path, writer/rotation coordination and observable delivery failures. Runtime tests pending.

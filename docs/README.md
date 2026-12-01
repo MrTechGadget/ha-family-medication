@@ -12,3 +12,6 @@
 - Embedded original hardware design sources: **[CERN-OHL-S-2.0](../LICENSES/CERN-OHL-S-2.0.txt)**.
 
 Third-party material retains its own license. See [LICENSING.md](../LICENSING.md).
+
+
+See [history design](history.md) for the approved storage architecture.

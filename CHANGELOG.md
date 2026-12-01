@@ -13,3 +13,8 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 - Add executable reference state engine and seven passing unit tests.
 - Keep blueprint inactive pending storage and runtime integration decisions.
+
+
+### History development
+- Adopt native history plus JSONL (D11), 90-day retention.
+- Add reference archive utility, escalation event recording, synthetic HA package and tests.

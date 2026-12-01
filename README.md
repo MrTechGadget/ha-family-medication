@@ -37,3 +37,6 @@ Each component directory documents its applicable licenses. Third-party material
 ## Blueprint distribution
 
 See the [Home Assistant installation and upgrade guide](home-assistant/README.md) and [changelog](CHANGELOG.md). The current blueprint is a deliberately inert development scaffold, not a working medication reminder. A public import URL will be added after publication and runtime testing.
+
+
+History architecture approved: native helpers, structured sensors and Recorder plus JSONL, with 90-day retention target. See [history design](docs/history.md).
