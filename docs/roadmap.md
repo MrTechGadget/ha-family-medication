@@ -17,7 +17,8 @@
 - [ ] Validate HAOS response rendering, timeout and publication ordering; implement production schedule migration and longer recovery handling.
 - [x] Simplified native action contract and durable history-generation validation.
 - [ ] Simplify runtime installation per D27; connect native action identifiers and existing HA context.
-- [ ] Implement a functional native blueprint with serialized commands, reminders and durable notification markers; validate on HAOS.
+- [x] Synthetic native blueprint with scheduled test reminders and acknowledgment.
+- [ ] Validate preview on HAOS; add durable notification markers and remaining functional actions.
 - [ ] Validate native identity limitations, production reconciliation and notification failure behavior. No custom authentication or signed tokens.
 - [ ] Resolve D04 per-period escalation delay mismatch.
 - [ ] Implement iOS actions, snooze, zone fallback, escalation and resolution.
