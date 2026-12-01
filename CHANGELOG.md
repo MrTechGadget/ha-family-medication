@@ -53,4 +53,7 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 ### Native sensor expiry preview
 - Generate a 30-second freshness reevaluation trigger, retain original lease timestamps, clear expired/invalid views, and add three package contract tests. Live HAOS template rendering and station watchdog remain pending.
 
-- Centralize approved timing constants (30-second heartbeat and HA polling, 90-second lease, planned one-second ESPHome watchdog); investigate deadline-driven expiry before production.
+- Centralize approved timing constants (30-second heartbeat and HA polling, 90-second lease, planned 30-second native ESPHome API watchdog); investigate deadline-driven expiry before production.
+
+### Runtime reconciliation preview
+- Add serialized engine reconciliation, private active occurrence persistence, sanitized freshness envelope and seven tests. Update deferred firmware connectivity policy. No live commands, firmware or notification dispatch.
