@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.10-dev — synthetic reminder preview
+# Version: 0.0.11-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -66,7 +66,7 @@ blueprint:
               mode: box
           default: 0
         morning_medication_names:
-          name: Optional medication names (local only)
+          name: Optional fictional medication names (test data only)
           selector:
             text: {}
           default: ''
@@ -100,7 +100,7 @@ blueprint:
               mode: box
           default: 0
         afternoon_medication_names:
-          name: Optional medication names (local only)
+          name: Optional fictional medication names (test data only)
           selector:
             text: {}
           default: ''
@@ -134,7 +134,7 @@ blueprint:
               mode: box
           default: 0
         evening_medication_names:
-          name: Optional medication names (local only)
+          name: Optional fictional medication names (test data only)
           selector:
             text: {}
           default: ''
@@ -233,7 +233,8 @@ blueprint:
               multiline: true
           default: ''
         show_medication_names:
-          name: Show medication names on lock screen
+          name: Include fictional medication names in personal test notifications
+          description: Off by default. Enabling sends these labels to the phone and may expose them on the lock screen.
           selector:
             boolean: {}
           default: false
@@ -304,6 +305,10 @@ variables:
   undo_window: !input undo_minutes
   display_name: !input profile_name
   critical: !input critical_alerts
+  show_names: !input show_medication_names
+  morning_names: !input morning_medication_names
+  afternoon_names: !input afternoon_medication_names
+  evening_names: !input evening_medication_names
 triggers:
   - trigger: homeassistant
     event: start
@@ -378,6 +383,10 @@ actions:
       response: "{{ result.stdout | from_json({}) if result is mapping and result.returncode | default(-1) == 0 and result.stdout is string else {} }}"
   - variables:
       view: "{{ response.view | default({}) }}"
+      personal_reminder_message: >-
+        {% set labels = dict(morning=morning_names, afternoon=afternoon_names, evening=evening_names) %}
+        {% set names = labels.get(response.reminder.period, '') | trim if show_names and response.reminder is mapping else '' %}
+        Test reminder only — not a medication instruction.{{ (' Fictional labels: ' ~ names) if names else '' }}
   - if:
       - condition: template
         value_template: "{{ view is mapping and view.profile | default('') == profile and view.healthy | default(false) is sameas true and as_timestamp(view.expires_at | default(none), 0) > as_timestamp(now()) }}"
@@ -485,7 +494,7 @@ actions:
                   - action: "{{ notification_action }}"
                     data:
                       title: Synthetic medication test
-                      message: Test acknowledgment undone; reminder active again.
+                      message: "Test acknowledgment undone. {{ personal_reminder_message }}"
                       data:
                         tag: "{{ response.reminder.action }}"
                         push: "{{ reminder_push }}"
@@ -507,7 +516,7 @@ actions:
               - action: "{{ notification_action }}"
                 data:
                   title: Synthetic medication test
-                  message: Test reminder only — not a medication instruction.
+                  message: "{{ personal_reminder_message }}"
                   data:
                     tag: "{{ response.reminder.action }}"
                     push: "{{ reminder_push }}"
