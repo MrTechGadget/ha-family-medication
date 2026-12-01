@@ -91,3 +91,7 @@ Copy the Python modules from this directory into /config/medication_tools. Gener
 ### Reference command policy (not a live endpoint)
 
 command_policy.py validates a scoped trusted principal and exact occurrence for acknowledgment, skip and undo; station requests must additionally satisfy unique eligibility and hold duration. The coordinator can consume commands from trusted in-process tests and persists replay receipts atomically. Do not expose this interface through arbitrary HA events or shell commands; identity derivation and immutable request issuance remain release blockers. The synthetic reconciliation package does not accept commands.
+
+### Reference notification action issuance
+
+action_tokens.py signs recipient-bound, occurrence-specific phone action tokens using a caller-provided secret. It does not authenticate an HA event, provision secrets, send notifications or expose a command listener. The original platform context must be verified separately before token redemption. Never put real signing keys or tokens into repository files or logs.
