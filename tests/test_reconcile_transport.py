@@ -241,3 +241,37 @@ class TransportTests(unittest.TestCase):
         self.assertIsNone(result['escalation'])
         result = run('p1', now=self.now+timedelta(minutes=70), **args)
         self.assertEqual(result['escalation']['period'], 'afternoon')
+
+    def test_resolution_after_escalation_once(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30}, resolution_enabled=True)
+        first = run('p1', now=self.now, **args)
+        self.assertIsNotNone(first['escalation'])
+        action = first['reminder']['action']
+        result = run('p1', now=self.now, request=action, user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertEqual(result['resolution']['occurrence'], first['escalation']['occurrence'])
+        self.assertIsNone(result['escalation'])
+        self.assertIsNone(run('p1', now=self.now, **args)['resolution'])
+        duplicate = run('p1', now=self.now, request=action, user='a'*32, **args)
+        self.assertFalse(duplicate['accepted'])
+        self.assertIsNone(duplicate['resolution'])
+        self.assertTrue(ProfileStore(self.root, 'p1').read()['projection']['slots']['morning']['resolution_notice_issued'])
+
+    def test_resolution_without_escalation_not_sent(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    resolution_enabled=True)
+        first = run('p1', now=self.now, **args)
+        result = run('p1', now=self.now, request=first['reminder']['action'], user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertIsNone(result['resolution'])
+
+    def test_resolution_disabled(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    escalation_delays={'morning': 30}, resolution_enabled=False)
+        first = run('p1', now=self.now, **args)
+        self.assertIsNotNone(first['escalation'])
+        result = run('p1', now=self.now, request=first['reminder']['action'], user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertIsNone(result['resolution'])
+        self.assertIsNone(run('p1', now=self.now, **dict(args, resolution_enabled=True))['resolution'])
