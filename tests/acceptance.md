@@ -79,3 +79,5 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 - Verify coordinator recovery across restart and archive failure; no fresh view on failed persistence, no duplicate history, and no private engine payload in the public view. Validate schedule changes and clock regression before enabling the runtime.
 
 - Synthetic transport: test startup and 30-second reconciliation, fixed per-profile commands, malformed or failed response, timeout, duplicate publisher avoidance, changed schedule rejection, long gap rejection, reload and expiry. Verify transport preview files are isolated from the canonical archive and no real notifications or acknowledgments occur.
+
+- Reference command policy: verify trusted member/caregiver/station mapping, exact occurrence, expiry, replay after undo/restart/interrupted writes, station ambiguity and delayed wrong target. Verify actual HA event context and station channel identity cannot be forged; validate immutable request issuance and retry semantics before live commands. No acknowledgment success on persistence error.
