@@ -24,7 +24,6 @@ not indefinite historical records. Keep the entire runtime directory under
 the ignored medication_history path, outside www. Deployment must create
 the directory privately before use and protect backups. Filesystem durability
 depends on the storage device and filesystem; no power-loss guarantee is made.
-The snapshot and journal use file and directory fsync; archive durability
-requires the same directory-sync guarantee. No global Recorder change.
+The snapshot, journal and archive reference use file and directory fsync. Live filesystem behavior remains unverified. No global Recorder change.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
