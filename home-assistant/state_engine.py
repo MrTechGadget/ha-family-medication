@@ -111,11 +111,11 @@ class Engine:
         self._change(d, 'scheduled' if d.due_at > now else 'due', now, actor, channel)
         return True
 
-    def defer(self, profile, dose_id, now, minutes, destination=None):
+    def defer(self, profile, dose_id, now, minutes, destination=None, *, actor=None, channel='defer'):
         if minutes <= 0 or dose_id not in self.eligible(profile, now, 0):
             return False
         d = self.doses[dose_id]
-        self._change(d, 'waiting_for_location' if destination else 'snoozed', now, profile, 'defer')
+        self._change(d, 'waiting_for_location' if destination else 'snoozed', now, actor or profile, channel)
         d.resume_at = (instant(now) + timedelta(minutes=minutes)).isoformat()
         d.destination = destination
         return True
