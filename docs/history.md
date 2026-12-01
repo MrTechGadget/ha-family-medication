@@ -17,3 +17,7 @@ Use the private durable profile store for current state (D25), a versioned event
 References: [Recorder](https://www.home-assistant.io/integrations/recorder/), [Template](https://www.home-assistant.io/integrations/template/), [File](https://www.home-assistant.io/integrations/file/).
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+## Canonical future runtime path
+
+Use /config/medication_history/history.jsonl and history.lock, matching ProfileStore. The existing events.jsonl preview is synthetic-only and must not run concurrently with the production writer. Unify the native prune/append configuration in a runtime PR; no path or deployment behavior is changed by this documentation decision. See [backup and recovery](backup-recovery.md).
