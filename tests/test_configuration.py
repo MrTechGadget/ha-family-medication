@@ -67,3 +67,19 @@ class PackageTests(unittest.TestCase):
             for i, line in enumerate(lines):
                 if 'tag:' in line and tag in line:
                     self.assertNotIn('reminder_push', lines[i+1] if i+1 < len(lines) else '')
+
+    def test_optional_names_are_local_to_personal_notification_template(self):
+        blueprint = (Path(__file__).resolve().parents[1] / 'home-assistant' / 'blueprints' /
+                     'automation' / 'ha_family_medication' / 'medication_reminder.yaml').read_text()
+        setting = blueprint.split('        show_medication_names:', 1)[1].split('        notify_parents_on_skip:', 1)[0]
+        self.assertIn('default: false', setting)
+        for period in ('morning', 'afternoon', 'evening'):
+            self.assertIn(f'{period}_names: !input {period}_medication_names', blueprint)
+        self.assertIn("if show_names and response.reminder is mapping else ''", blueprint)
+        self.assertIn("labels.get(response.reminder.period, '')", blueprint)
+        self.assertEqual(blueprint.count('message: "{{ personal_reminder_message }}"'), 1)
+        self.assertEqual(blueprint.count('message: "Test acknowledgment undone. {{ personal_reminder_message }}"'), 1)
+        payload = next(line for line in blueprint.splitlines() if 'payload:' in line)
+        self.assertNotIn('names', payload)
+        event = blueprint.split('event: family_medication_profile_view', 1)[1].split('      - if:', 1)[0]
+        self.assertNotIn('names', event)
