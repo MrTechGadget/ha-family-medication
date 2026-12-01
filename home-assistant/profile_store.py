@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Linux reference persistence adapter; not a live HA automation.
 
-The durable snapshot is the authority for the helper projection. A pending
+The durable snapshot is the authority for the sensor projection. A pending
 intent is replayed under a per-profile lock before reading or accepting state.
 The shared archive lock is always acquired after the profile lock.
 """
@@ -11,7 +11,7 @@ import fcntl
 import json
 import re
 from transition_journal import Journal, _write
-from history_archive import update
+from archive_lock import ARCHIVE_NAME, locked_update
 
 
 class Conflict(RuntimeError):
@@ -28,7 +28,7 @@ class ProfileStore:
         self.state = self.root / (profile + '.state.json')
         self.journal = Journal(self.root / (profile + '.pending.json'), profile)
         self.lock = self.root / (profile + '.lock')
-        self.archive = self.root / 'history.jsonl'
+        self.archive = self.root / ARCHIVE_NAME
 
     @contextmanager
     def _locked(self):
@@ -48,9 +48,7 @@ class ProfileStore:
         return data
 
     def _archive(self, records):
-        with self.archive.with_suffix('.lock').open('a') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            update(self.archive, records)
+        locked_update(self.archive, records)
 
     def _persist(self, snapshot):
         current = self._snapshot()
@@ -84,8 +82,8 @@ class ProfileStore:
     def commit(self, expected_revision, projection, records):
         """Accept a complete projection with optimistic revision validation.
 
-        Return the durable snapshot, not a claim about HA helper persistence.
-        Callers must recover/read and reconcile helpers on startup.
+        Return the durable snapshot, not a claim about HA sensor freshness.
+        Callers must recover/read and reconcile sensors on startup.
         """
         if type(expected_revision) is not int or not isinstance(projection, dict):
             raise ValueError('Invalid revision or projection')
