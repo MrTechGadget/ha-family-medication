@@ -83,3 +83,23 @@ class PackageTests(unittest.TestCase):
         self.assertNotIn('names', payload)
         event = blueprint.split('event: family_medication_profile_view', 1)[1].split('      - if:', 1)[0]
         self.assertNotIn('names', event)
+
+    def test_native_family_dashboard(self):
+        from dashboard_preview import dashboard
+        config = dashboard(['p1', 'p2', 'p3', 'p4', 'p5'])
+        cards = config['views'][0]['cards']
+        self.assertEqual(len(cards), 6)
+        self.assertTrue(all(c['type'] == 'markdown' for c in cards))
+        for i, card in enumerate(cards[1:], 1):
+            self.assertEqual(card['entity_id'], [f'sensor.medication_p{i}'])
+            self.assertIn('Unavailable — status not verified', card['content'])
+            self.assertIn('expiry <= as_timestamp(now())', card['content'])
+            self.assertIn("'morning', 'afternoon', 'evening'", card['content'])
+            self.assertIn("'taken': 'Acknowledged'", card['content'])
+            self.assertNotIn('action:', card['content'])
+
+    def test_dashboard_invalid_profiles(self):
+        from dashboard_preview import dashboard
+        for profiles in ([], ['p1', 'p1'], ['../p'], ['P1']):
+            with self.subTest(profiles=profiles), self.assertRaises(ValueError):
+                dashboard(profiles)
