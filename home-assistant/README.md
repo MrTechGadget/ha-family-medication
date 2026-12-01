@@ -30,3 +30,9 @@ Create one automation instance per enabled person/period (up to 15), selecting t
 - Use selectors for entity and time inputs; the notification action name is a text input because it is an action rather than an entity. Validate optional destination lists and action names in the eventual runtime implementation.
 
 References: [Blueprint schema](https://www.home-assistant.io/docs/blueprint/schema/), [Using blueprints](https://www.home-assistant.io/docs/automation/using_blueprints/), [Authoring guidance](https://contributors.home-assistant.io/marketplace/guides/blueprints/).
+
+## Reference state engine
+
+`state_engine.py` is an executable, platform-independent model of dose identity, early acknowledgment, rollover, skips, deferral, arrival, undo and one-time escalation. JSON serialization exercises state restoration but does not itself write durable storage. The caller must authorize actors, supply scheduled UTC occurrences, serialize transactions, persist before dispatching notifications and reconcile after downtime. No notification delivery, calendar generation, HA helper adapter or history retention is implemented. The station channel identifies the assigned profile, not the actual person pressing the button. The blueprint remains inactive.
+
+Architecture decision pending: retain native helpers and use the model as a test oracle, or implement a custom integration with durable storage and a blueprint front end. Do not install the Python file as a Home Assistant integration.

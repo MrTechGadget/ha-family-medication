@@ -28,3 +28,7 @@ See [approved functional decisions](decisions.md) for detailed guardrails and un
 ## Blueprint distribution contract
 
 Use one reusable automation blueprint instance per person and medication period, sharing a coordinated persistent-state and acknowledgment interface. Up to 15 instances are supported by the planned architecture. Keep the canonical blueprint path and input keys stable; see the [import and upgrade guide](../home-assistant/README.md). The initial blueprint is an inert UI schema scaffold, not the state engine.
+
+## Development prototype
+
+The reference engine in `home-assistant/state_engine.py` models occurrence transitions with explicit UTC timestamps and versioned JSON snapshots. The runtime adapter remains undecided. The prototype assumes authorized requests and ordered, pre-generated occurrences; it is not an authentication boundary or durable database. Escalation issuance is a state marker, not delivery confirmation.

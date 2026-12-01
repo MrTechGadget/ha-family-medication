@@ -8,3 +8,8 @@
 - Document import, re-import, compatibility and migration policy.
 
 Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
+
+## Unreleased — state engine prototype
+
+- Add executable reference state engine and seven passing unit tests.
+- Keep blueprint inactive pending storage and runtime integration decisions.

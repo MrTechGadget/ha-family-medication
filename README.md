@@ -2,7 +2,7 @@
 
 Open-source project for family medication reminders using Home Assistant, actionable iOS notifications and an ESPHome five-button station.
 
-**Status:** planning / pre-alpha. No working automation or firmware yet. This is an acknowledgment aid, not a medical device or proof of ingestion. Follow prescribed schedules; never infer that a missed dose should be taken or doubled.
+**Status:** development / pre-alpha. A tested reference state engine exists; no working automation or firmware yet. This is an acknowledgment aid, not a medical device or proof of ingestion. Follow prescribed schedules; never infer that a missed dose should be taken or doubled.
 
 ## Goals
 - Five independently configurable family profiles; morning and evening, optional afternoon.

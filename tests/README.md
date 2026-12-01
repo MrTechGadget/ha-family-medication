@@ -1,6 +1,6 @@
 # Tests
 
-See the [acceptance test plan](acceptance.md). Executable tests are planned.
+See the [acceptance test plan](acceptance.md). Reference engine unit tests: run `python -m unittest discover -s tests -v` from the repository root (Python 3.10+). These are not Home Assistant integration tests.
 
 ## Licensing
 
