@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.3-dev — synthetic reminder preview
+# Version: 0.0.4-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
-  description: Synthetic reminder and acknowledgment preview only. Never use for real medication.
+  description: Synthetic reminder, acknowledgment and timed snooze preview only. Never use for real medication.
     Requires the local preview bridge and sensor package. Other settings are not yet active.
   domain: automation
   homeassistant:
@@ -265,7 +265,7 @@ conditions:
          and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+$')
          and (trigger.id != 'phone' or
            (trigger.event.data.action | default('') is string
-           and trigger.event.data.action | default('') is match('^FM:acknowledge:[0-9]+:')
+           and trigger.event.data.action | default('') is match('^FM:(acknowledge|snooze30|snooze60|snooze120):')
            and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
            and trigger.event.context.user_id is not none)) }}
 actions:
@@ -319,14 +319,14 @@ actions:
                 data:
                   message: clear_notification
                   data:
-                    tag: "{{ request }}"
+                    tag: "{{ 'FM:acknowledge:' ~ request.split(':', 2)[2] }}"
           - conditions:
               - condition: template
                 value_template: >-
-                  {% set elapsed = as_timestamp(now()) - as_timestamp(view.periods[response.reminder.period].due) if response.reminder is mapping else -1 %}
+                  {% set elapsed = as_timestamp(now()) - as_timestamp(response.reminder.anchor) if response.reminder is mapping else -1 %}
                   {{ trigger.id in ['startup', 'tick'] and response.reminder is mapping
                      and (trigger.id == 'startup' or
-                       (now().second < 30 and elapsed >= 0
+                       (elapsed >= 0 and (elapsed % 60) < 30
                         and ((elapsed / 60) | int) % ([repeat | int, 1] | max) == 0
                         and (repeat | int > 0 or elapsed < 60))) }}
             sequence:
@@ -339,6 +339,12 @@ actions:
                     actions:
                       - action: "{{ response.reminder.action }}"
                         title: Acknowledge test
+                      - action: "{{ response.reminder.snooze.snooze30 }}"
+                        title: Snooze 30 min
+                      - action: "{{ response.reminder.snooze.snooze60 }}"
+                        title: Snooze 60 min
+                      - action: "{{ response.reminder.snooze.snooze120 }}"
+                        title: Snooze 120 min
     else:
       - event: family_medication_profile_invalidated
         event_data:
