@@ -71,3 +71,5 @@ D11: verify unique history records, undo preservation, restart/replay deduplicat
 - Verify archive and snapshot replay republish the current view without duplicate history.
 
 D26: before website deployment, verify strict MkDocs build, navigation, license notices, version labels and absence of private data.
+
+- For D25, publish a valid synthetic 90-second lease, verify a timer tick retains rather than renews expiry, stop publication and confirm state and attributes clear at expiry (allow normal five-second polling latency). Test malformed, expired and future-dated envelopes, startup invalidation and reload; verify the station independently fails closed.
