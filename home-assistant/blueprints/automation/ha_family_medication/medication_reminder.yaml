@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.6-dev — synthetic reminder preview
+# Version: 0.0.7-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -290,6 +290,7 @@ variables:
   afternoon_escalation: !input afternoon_escalation_minutes
   evening_escalation: !input evening_escalation_minutes
   parent_targets: !input parent_notify_actions
+  resolution_enabled: !input notify_parents_on_resolution
   display_name: !input profile_name
 triggers:
   - trigger: homeassistant
@@ -355,7 +356,7 @@ actions:
   - action: shell_command.family_medication_native_preview
     data:
       profile: "{{ profile }}"
-      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays) | to_json | base64_encode }}"
+      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0)) | to_json | base64_encode }}"
     response_variable: result
     continue_on_error: true
   - variables:
@@ -390,6 +391,20 @@ actions:
                     message: "{{ display_name }} has an unacknowledged test reminder. This is not a medication instruction."
                     data:
                       tag: "{{ 'FM:escalation:' ~ response.escalation.occurrence }}"
+      - if:
+          - condition: template
+            value_template: "{{ response.resolution is mapping }}"
+        then:
+          - repeat:
+              for_each: "{{ parents }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: Synthetic resolution test
+                    message: "{{ display_name }} acknowledged the previously escalated test reminder. This does not verify ingestion."
+                    data:
+                      tag: "{{ 'FM:escalation:' ~ response.resolution.occurrence }}"
       - choose:
           - conditions:
               - condition: template
