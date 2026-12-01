@@ -74,4 +74,6 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 
 - For D25, publish a valid synthetic 90-second lease, verify a timer tick retains rather than renews expiry, stop publication and confirm state and attributes clear at expiry (allow normal 30-second polling latency). Test malformed, expired and future-dated envelopes, startup invalidation and reload; verify the station independently fails closed.
 
-- Verify the 30-second heartbeat and polling targets, 90-second original lease, and planned one-second local station watchdog. Verify disconnect fails closed on detection and timer ticks or replays do not extend the original deadline. Measure actual HA scheduling latency; user actions must not wait for polling.
+- Verify the 30-second heartbeat and polling targets, 90-second original lease, and planned 30-second native API watchdog. Verify disconnect fails closed on detection and timer ticks or replays do not extend the original deadline. Measure actual HA scheduling latency; user actions must not wait for polling.
+
+- Verify coordinator recovery across restart and archive failure; no fresh view on failed persistence, no duplicate history, and no private engine payload in the public view. Validate schedule changes and clock regression before enabling the runtime.
