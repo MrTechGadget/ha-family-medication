@@ -1,6 +1,6 @@
 # Approved functional design decisions
 
-Status: accepted for implementation; not implemented or runtime-tested.
+Status: accepted decisions; reference implementation maturity is tracked in [traceability](../tests/traceability.md). Live runtime validation remains pending.
 
 | ID | Decision | Approved behavior |
 |---|---|---|
@@ -26,13 +26,13 @@ Status: accepted for implementation; not implemented or runtime-tested.
 
 ## Still to resolve
 
-Remaining: authorization and delivery failure handling, helper persistence/reconciliation, runtime notification integration and archive writer coordination. D12–D21 settle the configuration defaults below.
+Remaining: authorization and delivery failure handling, sensor freshness and durable-state reconciliation, runtime notification integration and archive writer coordination. D12–D21 settle the configuration defaults below.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 
 ## D11 — Native history plus JSONL (approved)
 
-Use native blueprint/helper state, structured `family_medication_record` events, template sensors and Recorder, plus a local JSONL archive. Desired retention is 90 days. No custom integration required for the initial architecture. Recorder retention is global; do not automatically override the owner's settings. JSONL retention is independent. See [history design](history.md). One instance per person is approved in D12.
+Originally approved native blueprint/helper state (storage portion superseded by D25), structured `family_medication_record` events, template sensors and Recorder, plus a local JSONL archive. Desired retention is 90 days. No custom integration required for the initial architecture. Recorder retention is global; do not automatically override the owner's settings. JSONL retention is independent. See [history design](history.md). One instance per person is approved in D12.
 
 ## Approved implementation defaults
 
@@ -53,7 +53,7 @@ Defaults are configurable where appropriate. Parent alerts require a configured 
 
 ### D22 — Development target (confirmed)
 
-Home Assistant OS 2026.10.x. Retain native blueprint + helpers and 90-day JSONL.
+Home Assistant OS 2026.10.x. Retain native blueprint and 90-day JSONL; the originally approved helper storage is superseded by D25.
 Proposed implementation: native shell_command bridge with locked archive operations.
 DST policy (first valid minute for gap, first occurrence for repeated time) remains
 an implementation assumption pending validation. No change to minimum blueprint version yet.
@@ -75,3 +75,6 @@ or show a green confirmation. A one-second hold remains required; never infer in
 
 ### D25 — Consolidated read-only profile state (approved)
 One native read-only template sensor per profile exposes status and structured period attributes. The durable local profile store holds internal state, occurrence IDs, notification markers and recovery checkpoint. All changes pass through the validated coordinator; no writable per-period helpers are required. This supersedes the helper-storage portions of D11, D22 and D23 while preserving native history, Recorder policy, 90-day JSONL retention, scheduling and recovery behavior. Five family profiles require five profile sensors; optional shared history sensor is separate. Startup invalidation, freshness watchdog, and live HAOS validation remain required.
+
+### D26 — Documentation website (approved)
+Plan a public MkDocs documentation site using Material for MkDocs, hosted on GitHub Pages. Repository Markdown remains the canonical source; preserve component licensing and never publish household data. Add a pinned documentation toolchain, strict build and link/diagram validation before enabling deployment. Publish versioned release documentation and clearly label development previews. Site configuration and deployment are future work, not a current release or enabled service.
