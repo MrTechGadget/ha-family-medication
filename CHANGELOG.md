@@ -63,3 +63,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Reference command authorization
 - Add profile-scoped trusted-context policy, exact occurrence binding, time-limited command envelopes, and durable replay receipts committed with engine transitions. Add nine tests and document live identity/transport limitations. No command ingress or notification effects enabled.
+
+### Reference notification action issuance
+- Add recipient-bound signed action tokens, immutable request decoding and strict original-context identity shape validation, with nine tests. Live HA identity provenance, secret management and iOS compatibility remain pending.
