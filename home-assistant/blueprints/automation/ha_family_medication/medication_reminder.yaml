@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.7-dev — synthetic reminder preview
+# Version: 0.0.8-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -291,6 +291,8 @@ variables:
   evening_escalation: !input evening_escalation_minutes
   parent_targets: !input parent_notify_actions
   resolution_enabled: !input notify_parents_on_resolution
+  skip_notice_enabled: !input notify_parents_on_skip
+  undo_window: !input undo_minutes
   display_name: !input profile_name
 triggers:
   - trigger: homeassistant
@@ -312,7 +314,7 @@ conditions:
          and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+$')
          and (trigger.id != 'phone' or
            (trigger.event.data.action | default('') is string
-           and trigger.event.data.action | default('') is match('^FM:(acknowledge|snooze15|snooze30|snooze60|arrive@zone[.][a-z0-9_]+):')
+           and trigger.event.data.action | default('') is match('^FM:(acknowledge|skip|undo|snooze15|snooze30|snooze60|arrive@zone[.][a-z0-9_]+):')
            and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
            and trigger.event.context.user_id is not none)) }}
 actions:
@@ -356,7 +358,7 @@ actions:
   - action: shell_command.family_medication_native_preview
     data:
       profile: "{{ profile }}"
-      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0)) | to_json | base64_encode }}"
+      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0), skip_notice_enabled=(skip_notice_enabled and parents | length > 0), undo_minutes=undo_window | int) | to_json | base64_encode }}"
     response_variable: result
     continue_on_error: true
   - variables:
@@ -405,6 +407,20 @@ actions:
                     message: "{{ display_name }} acknowledged the previously escalated test reminder. This does not verify ingestion."
                     data:
                       tag: "{{ 'FM:escalation:' ~ response.resolution.occurrence }}"
+      - if:
+          - condition: template
+            value_template: "{{ response.skipped is mapping }}"
+        then:
+          - repeat:
+              for_each: "{{ parents }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: Synthetic skip test
+                    message: "{{ display_name }} explicitly marked the {{ response.skipped.period }} test reminder skipped. This is not medication advice."
+                    data:
+                      tag: "{{ 'FM:escalation:' ~ response.skipped.occurrence }}"
       - choose:
           - conditions:
               - condition: template
@@ -414,7 +430,20 @@ actions:
                 data:
                   message: clear_notification
                   data:
-                    tag: "{{ 'FM:acknowledge:' ~ request.split(':', 2)[2] }}"
+                    tag: "{{ ('FM:undo:' if request.startswith('FM:undo:') else 'FM:acknowledge:') ~ request.split(':', 2)[2] }}"
+              - if:
+                  - condition: template
+                    value_template: "{{ response.correction is mapping }}"
+                then:
+                  - action: "{{ notification_action }}"
+                    data:
+                      title: Synthetic acknowledgment recorded
+                      message: Use Undo if this test acknowledgment was incorrect.
+                      data:
+                        tag: "{{ response.correction.action }}"
+                        actions:
+                          - action: "{{ response.correction.action }}"
+                            title: Undo acknowledgment
           - conditions:
               - condition: template
                 value_template: >-
@@ -434,6 +463,7 @@ actions:
                     actions: >-
                       {% set ns = namespace(rows=[
                         dict(action=response.reminder.action, title='Acknowledge test'),
+                        dict(action=response.reminder.skip, title='Mark test skipped'),
                         dict(action=response.reminder.snooze.snooze15, title='Snooze 15 min'),
                         dict(action=response.reminder.snooze.snooze30, title='Snooze 30 min'),
                         dict(action=response.reminder.snooze.snooze60, title='Snooze 60 min')]) %}
