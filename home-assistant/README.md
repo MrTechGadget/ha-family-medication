@@ -11,7 +11,7 @@ Third-party material retains its own license. See the [project licensing policy]
 
 ## Blueprint installation and updates
 
-**Development only:** the [blueprint scaffold](blueprints/automation/ha_family_medication/medication_reminder.yaml) previews the configuration UI; its condition is always false and it cannot send reminders. Do not use it for medication management. A read-only sensor package generator is available for development; runtime wiring and firmware are pending.
+**Development only:** the [blueprint scaffold](blueprints/automation/ha_family_medication/medication_reminder.yaml) supports synthetic test reminders and acknowledgments only; profile_enabled defaults to false. Do not use it for medication management. A read-only sensor package generator is available for development; runtime wiring and firmware are pending.
 
 For local UI inspection, copy `blueprints/automation/ha_family_medication/medication_reminder.yaml` into `/config/blueprints/automation/ha_family_medication/medication_reminder.yaml`, then reload automations. Open Settings → Automations & scenes → Blueprints and create a disabled test automation. The minimum schema version is 2024.6.0 (input sections); actual supported runtime versions will be established by testing.
 
@@ -33,7 +33,7 @@ References: [Blueprint schema](https://www.home-assistant.io/docs/blueprint/sche
 
 ## Reference state engine
 
-`state_engine.py` is an executable, platform-independent model of dose identity, early acknowledgment, rollover, skips, deferral, arrival, undo and one-time escalation. JSON serialization exercises state restoration but does not itself write durable storage. The caller must authorize actors, supply scheduled UTC occurrences, serialize transactions, persist before dispatching notifications and reconcile after downtime. Calendar generation exists as a reference; notification delivery and live HA sensor transport remain unimplemented. A separate reference JSONL retention utility is implemented; runtime retention is pending. The station channel identifies the assigned profile, not the actual person pressing the button. The blueprint remains inactive.
+`state_engine.py` is an executable, platform-independent model of dose identity, early acknowledgment, rollover, skips, deferral, arrival, undo and one-time escalation. JSON serialization exercises state restoration but does not itself write durable storage. The caller must authorize actors, supply scheduled UTC occurrences, serialize transactions, persist before dispatching notifications and reconcile after downtime. Calendar generation exists as a reference; notification delivery and live HA sensor transport remain unimplemented. A separate reference JSONL retention utility is implemented; runtime retention is pending. The station channel identifies the assigned profile, not the actual person pressing the button. The blueprint is synthetic-only and defaults to disabled.
 
 Architecture approved (D11 and D25): native blueprint/read-only sensors, structured sensors and Recorder plus JSONL; use the model as a test oracle. Do not install the Python file as a Home Assistant integration.
 
@@ -53,7 +53,7 @@ JSON is valid YAML. Match the profile ID to the blueprint. Remove obsolete synth
 
 ### HAOS 2026.10.x development target
 
-The target installation is Home Assistant OS 2026.10.x; the blueprint remains inert.
+The target installation is Home Assistant OS 2026.10.x; the blueprint is synthetic-only.
 For synthetic archive testing only, copy `archive_bridge.py`, `archive_lock.py` and `history_archive.py`
 to `/config/medication_tools/` and install `history_package.haos.example.yaml` as a
 package. Do not install the File-based archive writer at the same time. To retain
@@ -82,7 +82,7 @@ The canonical runtime archive is /config/medication_history/history.jsonl (histo
 
 ### Reconciliation preview
 
-The runtime_coordinator.py module serializes recovery and reconciliation under the profile lock, persists state and history, and returns a sanitized freshness envelope. Initial reconciliation requires an explicitly trusted checkpoint and unchanged historical schedule. It retains active engine histories privately to preserve event IDs. It is not a shell command or live HA event publisher; the blueprint remains disabled.
+The runtime_coordinator.py module serializes recovery and reconciliation under the profile lock, persists state and history, and returns a sanitized freshness envelope. Initial reconciliation requires an explicitly trusted checkpoint and unchanged historical schedule. It retains active engine histories privately to preserve event IDs. It is not a shell command or live HA event publisher; the blueprint defaults to disabled.
 
 ### Synthetic shell-command transport (development only)
 
@@ -91,3 +91,7 @@ Copy the Python modules from this directory into /config/medication_tools. Gener
 ### Reference command policy (not a live endpoint)
 
 command_policy.py validates configured native caller context and plain occurrence-specific action IDs with durable history generation. A successful transition invalidates old actions even after restart or undo; no separate replay receipts, token signing or TTLs. Station requests must satisfy unique eligibility and trusted hold duration. The coordinator can return private candidate action identifiers with include_actions=True; they are not published in the profile sensor. Native ingress and identity mapping remain pending. The synthetic reconciliation package still does not accept commands.
+
+### Native reminder preview setup
+
+For fictional test data only: copy the Python modules into /config/medication_tools, generate the shared shell package with reconcile_package.py --native-shell and the profile sensor with sensor_package.py p1. Install both as local packages. Do NOT install the older generated reconciliation automation for this profile. Create p1.local.json as described above; the blueprint overrides periods and early_minutes, so those two JSON values are unused by the native preview. The file still supplies explicit synthetic opt-in, timezone and trusted initial checkpoint. Import the blueprint, configure one instance per profile with a test notification target and enable the synthetic profile. Use a fictional schedule with a due time after the trusted checkpoint. Check HA configuration and restart. Native Companion action events require a user_id in the original event context; the preview trusts household HA users and does not enforce individual caregiver mappings yet. Acknowledgment must persist before clearing the notification. Repeat timing and native action rendering need HAOS testing. All notifications are labeled synthetic; no critical alerts, medication names, parent escalation, snooze, skip, undo or station ingress yet. Never use for actual medication.
