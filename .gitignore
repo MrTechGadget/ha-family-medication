@@ -1,0 +1,15 @@
+secrets.yaml
+**/secrets.yaml
+.env
+.env.*
+*.local.yaml
+*.local.yml
+.storage/
+.esphome/
+__pycache__/
+*.log
+.DS_Store
+
+medication_history/
+*.jsonl
+.history-*
