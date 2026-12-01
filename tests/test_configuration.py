@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
 from sensor_package import package
 from freshness import (HEARTBEAT_SECONDS, LEASE_SECONDS, EXPIRY_POLL_SECONDS,
-                       STATION_WATCHDOG_CHECK_SECONDS)
+                       STATION_API_REBOOT_TIMEOUT_SECONDS)
 
 
 class PackageTests(unittest.TestCase):
@@ -48,6 +48,6 @@ class PackageTests(unittest.TestCase):
 
     def test_approved_timing_defaults(self):
         self.assertEqual((HEARTBEAT_SECONDS, LEASE_SECONDS, EXPIRY_POLL_SECONDS,
-                          STATION_WATCHDOG_CHECK_SECONDS), (30, 90, 30, 1))
+                          STATION_API_REBOOT_TIMEOUT_SECONDS), (30, 90, 30, 30))
         self.assertEqual(60 % EXPIRY_POLL_SECONDS, 0)
         self.assertGreaterEqual(LEASE_SECONDS, 3 * HEARTBEAT_SECONDS)
