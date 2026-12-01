@@ -12,6 +12,10 @@ flowchart TD
 
 Home Assistant is authoritative. Native blueprint/packages with one read-only profile sensor (D25) and a private durable profile store. No HACS or external database required as a design goal, not a verified capability.
 
+## Native-first architecture (D27)
+
+Use standard HA and ESPHome capabilities whenever practical. Keep the existing small local persistence/state engine only where native features cannot meet durable recovery and history requirements. No custom authentication, signed notification tokens or signing-key management. Prefer native action events and exact occurrence validation. See [simplification review](simplification-review.md).
+
 ## State model
 Each profile/period/scheduled occurrence has a unique dose ID, due timestamp, status, next reminder timestamp, escalation deadline, optional destination, persistent escalation-issued marker, correction history and acknowledgment metadata (time, actor where verifiable, channel). Keep historical missed doses distinct from new doses. Restore state on restart and reconcile overdue deadlines without replaying duplicate alerts. Use local timezone and test DST.
 
