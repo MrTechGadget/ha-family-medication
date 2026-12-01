@@ -93,3 +93,5 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 - Synthetic resolution: verify one update after a previously escalated occurrence is durably acknowledged, no update without escalation or when disabled, no duplicates after restart or undo, same notification tag, and no claim of ingestion. Validate actual parent device delivery and interruption behavior on HAOS.
 
 - Synthetic skip and correction: verify explicit skip versus missed, immediate parent alert when enabled, no duplicates, no further reminders after skip, undo within the configured window, disabled/expired undo, rejection after rollover, preserved history, fresh action IDs after correction, and no repeated escalation or resolution. Validate native notification presentation and clearing on HAOS/iOS.
+
+- D18 synthetic critical notifications: test with preference on/off, iOS critical-alert permission granted/denied, Focus and mute, reminder resumption, parental escalation and skip. Verify routine confirmation and clearing remain ordinary, and generic text does not disclose medication names. Native delivery is best effort.

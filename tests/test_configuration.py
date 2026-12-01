@@ -51,3 +51,19 @@ class PackageTests(unittest.TestCase):
                           STATION_API_REBOOT_TIMEOUT_SECONDS), (30, 90, 30, 30))
         self.assertEqual(60 % EXPIRY_POLL_SECONDS, 0)
         self.assertGreaterEqual(LEASE_SECONDS, 3 * HEARTBEAT_SECONDS)
+
+    def test_native_critical_alert_contract(self):
+        blueprint = (Path(__file__).resolve().parents[1] / 'home-assistant' / 'blueprints' /
+                     'automation' / 'ha_family_medication' / 'medication_reminder.yaml').read_text()
+        self.assertIn('critical: !input critical_alerts', blueprint)
+        self.assertIn("'interruption-level': 'critical' if critical else 'active'", blueprint)
+        for tag in ("response.escalation.occurrence", "response.skipped.occurrence", "response.reminder.action"):
+            lines = blueprint.splitlines()
+            matches = [i for i, line in enumerate(lines) if 'tag:' in line and tag in line]
+            self.assertTrue(matches)
+            for i in matches:
+                self.assertEqual(lines[i+1].strip(), 'push: "{{ reminder_push }}"')
+        for tag in ("response.resolution.occurrence", "response.correction.action"):
+            for i, line in enumerate(lines):
+                if 'tag:' in line and tag in line:
+                    self.assertNotIn('reminder_push', lines[i+1] if i+1 < len(lines) else '')

@@ -26,6 +26,7 @@
 - [x] Synthetic parent escalation with durable once-per-occurrence issuance.
 - [x] Synthetic overdue resolution alerts.
 - [x] Synthetic phone skip and undo actions and immediate parent skip alerts.
+- [x] Synthetic native iOS critical alert preference.
 - [ ] Validate native notification presentation and dashboard correction controls.
 - [ ] Validate five profiles and dashboard, then station firmware.
 - [ ] Complete schematic, PCB, enclosure, BOM and assembly.
