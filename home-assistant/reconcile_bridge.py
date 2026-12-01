@@ -50,7 +50,7 @@ def configuration(path, *, override=None):
     return periods, zone, start, early, identity
 
 
-def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15):
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15, member_ids=None, caregiver_ids=()):
     profile_id(profile)
     periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override)
     now = now or datetime.now(timezone.utc)
@@ -63,6 +63,9 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
         raise ValueError('Invalid escalation settings')
     if type(resolution_enabled) is not bool or type(skip_notice_enabled) is not bool or type(undo_minutes) is not int or not 0 <= undo_minutes <= 120:
         raise ValueError('Invalid resolution setting')
+    for identities in (member_ids if member_ids is not None else (), caregiver_ids):
+        if not isinstance(identities, (list, tuple)) or any(not isinstance(u, str) or not re.fullmatch(r'[0-9a-f]{32}', u) for u in identities):
+            raise ValueError('Invalid native user mapping')
     destinations = tuple(dict.fromkeys(destinations))
     options = {}
     if request is not None:
@@ -70,10 +73,12 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
         # supplied by the automation, never copied from event data.
         if not isinstance(user, str) or not re.fullmatch(r'[0-9a-f]{32}', user):
             raise ValueError('Native user identity required')
-        if not isinstance(request, str) or not (request.startswith(tuple('FM:' + a + ':' for a in ('acknowledge', 'skip', 'undo') + SNOOZE_ACTIONS)) or request.startswith('FM:arrive@')):
+        if not isinstance(request, str) or not (request.startswith(tuple('FM:' + a + ':' for a in ('acknowledge', 'parent_ack', 'skip', 'undo') + SNOOZE_ACTIONS)) or request.startswith('FM:arrive@')):
             raise ValueError('Unsupported synthetic action')
-        # Preview trusts authenticated household HA users. No separate login.
-        options = dict(command=request, policy=Policy(profile, frozenset({user}), frozenset(), frozenset()),
+        # Older synthetic callers retain their previous behavior; the blueprint
+        # always supplies explicit native user mappings (empty means deny).
+        members = frozenset({user}) if member_ids is None else frozenset(member_ids)
+        options = dict(command=request, policy=Policy(profile, members, frozenset(caregiver_ids), frozenset()),
                        context=Context(user, 'phone'))
     result = reconcile(root, profile, now, periods, zone, trusted_start=start,
                        early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7),
@@ -81,7 +86,7 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
                        present_zones=present_zones, location_minutes=location_minutes, escalation_delays=escalation_delays, resolution_enabled=resolution_enabled, skip_notice_enabled=skip_notice_enabled, undo_minutes=undo_minutes, **options)
     if include_actions or request is not None or escalation_delays:
         view = result['view']
-        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'], resolution=result['resolution'], skipped=result['skipped'], correction=result['correction'])
+        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'], resolution=result['resolution'], skipped=result['skipped'], correction=result['correction'], clear_tag=result['clear_tag'])
     return result
 
 
@@ -97,12 +102,12 @@ def main(argv=None):
             if len(args.command) > 8192 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
                 raise ValueError('Invalid transport')
             payload = json.loads(base64.b64decode(args.command, validate=True))
-            if not isinstance(payload, dict) or set(payload) - {'escalation_delays', 'resolution_enabled', 'skip_notice_enabled', 'undo_minutes'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
+            if not isinstance(payload, dict) or set(payload) - {'escalation_delays', 'resolution_enabled', 'skip_notice_enabled', 'undo_minutes', 'member_ids', 'caregiver_ids'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
                 raise ValueError('Invalid command')
             options = dict(request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']},
                            destinations=payload.get('destinations', []), present_zones=payload.get('present_zones', []),
                            location_minutes=payload.get('location_minutes', 120), escalation_delays=payload.get('escalation_delays'), resolution_enabled=payload.get('resolution_enabled', False),
-                           skip_notice_enabled=payload.get('skip_notice_enabled', False), undo_minutes=payload.get('undo_minutes', 15))
+                           skip_notice_enabled=payload.get('skip_notice_enabled', False), undo_minutes=payload.get('undo_minutes', 15), member_ids=payload.get('member_ids'), caregiver_ids=payload.get('caregiver_ids', []))
         view = run(args.profile, include_actions=args.preview, **options)
         print(json.dumps(view, allow_nan=False, separators=(',', ':')))
         return 0
