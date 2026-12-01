@@ -72,3 +72,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Synthetic native reminder blueprint
 - Connect native startup/tick and Companion action triggers to the existing coordinator, with schedule inputs from the blueprint, serialized acknowledgment, generic test notification and clear-on-accept. Add four transport tests. HAOS validation and remaining actions pending.
+
+### Synthetic timed snooze
+- Add native 30/60/120-minute snooze actions, durable resume timestamps and actor provenance, resume-relative repeat anchor, notification clearing after acceptance and three transport tests. No additional helpers or timers. HAOS/iOS validation pending.
