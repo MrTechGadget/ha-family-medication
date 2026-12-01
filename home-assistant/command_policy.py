@@ -29,6 +29,10 @@ def location_action(action):
     return isinstance(action, str) and re.fullmatch(r'arrive@zone\.[a-z0-9_]+', action) is not None
 
 
+def generation(dose):
+    return sum(e.get('action') != 'escalation_issued' for e in dose.history)
+
+
 def action_id(action, occurrence, generation):
     """Plain native Companion action ID; generation is the dose history length."""
     if (action not in ('acknowledge', 'skip', 'undo') + SNOOZE_ACTIONS and not location_action(action)) or type(generation) is not int or generation < 0:
@@ -43,14 +47,14 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
     if not isinstance(context.principal, str) or not context.principal:
         raise Denied('Missing identity')
     try:
-        prefix, action, generation, occurrence = request.split(':', 3)
+        prefix, action, version, occurrence = request.split(':', 3)
         parts = json.loads(occurrence)
         if not isinstance(parts, list) or len(parts) != 3:
             raise ValueError()
         profile, period, due = parts
         if prefix != 'FM' or profile != policy.profile or period not in PERIODS or timestamp(due) != due:
             raise ValueError()
-        if occurrence != json.dumps(parts, separators=(',', ':')) or request != action_id(action, occurrence, int(generation)):
+        if occurrence != json.dumps(parts, separators=(',', ':')) or request != action_id(action, occurrence, int(version)):
             raise ValueError()
     except (ValueError, TypeError, OverflowError):
         raise Denied('Invalid action identifier') from None
@@ -64,7 +68,7 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
     if any(d.profile != profile for d in engine.doses.values()):
         raise Denied('Cross-profile engine')
     dose = engine.doses.get(occurrence)
-    if dose is None or len(dose.history) != int(generation):
+    if dose is None or generation(dose) != int(version):
         return False
     if context.channel == 'station' and engine.eligible(profile, now, early_minutes) != [occurrence]:
         return False
