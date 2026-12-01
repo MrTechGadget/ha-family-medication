@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, time, timezone
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
-from command_policy import Context, Policy, Denied
+from command_policy import Context, Policy, Denied, action_id
 from runtime_coordinator import reconcile
 from profile_store import ProfileStore
 from state_engine import Engine
@@ -29,10 +29,8 @@ class CommandTests(unittest.TestCase):
     def call(self, now=None, **kwargs):
         return reconcile(self.root, 'p1', now or self.now, self.periods, timezone.utc, **kwargs)
 
-    def request(self, **kw):
-        return dict(dict(schema_version=1, request_id='request_00000001', profile='p1',
-                         action='acknowledge', occurrence=self.morning,
-                         issued_at=self.now.isoformat(), hold_seconds=None), **kw)
+    def request(self, action='acknowledge', occurrence=None, generation=1):
+        return action_id(action, occurrence or self.morning, generation)
 
     def submit(self, request=None, context=None, now=None):
         return self.call(now, command=request or self.request(), policy=self.policy,
@@ -43,56 +41,56 @@ class CommandTests(unittest.TestCase):
         self.assertTrue(result['accepted'])
         self.assertEqual(result['view']['periods']['morning']['status'], 'taken')
         self.assertNotIn('receipts', result['view'])
-        self.assertIn('request_00000001', ProfileStore(self.root, 'p1').read()['projection']['receipts'])
-        with self.assertRaises(Denied):
-            self.submit()
+        self.assertNotIn('receipts', ProfileStore(self.root, 'p1').read()['projection'])
+        self.assertFalse(self.submit()['accepted'])
 
     def test_unauthorized_and_forged_context(self):
         for context in (Context('stranger', 'phone'), Context('', 'dashboard')):
             with self.assertRaises(Denied):
                 self.submit(context=context)
         with self.assertRaises(Denied):
-            self.submit(self.request(actor='parent'))
+            self.submit('forged')
 
-    def test_wrong_profile_and_expired(self):
+    def test_wrong_profile_and_stale_generation(self):
         with self.assertRaises(Denied):
-            self.submit(self.request(profile='p2'))
-        with self.assertRaises(Denied):
-            self.submit(self.request(issued_at=(self.now-timedelta(minutes=15)).isoformat()))
+            self.submit(self.request(occurrence=self.morning.replace('p1', 'p2')))
+        self.assertFalse(self.submit(self.request(generation=0))['accepted'])
 
-    def test_station_ambiguity_consumed(self):
-        request = self.request(hold_seconds=1)
-        result = self.submit(request, Context('station1', 'station'))
-        self.assertFalse(result['accepted'])
+    def test_short_station_hold(self):
         with self.assertRaises(Denied):
-            self.submit(request, Context('station1', 'station'))
+            self.submit(context=Context('station1', 'station', 0.5))
+
+    def test_private_action_ids(self):
+        result = self.call(include_actions=True)
+        self.assertEqual(result['actions'][self.morning]['acknowledge'], self.request())
+        self.assertNotIn('actions', result['view'])
+        self.assertTrue(self.submit(result['actions'][self.morning]['acknowledge'])['accepted'])
+
+    def test_station_ambiguity(self):
+        self.assertFalse(self.submit(context=Context('station1', 'station', 1))['accepted'])
 
     def test_station_wrong_target(self):
         later = self.now.replace(hour=13, minute=0)
-        request = self.request(hold_seconds=1, issued_at=later.isoformat())
-        self.assertFalse(self.submit(request, Context('station1', 'station'), later)['accepted'])
+        self.assertFalse(self.submit(self.request(), Context('station1', 'station', 1), later)['accepted'])
 
     def test_station_valid_target(self):
         later = self.now.replace(hour=13, minute=0)
-        request = self.request(hold_seconds=1, occurrence=self.afternoon, issued_at=later.isoformat())
-        self.assertTrue(self.submit(request, Context('station1', 'station'), later)['accepted'])
+        request = self.request(occurrence=self.afternoon, generation=1)
+        self.assertTrue(self.submit(request, Context('station1', 'station', 1), later)['accepted'])
 
     def test_undo_does_not_enable_replay(self):
         self.assertTrue(self.submit()['accepted'])
-        self.assertTrue(self.submit(self.request(request_id='request_00000002', action='undo'))['accepted'])
-        with self.assertRaises(Denied):
-            self.submit()
+        self.assertTrue(self.submit(self.request(action='undo', generation=2))['accepted'])
+        self.assertFalse(self.submit()['accepted'])
 
     def test_failed_archive_no_success_and_replay_after_recovery(self):
         with patch('profile_store.locked_update', side_effect=OSError('synthetic')):
             with self.assertRaises(OSError):
                 self.submit()
-        with self.assertRaises(Denied):
-            self.submit()
+        self.assertFalse(self.submit()['accepted'])
         self.assertEqual(self.call()['periods']['morning']['status'], 'taken')
 
-    def test_receipt_survives_heartbeat(self):
+    def test_generation_survives_heartbeat(self):
         self.submit()
         self.call(self.now + timedelta(seconds=10))
-        with self.assertRaises(Denied):
-            self.submit(now=self.now + timedelta(seconds=10))
+        self.assertFalse(self.submit(now=self.now + timedelta(seconds=10))['accepted'])

@@ -66,3 +66,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Native-first direction (D27)
 - Record approved simplicity policy, close signed-token proposal without merge, and document runtime simplification priorities. No runtime behavior changes in this PR.
+
+### Simplified native command contract
+- Replace pre-alpha command envelopes, separate command TTLs and replay receipts with plain occurrence-specific action IDs and durable history generation. Retain configured caller mappings, station hold and ambiguity checks, undo/restart protection, and existing durable storage. No live ingress or signed tokens.

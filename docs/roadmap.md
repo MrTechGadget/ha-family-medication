@@ -15,8 +15,8 @@
 - [x] Reference engine-to-slot conversion and serialized reconciliation.
 - [x] Synthetic shell-command transport and single-publisher automation preview.
 - [ ] Validate HAOS response rendering, timeout and publication ordering; implement production schedule migration and longer recovery handling.
-- [x] Reference command policy, occurrence binding and durable replay receipts.
-- [ ] Simplify command policy and runtime installation per D27; use native action identifiers and existing HA context where available.
+- [x] Simplified native action contract and durable history-generation validation.
+- [ ] Simplify runtime installation per D27; connect native action identifiers and existing HA context.
 - [ ] Implement a functional native blueprint with serialized commands, reminders and durable notification markers; validate on HAOS.
 - [ ] Validate native identity limitations, production reconciliation and notification failure behavior. No custom authentication or signed tokens.
 - [ ] Resolve D04 per-period escalation delay mismatch.
