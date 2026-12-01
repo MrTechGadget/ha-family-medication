@@ -11,7 +11,7 @@
 - [x] Unify reference archive path/lock and retention preview.
 - [ ] Validate archive maintenance on HAOS.
 - [x] Reference freshness lease and native sensor expiry preview.
-- [ ] Validate native expiry on HAOS; implement independent station watchdog.
+- [ ] Validate 30-second native expiry polling on HAOS; implement independent one-second station watchdog and evaluate deadline-driven invalidation.
 - [ ] Implement engine-to-slot conversion and serialized shell-command coordinator.
 - [ ] Implement authorization, command validation, startup/scheduled reconciliation and notification effect handling.
 - [ ] Resolve D04 per-period escalation delay mismatch.
