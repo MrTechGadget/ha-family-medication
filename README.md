@@ -23,4 +23,12 @@ Open-source project for family medication reminders using Home Assistant, action
 
 ## Licensing
 
-This project uses strong copyleft licenses by component. See [LICENSING.md](LICENSING.md) for scope and license texts.
+This project uses strong copyleft licenses by component:
+
+| Component | License |
+|---|---|
+| [Hardware design sources](hardware/README.md) | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) |
+| [Home Assistant](home-assistant/README.md) and [ESPHome](esphome/README.md) software, configurations and executable tests | [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) |
+| [Standalone documentation](docs/README.md), including this README and prose test plans | [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt) |
+
+Each component directory documents its applicable licenses. Third-party material retains its own license. See [LICENSING.md](LICENSING.md) for scope and [LICENSES/](LICENSES/README.md) for full license texts.
