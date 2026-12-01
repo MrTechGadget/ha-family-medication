@@ -35,7 +35,7 @@ def generation(dose):
 
 def action_id(action, occurrence, generation):
     """Plain native Companion action ID; generation is the dose history length."""
-    if (action not in ('acknowledge', 'skip', 'undo') + SNOOZE_ACTIONS and not location_action(action)) or type(generation) is not int or generation < 0:
+    if (action not in ('acknowledge', 'parent_ack', 'skip', 'undo') + SNOOZE_ACTIONS and not location_action(action)) or type(generation) is not int or generation < 0:
         raise Denied('Invalid action')
     return 'FM:' + action + ':' + str(generation) + ':' + occurrence
 
@@ -68,7 +68,17 @@ def consume(engine, request, policy, context, now, *, early_minutes=60, undo_min
     if any(d.profile != profile for d in engine.doses.values()):
         raise Denied('Cross-profile engine')
     dose = engine.doses.get(occurrence)
-    if dose is None or generation(dose) != int(version):
+    if dose is None:
+        return False
+    # Parent escalation actions remain valid through snooze and arrival but not
+    # through an acknowledgment/undo cycle. Use the count of taken transitions.
+    if action == 'parent_ack':
+        if context.principal not in policy.caregivers or context.channel != 'phone':
+            raise Denied('Caregiver required')
+        if not dose.escalation_issued or sum(e['status'] == 'taken' for e in dose.history) != int(version):
+            return False
+        return engine.acknowledge(profile, occurrence, now, context.principal, 'phone', 0)
+    if generation(dose) != int(version):
         return False
     if context.channel == 'station' and engine.eligible(profile, now, early_minutes) != [occurrence]:
         return False
