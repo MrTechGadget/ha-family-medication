@@ -69,3 +69,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Simplified native command contract
 - Replace pre-alpha command envelopes, separate command TTLs and replay receipts with plain occurrence-specific action IDs and durable history generation. Retain configured caller mappings, station hold and ambiguity checks, undo/restart protection, and existing durable storage. No live ingress or signed tokens.
+
+### Synthetic native reminder blueprint
+- Connect native startup/tick and Companion action triggers to the existing coordinator, with schedule inputs from the blueprint, serialized acknowledgment, generic test notification and clear-on-accept. Add four transport tests. HAOS validation and remaining actions pending.
