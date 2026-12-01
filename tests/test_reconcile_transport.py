@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
 from reconcile_bridge import run, configuration
-from reconcile_package import package
+from reconcile_package import package, native_shell_package
 from profile_store import ProfileStore
 
 
@@ -74,3 +74,29 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(automation['actions'][-1]['else'][0]['event'], 'family_medication_profile_invalidated')
         self.assertEqual(automation['actions'][-1]['then'][0]['event_data']['profile'], 'p1')
         self.assertNotIn('engine', automation['actions'][-1]['then'][0]['event_data'])
+
+    def test_native_reminder_and_acknowledgment(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, now=self.now, include_actions=True)
+        first = run('p1', **args)
+        self.assertEqual(first['reminder']['period'], 'morning')
+        action = first['reminder']['action']
+        result = run('p1', request=action, user='a'*32, **args)
+        self.assertTrue(result['accepted'])
+        self.assertIsNone(result['reminder'])
+        self.assertFalse(run('p1', request=action, user='a'*32, **args)['accepted'])
+
+    def test_native_command_requires_context(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, now=self.now, include_actions=True)
+        action = run('p1', **args)['reminder']['action']
+        with self.assertRaises(ValueError):
+            run('p1', request=action, **args)
+
+    def test_blueprint_schedule_override(self):
+        result = run('p1', root=self.root, config_dir=self.cfg.parent, now=self.now,
+                     override={'periods': {'afternoon': ['13:00', '13:00']}, 'early_minutes': 60},
+                     include_actions=True)
+        self.assertEqual(result['reminder']['period'], 'afternoon')
+        self.assertEqual(result['view']['periods']['morning']['status'], 'uninitialized')
+
+    def test_native_shell_has_no_duplicate_publisher(self):
+        self.assertEqual(set(native_shell_package()), {'shell_command'})

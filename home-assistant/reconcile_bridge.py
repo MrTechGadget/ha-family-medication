@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Synthetic-only reconciliation CLI; no user commands or notification effects."""
+"""Synthetic-only reconciliation and acknowledgment CLI; no notification dispatch."""
 import argparse
+import base64
 from datetime import datetime, time, timezone, timedelta
 import json
 from pathlib import Path
@@ -9,17 +10,22 @@ import sys
 from zoneinfo import ZoneInfo
 from sensor_projection import profile_id, PERIODS
 from runtime_coordinator import reconcile
+from command_policy import Policy, Context
 
 ROOT = Path('/config/medication_history/transport_preview')
 CONFIG = Path('/config/medication_tools')
 
 
-def configuration(path):
+def configuration(path, *, override=None):
     with Path(path).open(encoding='utf-8') as f:
         raw = f.read(8193)
     if len(raw) > 8192:
         raise ValueError('Configuration too large')
     cfg = json.loads(raw)
+    if override is not None:
+        if not isinstance(cfg, dict) or set(override) != {'periods', 'early_minutes'}:
+            raise ValueError('Invalid schedule override')
+        cfg = dict(cfg, **override)
     if not isinstance(cfg, dict) or set(cfg) != {'schema_version', 'synthetic_only', 'timezone', 'periods', 'trusted_start', 'early_minutes'}:
         raise ValueError('Invalid configuration fields')
     if type(cfg['schema_version']) is not int or cfg['schema_version'] != 1 or cfg['synthetic_only'] is not True:
@@ -44,20 +50,55 @@ def configuration(path):
     return periods, zone, start, early, identity
 
 
-def run(profile, *, root=ROOT, config_dir=CONFIG, now=None):
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None):
     profile_id(profile)
-    periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'))
+    periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override)
     now = now or datetime.now(timezone.utc)
-    return reconcile(root, profile, now, periods, zone, trusted_start=start,
-                     early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7))
+    options = {}
+    if request is not None:
+        # Synthetic phone acknowledgments only. Native user context must be
+        # supplied by the automation, never copied from event data.
+        if not isinstance(user, str) or not re.fullmatch(r'[0-9a-f]{32}', user):
+            raise ValueError('Native user identity required')
+        if not isinstance(request, str) or not request.startswith('FM:acknowledge:'):
+            raise ValueError('Only synthetic acknowledgment supported')
+        # Preview trusts authenticated household HA users. No separate login.
+        options = dict(command=request, policy=Policy(profile, frozenset({user}), frozenset(), frozenset()),
+                       context=Context(user, 'phone'))
+    result = reconcile(root, profile, now, periods, zone, trusted_start=start,
+                       early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7),
+                       include_actions=include_actions, **options)
+    if include_actions or request is not None:
+        view = result['view']
+        # Only the current due period receives a reminder. Never send historical
+        # or future reminders. Use the durable action ID as the notification tag.
+        due = next((p for p, value in view['periods'].items() if value['status'] == 'due'), None)
+        reminder = None
+        if due:
+            occurrence = json.dumps([profile, due, view['periods'][due]['due']], separators=(',', ':'))
+            action = result['actions'].get(occurrence, {}).get('acknowledge')
+            if action:
+                reminder = dict(period=due, action=action)
+        return dict(view=view, accepted=result['accepted'], reminder=reminder)
+    return result
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('profile')
+    parser.add_argument('--preview', action='store_true')
+    parser.add_argument('--command')
     args = parser.parse_args(argv)
     try:
-        view = run(args.profile)
+        options = {}
+        if args.command is not None:
+            if len(args.command) > 2048 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
+                raise ValueError('Invalid transport')
+            payload = json.loads(base64.b64decode(args.command, validate=True))
+            if not isinstance(payload, dict) or set(payload) != {'action', 'user', 'periods', 'early_minutes'}:
+                raise ValueError('Invalid command')
+            options = dict(request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']})
+        view = run(args.profile, include_actions=args.preview, **options)
         print(json.dumps(view, allow_nan=False, separators=(',', ':')))
         return 0
     except Exception:
