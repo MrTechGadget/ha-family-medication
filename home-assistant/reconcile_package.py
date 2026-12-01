@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Generate opt-in synthetic HA reconciliation preview; no acknowledgment actions."""
+import argparse
+import json
+from sensor_projection import profile_id
+from freshness import HEARTBEAT_SECONDS
+
+
+def package(profile):
+    profile_id(profile)
+    action = 'family_medication_preview_' + profile
+    invalid = {'event': 'family_medication_profile_invalidated', 'event_data': {'profile': profile}}
+    condition = (
+        "{{ view is mapping and view.profile | default('') == '" + profile + "' "
+        "and view.healthy | default(false) is sameas true "
+        "and view.revision | default(0) is integer and view.revision > 0 "
+        "and as_timestamp(view.published_at | default(none), none) is not none "
+        "and as_timestamp(view.expires_at | default(none), 0) > as_timestamp(now()) }}"
+    )
+    fields = ('schema_version', 'revision', 'state', 'periods', 'healthy', 'published_at', 'expires_at')
+    return {'shell_command': {action: 'python3 /config/medication_tools/reconcile_bridge.py ' + profile},
+            'automation': [{
+                'id': action, 'alias': 'Medication synthetic reconciliation ' + profile,
+                'mode': 'single', 'max_exceeded': 'silent',
+                'triggers': [{'trigger': 'homeassistant', 'event': 'start', 'id': 'startup'},
+                             {'trigger': 'time_pattern', 'seconds': f'/{HEARTBEAT_SECONDS}', 'id': 'heartbeat'}],
+                'actions': [
+                    {'if': ["{{ trigger.id | default('') == 'startup' }}"], 'then': [invalid]},
+                    {'variables': {'result': {}, 'view': {}}},
+                    {'action': 'shell_command.' + action, 'response_variable': 'result', 'continue_on_error': True},
+                    {'variables': {'view': "{{ (result.stdout | from_json({})) if result is mapping and result.returncode | default(-1) == 0 and result.stdout is string else {} }}"}},
+                    {'if': [condition], 'then': [{'event': 'family_medication_profile_view',
+                        'event_data': dict(profile=profile, **{key: '{{ view.' + key + ' | default(none) }}' for key in fields})}],
+                     'else': [invalid]},
+                ],
+            }]}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('profile')
+    print(json.dumps(package(parser.parse_args().profile), indent=2))
