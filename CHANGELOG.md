@@ -37,3 +37,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Durable profile store
 - Retain a revisioned durable profile snapshot, replay pending archive/state writes under locks, and add eight recovery and isolation tests. Native helper projection remains pending.
+
+### Native helper projection
+- Add a strict, complete 34-helper projection contract, checkpoint-last application and readback verification, with eight synthetic unit tests. Native service transport remains pending.
