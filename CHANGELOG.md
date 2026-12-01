@@ -34,3 +34,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Durable transition reference
 - Add write-ahead intent prototype, replay tests and recovery protocol; native runtime remains inactive.
+
+### Durable profile store
+- Retain a revisioned durable profile snapshot, replay pending archive/state writes under locks, and add eight recovery and isolation tests. Native helper projection remains pending.
