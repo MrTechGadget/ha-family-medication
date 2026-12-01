@@ -1,0 +1,22 @@
+# Interfaces and versioning
+
+Reference contracts exist; live commands and authorization are not implemented.
+
+| Interface | Contract |
+|---|---|
+| Profile ID | Lowercase letter followed by up to 23 lowercase letters, digits or underscores |
+| Occurrence ID | Compact JSON array of profile, period and canonical UTC due timestamp |
+| Snapshot | Version 1, profile, integer revision, projection; revision zero is uninitialized |
+| Projection | checkpoint and slots; period status, occurrence, due, resume, acknowledged, destination, actor/source and notice flags |
+| Profile view event | family_medication_profile_view; schema_version, profile, revision, state, periods, healthy |
+| Invalidation event | family_medication_profile_invalidated; profile routing key |
+| History event | family_medication_record; see [history](history.md) |
+| Sensor unique ID | family_medication_<profile>_v1; actual entity ID depends on HA registry |
+
+The view exposes only status and relevant UTC timestamps per period. Aggregate state is informational. Healthy in the reference view means initialized, not a verified freshness guarantee. Consumers must not infer ingestion or authorize commands from a view.
+
+Future command envelope must bind profile, action, exact occurrence where applicable, trusted actor context and replay identity. Station requests must resolve exactly one eligible occurrence. Do not accept actor assertions from arbitrary event payloads. Define error codes and notification action encoding in the runtime PR, not here.
+
+Keep schema versions explicit; reject unknown versions, preserve stable blueprint input keys and document migrations. See [sensor projection](sensor-projection.md) and [state machine](state-machine.md).
+
+Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).

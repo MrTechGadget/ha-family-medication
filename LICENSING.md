@@ -16,4 +16,4 @@ Embedded code examples follow the software license; embedded hardware design sou
 - [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 - [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt). Upstream: [CERN official licence text](https://gitlab.com/ohwr/project/cernohl/-/wikis/uploads/819d71bea3458f71fba6cf4fb0f2de6b/cern_ohl_s_v2.txt).
 
-For distributed hardware, provide the complete corresponding design sources as required by the CERN license, including editable CAD and PCB files. Add applicable source location notices when a public repository URL is established. No public repository URL is assigned yet.
+For distributed hardware, provide the complete corresponding design sources as required by the CERN license, including editable CAD and PCB files. Add applicable source location notices when a public repository URL is established. Canonical source repository: https://github.com/MrTechGadget/ha-family-medication. Include this source location in distributed hardware notices where applicable.

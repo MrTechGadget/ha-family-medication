@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 import yaml
+from validate_docs import validate_docs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -89,6 +90,7 @@ def validate():
         readme = (directory / 'README.md').read_text(encoding='utf-8')
         require(any(x in readme for x in ('GPL-3.0-or-later', 'CERN-OHL-S-2.0', 'CC-BY-SA-4.0')),
                 f'missing README license: {directory.relative_to(ROOT)}')
+    validate_docs(ROOT, paths)
     print('Static repository validation passed')
 
 

@@ -1,0 +1,34 @@
+# Decision traceability
+
+Reference coverage is module-level, not a claim that every approved behavior has a dedicated passing test. All functional live HAOS validation remains pending; D26 is a documentation delivery decision. See [decisions](../docs/decisions.md) and [acceptance](acceptance.md).
+
+| Decision | Requirement | Implementation or target | Relevant reference tests | Maturity |
+|---|---|---|---|---|
+| D01 | Early acknowledgment | state_engine.py | test_state_engine.py | Reference |
+| D02 | Rollover | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
+| D03 | One-second hold | state_engine.py | test_state_engine.py | Reference; hardware pending |
+| D04 | Per-period escalation delay | state_engine.py; blueprint | test_state_engine.py | Partial: blueprint shared delay |
+| D05 | One-time escalation | state_engine.py | test_state_engine.py | Reference |
+| D06 | Location timeout | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
+| D07 | Undo | state_engine.py | test_state_engine.py | Reference |
+| D08 | Optional medication names | blueprint | None specific | Schema only |
+| D09 | Explicit skip | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
+| D10 | Parent confirmation | state_engine.py | None for authorization | Partial |
+| D11 | History and JSONL | history_archive.py; profile_store.py | test_history_archive.py; test_profile_store.py | Reference |
+| D12 | One blueprint per person | blueprint; sensor_package.py | test_configuration.py | Preview |
+| D13 | Early default 60 min | blueprint | None specific | Schema only |
+| D14 | Location default 120 min | blueprint | None specific | Schema only |
+| D15 | Repeat default 15 min | blueprint | None specific | Schema only |
+| D16 | Undo default 15 min | blueprint | None specific | Schema only |
+| D17 | Immediate child skip alert | blueprint | None specific | Pending runtime |
+| D18 | Critical alerts default | blueprint | None specific | Schema only |
+| D19 | Generic lock screen | blueprint; sensor_projection.py | test_sensor_projection.py (projection only) | Pending notification runtime |
+| D20 | Overdue resolution alert | blueprint | None specific | Pending runtime |
+| D21 | 90-day retention; Recorder unchanged | history_archive.py; archive_bridge.py | test_history_archive.py; test_haos_preview.py | Reference; HA policy verification pending |
+| D22 | HAOS target | history_package.haos.example.yaml | test_haos_preview.py | Preview only |
+| D23 | Offline recovery | recovery_reference.py; profile_store.py | test_recovery.py; test_profile_store.py; test_transition_journal.py | Reference |
+| D24 | Ambiguous physical hold rejected | state_engine.py | test_recovery.py; test_state_engine.py | Reference |
+| D25 | One read-only sensor per profile | sensor_projection.py; sensor_package.py | test_sensor_projection.py; test_configuration.py | Preview; watchdog pending |
+| D26 | Future MkDocs site | Documentation policy | None; site build planned | Planned |
+
+Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).

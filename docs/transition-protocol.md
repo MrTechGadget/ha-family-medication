@@ -13,11 +13,10 @@ custom integration. The runtime adapter has not been implemented.
    with a unique transaction ID and stable event IDs before any state mutation.
 3. Append events using the existing locked archive writer. Replay must deduplicate
    identical events and reject conflicting event IDs.
-4. Persist the complete private snapshot including the checkpoint. Publish the
-   read-only view only after durable acceptance; verify before confirmation.
-5. Remove the pending intent only after both callbacks accept the operation.
-6. Publish native history events and notification effects through a future
-   runtime adapter. Notification dispatch is not transactional with iOS.
+4. Persist the complete private snapshot including the checkpoint.
+5. Remove the pending intent only after archive and snapshot callbacks succeed.
+6. Publish and verify the read-only view before confirmation. Publish native history
+   events and notification effects through a future runtime adapter. Notification dispatch is not transactional with iOS.
 
 The prototype fsyncs the journal file and containing directory on Linux. HA
 sensor restoration is not proof of current durable state. Runtime recovery must

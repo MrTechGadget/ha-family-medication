@@ -33,9 +33,9 @@ References: [Blueprint schema](https://www.home-assistant.io/docs/blueprint/sche
 
 ## Reference state engine
 
-`state_engine.py` is an executable, platform-independent model of dose identity, early acknowledgment, rollover, skips, deferral, arrival, undo and one-time escalation. JSON serialization exercises state restoration but does not itself write durable storage. The caller must authorize actors, supply scheduled UTC occurrences, serialize transactions, persist before dispatching notifications and reconcile after downtime. No notification delivery, calendar generation or HA sensor transport is implemented. A separate reference JSONL retention utility is implemented; runtime retention is pending. The station channel identifies the assigned profile, not the actual person pressing the button. The blueprint remains inactive.
+`state_engine.py` is an executable, platform-independent model of dose identity, early acknowledgment, rollover, skips, deferral, arrival, undo and one-time escalation. JSON serialization exercises state restoration but does not itself write durable storage. The caller must authorize actors, supply scheduled UTC occurrences, serialize transactions, persist before dispatching notifications and reconcile after downtime. Calendar generation exists as a reference; notification delivery and live HA sensor transport remain unimplemented. A separate reference JSONL retention utility is implemented; runtime retention is pending. The station channel identifies the assigned profile, not the actual person pressing the button. The blueprint remains inactive.
 
-Architecture approved (D11): native blueprint/read-only sensors, structured sensors and Recorder plus JSONL; use the model as a test oracle. Do not install the Python file as a Home Assistant integration.
+Architecture approved (D11 and D25): native blueprint/read-only sensors, structured sensors and Recorder plus JSONL; use the model as a test oracle. Do not install the Python file as a Home Assistant integration.
 
 ## History development
 
@@ -77,3 +77,5 @@ trusted checkpoint and unchanged historical schedule for that interval. The priv
 consumed by the inactive blueprint.
 Do not deploy this reference as a medication reminder. Ambiguous physical presses
 must be rejected without confirming either occurrence.
+
+The future canonical runtime archive is /config/medication_history/history.jsonl (history.lock). The events.jsonl example above is synthetic-only. Do not enable competing writers. See [backup and recovery](../docs/backup-recovery.md).

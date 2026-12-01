@@ -4,7 +4,7 @@
 Five family members, each with independent morning and evening schedules and optional afternoon. All medication recipients use iPhones. Parents receive alerts for children's unacknowledged medication. One shared physical station has one light and switch per person.
 
 ## Configurable behavior
-See [approved functional decisions](decisions.md) for D01–D10.
+See [approved functional decisions](decisions.md) for D01–D26.
 - Enable each profile and period; weekday/weekend time; reminder repetition; critical-alert preference.
 - Each profile maps to a person entity, notification target and home/work/school/custom zones. Hide unconfigured destinations. Already at destination: offer timed fallback.
 - Actions: taken, undo via phone/dashboard, explicit skipped status, snooze 30/60/120 minutes, remind at configured destination. Actual iOS action visibility needs testing.
@@ -35,3 +35,6 @@ D11: Native structured history plus local JSONL archive; target 90-day retention
   preserve already recorded terminal states and do not fabricate unknown history.
 - D24: refuse ambiguous physical acknowledgments; require explicit dose selection
   through the phone or dashboard instead.
+
+- D25: one native read-only profile sensor per member, no writable medication helpers; durable private state is authoritative.
+- D26: plan a MkDocs Material documentation site on GitHub Pages; repository Markdown remains canonical.
