@@ -3,7 +3,10 @@
 from datetime import datetime, timezone, timedelta
 from sensor_projection import profile_id, public_view
 
+HEARTBEAT_SECONDS = 30
 LEASE_SECONDS = 90
+EXPIRY_POLL_SECONDS = 30
+STATION_WATCHDOG_CHECK_SECONDS = 1
 
 
 def utc(value):
