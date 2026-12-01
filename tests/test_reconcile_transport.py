@@ -139,3 +139,54 @@ class TransportTests(unittest.TestCase):
         first = run('p1', **args)
         with self.assertRaises(ValueError):
             run('p1', request=first['reminder']['snooze']['snooze30'].replace('snooze30', 'snooze45'), user='a'*32, **args)
+
+    def test_location_arrival_and_restart(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    destinations=['zone.home', 'zone.work'])
+        first = run('p1', now=self.now, **args)
+        action = first['reminder']['locations']['zone.work']
+        selected = run('p1', now=self.now, request=action, user='a'*32, **args)
+        self.assertTrue(selected['accepted'])
+        self.assertEqual(selected['view']['periods']['morning']['status'], 'waiting_for_location')
+        self.assertIsNone(selected['reminder'])
+        self.assertNotIn('destination', selected['view']['periods']['morning'])
+        later = self.now + timedelta(minutes=20)
+        wrong = run('p1', now=later, present_zones=['zone.home'], **args)
+        self.assertIsNone(wrong['reminder'])
+        arrived = run('p1', now=later, present_zones=['zone.work'], **args)
+        self.assertEqual(arrived['reminder']['anchor'], later.isoformat())
+        self.assertNotEqual(arrived['reminder']['action'], first['reminder']['action'])
+        self.assertFalse(run('p1', now=later, request=action, user='a'*32, **args)['accepted'])
+
+    def test_location_fallback_without_presence(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    destinations=['zone.work'])
+        first = run('p1', now=self.now, **args)
+        selected = run('p1', now=self.now, request=first['reminder']['locations']['zone.work'], user='a'*32, **args)
+        deadline = self.now + timedelta(minutes=120)
+        self.assertEqual(selected['view']['periods']['morning']['resume'], deadline.isoformat())
+        self.assertIsNone(run('p1', now=deadline-timedelta(seconds=1), **args)['reminder'])
+        self.assertEqual(run('p1', now=deadline, **args)['reminder']['anchor'], deadline.isoformat())
+
+    def test_arrival_race_and_unconfigured_zone(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    destinations=['zone.work'])
+        first = run('p1', now=self.now, **args)
+        action = first['reminder']['locations']['zone.work']
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now, request=action.replace('zone.work', 'zone.school'), user='a'*32, **args)
+        arrived = run('p1', now=self.now, request=action, user='a'*32, present_zones=['zone.work'], **args)
+        self.assertTrue(arrived['accepted'])
+        self.assertEqual(arrived['view']['periods']['morning']['status'], 'due')
+        self.assertEqual(arrived['reminder']['locations'], {})
+
+    def test_location_rollover(self):
+        self.data['periods']['afternoon'] = ['14:15', '14:15']
+        self.write()
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    destinations=['zone.work'])
+        first = run('p1', now=self.now, **args)
+        run('p1', now=self.now, request=first['reminder']['locations']['zone.work'], user='a'*32, **args)
+        later = run('p1', now=self.now+timedelta(minutes=20), present_zones=['zone.work'], **args)
+        self.assertEqual(later['view']['periods']['morning']['status'], 'missed')
+        self.assertEqual(later['reminder']['period'], 'afternoon')
