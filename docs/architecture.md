@@ -10,7 +10,7 @@ flowchart TD
     H <--> S[Persistent dose state and history]
 ```
 
-Home Assistant is authoritative. Proposed native blueprint/packages with per-period helpers; evaluate whether native persistence adequately supports outstanding historical doses before selecting implementation. No HACS or external database required as a design goal, not a verified capability.
+Home Assistant is authoritative. Native blueprint/packages with one read-only profile sensor (D25) and a private durable profile store. No HACS or external database required as a design goal, not a verified capability.
 
 ## State model
 Each profile/period/scheduled occurrence has a unique dose ID, due timestamp, status, next reminder timestamp, escalation deadline, optional destination, persistent escalation-issued marker, correction history and acknowledgment metadata (time, actor where verifiable, channel). Keep historical missed doses distinct from new doses. Restore state on restart and reconcile overdue deadlines without replaying duplicate alerts. Use local timezone and test DST.
@@ -31,10 +31,10 @@ Use one reusable automation blueprint instance per person with three independent
 
 ## Development prototype
 
-The reference engine in `home-assistant/state_engine.py` models occurrence transitions with explicit UTC timestamps and versioned JSON snapshots. The native helper runtime adapter is approved; implementation is pending. The prototype assumes authorized requests and ordered, pre-generated occurrences; it is not an authentication boundary or durable database. Escalation issuance is a state marker, not delivery confirmation.
+The reference engine in `home-assistant/state_engine.py` models occurrence transitions with explicit UTC timestamps and versioned JSON snapshots. The native read-only sensor projection is approved; live transport implementation is pending. The prototype assumes authorized requests and ordered, pre-generated occurrences; it is not an authentication boundary or durable database. Escalation issuance is a state marker, not delivery confirmation.
 
 
-D11 selects native helpers and structured event sensors/Recorder plus JSONL. See [history design](history.md) for the event contract and runtime limitations.
+D11 and D25 select durable profile state, native read-only sensors, structured events/Recorder plus JSONL. See [history design](history.md) for the event contract and runtime limitations.
 
 ### HAOS runtime development
 
@@ -45,14 +45,14 @@ The scheduling reference computes local weekday/weekend times with a proposed
 DST policy: first occurrence of repeated time, first valid minute after a gap.
 Identical due instants are rejected; overlapping early windows still need runtime
 resolution. These are engineering proposals, not medication dosing advice.
-Next: native blueprint minute tick/startup reconciliation, occurrence IDs, helper
-consistency checks and acknowledgment commands. Do not activate real reminders
-until integration tests pass. Archive delivery is not transactional with helpers.
+Next: native blueprint minute tick/startup reconciliation, occurrence IDs, sensor
+freshness checks and acknowledgment commands. Do not activate real reminders
+until integration tests pass. Archive and durable snapshot recovery use a write-ahead journal; native event delivery remains separate.
 
 ## Recovery contract (D23–D24)
-The per-profile `input_text.med_<profile>_recovery_checkpoint` stores an ISO UTC
-instant. It must only advance after reconciled helper changes and their durable history
-records have been accepted. An empty or invalid checkpoint is not permission to
+The private per-profile snapshot stores an ISO UTC recovery checkpoint.
+It must only advance after reconciled state changes and durable history records
+have been accepted. An empty or invalid checkpoint is not permission to
 backfill arbitrary history. Schedule changes require reconciliation under the old
 schedule before switching, or an explicit uncertainty indication if unavailable.
 The reference `recovery_reference.py` stages all schedule additions before committing
@@ -61,5 +61,7 @@ states, resumes the current eligible period, and does not emit historical remind
 It includes the future early window when generating candidate occurrences. Physical
 commands require exactly one eligible occurrence; explicit phone/dashboard commands
 must carry a valid occurrence ID. No successful station feedback until persisted
-acknowledgment. An interrupted multi-helper update or archive failure is not solved
-by this reference model; a durable transition/outbox protocol is still needed.
+acknowledgment. The durable journal and profile store address archive/state replay; a verified sensor
+publication and notification outbox protocol is still needed.
+
+See [read-only sensor projection](sensor-projection.md) for D25.
