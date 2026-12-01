@@ -13,7 +13,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D07 | Undo | state_engine.py | test_state_engine.py | Reference |
 | D08 | Optional medication names | blueprint | None specific | Schema only |
 | D09 | Explicit skip | state_engine.py | test_state_engine.py; test_recovery.py | Reference |
-| D10 | Parent confirmation | state_engine.py; command_policy.py | test_command_policy.py | Reference; live identity enforcement pending |
+| D10 | Parent confirmation | state_engine.py; command_policy.py | test_command_policy.py; test_action_tokens.py | Reference; live identity enforcement pending |
 | D11 | History and JSONL | history_archive.py; profile_store.py | test_history_archive.py; test_profile_store.py | Reference |
 | D12 | One blueprint per person | blueprint; sensor_package.py | test_configuration.py | Preview |
 | D13 | Early default 60 min | blueprint | None specific | Schema only |
