@@ -39,7 +39,7 @@ D11: verify unique history records, undo preservation, restart/replay deduplicat
 - Verify D20: Notify configured parents when overdue medication is acknowledged; enabled by default.
 - Verify D21: Preserve existing global setting; JSONL retains 90 days.
 - Check critical alert permissions and no medication names in default notification payloads.
-- Check five instances have isolated helper entities and each handles three slots.
+- Check five instances have isolated read-only profile sensors and each handles three slots.
 - Verify resolution and skip alerts are distinct from the one-time overdue escalation and do not duplicate on replay.
 
 ### HAOS runtime preview checks (not yet executed on HAOS)
@@ -61,5 +61,13 @@ D11: verify unique history records, undo preservation, restart/replay deduplicat
 - Current pending dose plus next dose in early window: one-second station hold is
   refused without green feedback; an explicitly selected eligible phone/dashboard
   occurrence can be acknowledged. Repeated or stale commands must remain safe.
-- Restart during helper writes or history append: verify replay and no duplicate
+- Restart during snapshot writes or history append: verify replay and no duplicate
   effects. Native HA runtime tests remain pending.
+
+## D25 sensor acceptance (pending)
+- Generate five isolated sensors and zero writable helpers; verify attributes exclude private state and medication names.
+- Invalidate restored views on startup, coordinator failure, silence and reload; station must not show false green.
+- Verify stale or forged views cannot authorize a command and revision mismatches suppress confirmation.
+- Verify archive and snapshot replay republish the current view without duplicate history.
+
+D26: before website deployment, verify strict MkDocs build, navigation, license notices, version labels and absence of private data.
