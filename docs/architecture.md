@@ -15,7 +15,7 @@ Home Assistant is authoritative. Native blueprint/packages with one read-only pr
 ## State model
 Each profile/period/scheduled occurrence has a unique dose ID, due timestamp, status, next reminder timestamp, escalation deadline, optional destination, persistent escalation-issued marker, correction history and acknowledgment metadata (time, actor where verifiable, channel). Keep historical missed doses distinct from new doses. Restore state on restart and reconcile overdue deadlines without replaying duplicate alerts. Use local timezone and test DST.
 
-States: disabled, scheduled, due, snoozed, waiting for location, overdue, acknowledged, missed, skipped. Escalation is independent of snooze. Mark an unresolved previous period missed when the next enabled period becomes due; do not automatically suggest taking late doses. Acknowledgment is idempotent and must target the correct occurrence. Reject stale or mismatched notification actions. Validate sender where platform metadata supports it; otherwise document limits. Use unique notification tags per occurrence; clear on acknowledgment where supported.
+Canonical engine states: scheduled, due, snoozed, waiting_for_location, taken, missed, skipped. Disabled is configuration, overdue is derived, and taken means acknowledged. See [state machine](state-machine.md). Escalation is independent of snooze. Mark an unresolved previous period missed when the next enabled period becomes due; do not automatically suggest taking late doses. Acknowledgment is idempotent and must target the correct occurrence. Reject stale or mismatched notification actions. Validate sender where platform metadata supports it; otherwise document limits. Use unique notification tags per occurrence; clear on acknowledgment where supported.
 
 Physical button: require a one-second hold; allow configurable early acknowledgment and acknowledge only a single eligible, unambiguous occurrence. If multiple are eligible, do not guess; indicate ambiguity and require phone/dashboard selection. Duplicate presses are harmless. Confirm green only after Home Assistant accepts the action. On disconnect or stale data show fault, not green; do not replay offline presses automatically.
 
@@ -65,3 +65,35 @@ acknowledgment. The durable journal and profile store address archive/state repl
 publication and notification outbox protocol is still needed.
 
 See [read-only sensor projection](sensor-projection.md) for D25.
+
+## Component and transaction boundaries
+
+```mermaid
+flowchart TD
+    B[Native per-profile blueprint] --> C[Serialized coordinator]
+    C --> E[Reference state engine]
+    E --> J[Write-ahead intent]
+    J --> A[Shared JSONL archive]
+    A --> S[Durable profile snapshot]
+    S --> V[Sanitized profile view]
+    V --> T[Native template sensor]
+    C --> N[Future notification transport]
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Coordinator
+    participant J as Journal
+    participant A as Archive
+    participant S as Snapshot
+    participant V as Sensor transport
+    C->>J: Persist validated intent
+    J->>A: Append idempotent history
+    J->>S: Persist revision and checkpoint
+    J->>J: Clear completed intent
+    C->>V: Publish fresh sanitized view
+    V-->>C: Verify publication (planned)
+    Note over C,V: No confirmation on failure or stale view
+```
+
+See [interfaces](interfaces.md), [threat model](threat-model.md), and [backup recovery](backup-recovery.md). The coordinator and transport are planned; persistence components are reference implementations.
