@@ -32,3 +32,7 @@ This project uses strong copyleft licenses by component:
 | [Standalone documentation](docs/README.md), including this README and prose test plans | [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt) |
 
 Each component directory documents its applicable licenses. Third-party material retains its own license. See [LICENSING.md](LICENSING.md) for scope and [LICENSES/](LICENSES/README.md) for full license texts.
+
+## Blueprint distribution
+
+See the [Home Assistant installation and upgrade guide](home-assistant/README.md) and [changelog](CHANGELOG.md). The current blueprint is a deliberately inert development scaffold, not a working medication reminder. A public import URL will be added after publication and runtime testing.

@@ -22,3 +22,7 @@ Physical button: acknowledge only a single eligible, unambiguous occurrence. If 
 Location: trigger on arrival of the assigned person at selected zone; reconcile current location after restart; use configurable timed fallback if already there or tracking unavailable. Presence is best effort.
 
 Parent alerts describe lack of acknowledgment, not proven missed ingestion. Parent actions may resend, snooze parent alerts, open dashboard or confirm only with actual knowledge. Protect private information in notifications, logs and backups. Dashboard visibility is not authorization.
+
+## Blueprint distribution contract
+
+Use one reusable automation blueprint instance per person and medication period, sharing a coordinated persistent-state and acknowledgment interface. Up to 15 instances are supported by the planned architecture. Keep the canonical blueprint path and input keys stable; see the [import and upgrade guide](../home-assistant/README.md). The initial blueprint is an inert UI schema scaffold, not the state engine.

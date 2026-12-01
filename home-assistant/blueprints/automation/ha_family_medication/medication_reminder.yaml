@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Version: 0.0.1-dev — inert configuration scaffold
+blueprint:
+  name: Family Medication — DEVELOPMENT SCAFFOLD (not functional)
+  description: 'Configuration schema preview only. Does not send reminders, track
+    medication, or acknowledge doses. Do not rely on this automation. Planned configuration:
+    one instance per person and medication period.'
+  domain: automation
+  homeassistant:
+    min_version: 2024.6.0
+  input:
+    profile:
+      name: Family member
+      collapsed: false
+      input:
+        profile_name:
+          name: Display name
+          selector:
+            text: {}
+        person_entity:
+          name: Person
+          selector:
+            entity:
+              filter:
+              - domain: person
+              multiple: false
+        notify_action:
+          name: iPhone notification action
+          selector:
+            text: {}
+    schedule:
+      name: Medication schedule (one instance per period)
+      collapsed: false
+      input:
+        period:
+          name: Period
+          selector:
+            select:
+              options:
+              - morning
+              - afternoon
+              - evening
+          default: morning
+        enabled:
+          name: Enable period
+          selector:
+            boolean: {}
+          default: false
+        weekday_time:
+          name: Weekday time
+          selector:
+            time: {}
+          default: 08:00:00
+        weekend_time:
+          name: Weekend time
+          selector:
+            time: {}
+          default: 08:00:00
+    locations:
+      name: Arrival reminders
+      collapsed: true
+      input:
+        home_zone:
+          name: Home zone
+          selector:
+            entity:
+              filter:
+              - domain: zone
+              multiple: false
+          default: zone.home
+        work_zone:
+          name: Work zone (optional, select at most one)
+          selector:
+            entity:
+              filter:
+              - domain: zone
+              multiple: true
+          default: []
+        school_zone:
+          name: School zone (optional, select at most one)
+          selector:
+            entity:
+              filter:
+              - domain: zone
+              multiple: true
+          default: []
+        custom_zones:
+          name: Additional destinations
+          selector:
+            entity:
+              filter:
+              - domain: zone
+              multiple: true
+          default: []
+        location_fallback_minutes:
+          name: Location fallback
+          selector:
+            number:
+              min: 1
+              max: 720
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 60
+    notifications:
+      name: Notifications and escalation
+      collapsed: true
+      input:
+        critical_alerts:
+          name: Critical alerts
+          selector:
+            boolean: {}
+          default: false
+        repeat_minutes:
+          name: Repeat interval (0 disables)
+          selector:
+            number:
+              min: 0
+              max: 120
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 30
+        escalation_enabled:
+          name: Parent escalation
+          selector:
+            boolean: {}
+          default: false
+        escalation_minutes:
+          name: Parent escalation delay
+          selector:
+            number:
+              min: 1
+              max: 720
+              step: 1
+              unit_of_measurement: min
+              mode: box
+          default: 60
+        parent_notify_actions:
+          name: Parent notification actions, one per line
+          selector:
+            text:
+              multiline: true
+          default: ''
+trigger:
+- platform: event
+  event_type: ha_family_medication_scaffold_preview
+condition:
+- condition: template
+  value_template: '{{ false }}'
+action:
+- stop: Development scaffold only; no medication actions implemented.
+mode: single

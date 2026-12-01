@@ -8,3 +8,25 @@ Planned reusable automation blueprint, packages/helpers, dashboards and generic 
 - Standalone prose documentation, including this README: **[CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt)**.
 
 Third-party material retains its own license. See the [project licensing policy](../LICENSING.md) for scope and contribution requirements.
+
+## Blueprint installation and updates
+
+**Development only:** the [blueprint scaffold](blueprints/automation/ha_family_medication/medication_reminder.yaml) previews the configuration UI; its condition is always false and it cannot send reminders. Do not use it for medication management. No helpers or firmware are implemented yet.
+
+For local UI inspection, copy `blueprints/automation/ha_family_medication/medication_reminder.yaml` into `/config/blueprints/automation/ha_family_medication/medication_reminder.yaml`, then reload automations. Open Settings → Automations & scenes → Blueprints and create a disabled test automation. The minimum schema version is 2024.6.0 (input sections); actual supported runtime versions will be established by testing.
+
+### Published installation (future)
+
+After the repository is published and a tested release exists, import the canonical GitHub file URL using Settings → Automations & scenes → Blueprints → Import Blueprint. Provide a My Home Assistant import badge in the root README at release. Set `blueprint.source_url` to the actual stable canonical file URL at publication; do not use a guessed owner or URL. Keep the public file path stable. The development scaffold must not be advertised as ready to use.
+
+Create one automation instance per enabled person/period (up to 15), selecting the person's entity, iPhone notification action, schedule, zones and escalation preferences. A shared state/acknowledgment interface must coordinate the five physical buttons and all instances. Persistent helpers must be provisioned separately; a blueprint import does not create them. Document helper setup and migration before releasing.
+
+### Upgrade policy
+
+- Publish stable changes at the same canonical URL; keep development changes separate from the release channel.
+- Review release notes and back up configuration and persistent state before re-importing. Use the blueprint menu → Re-import blueprint, then reload automations as needed. Existing instances share the updated blueprint.
+- Keep input keys, selector value types, event/action identifiers, and helper contracts stable. Add optional inputs with defaults. Never silently rename or remove existing keys; breaking changes require an explicit migration or a new major-version blueprint path.
+- Use semantic versioning for releases and a changelog. Test old instance inputs against new releases, including active snoozes, pending escalation and stale actions. Verify rollback from a tagged previous version and state backup.
+- Use selectors for entity and time inputs; the notification action name is a text input because it is an action rather than an entity. Validate optional destination lists and action names in the eventual runtime implementation.
+
+References: [Blueprint schema](https://www.home-assistant.io/docs/blueprint/schema/), [Using blueprints](https://www.home-assistant.io/docs/automation/using_blueprints/), [Authoring guidance](https://contributors.home-assistant.io/marketplace/guides/blueprints/).
