@@ -99,3 +99,5 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 - Synthetic parent confirmation: verify linked member and caregiver person entities, missing user mapping, unauthorized user, original native event context, correct actor/source in private history, confirmation through snooze/location, rejection after rollover and acknowledgment/undo, child notification clearing and parent resolution. Confirm no separate credentials are required. Test only synthetic data.
 
 - D08/D19 synthetic labels: verify default-hidden, explicit opt-in, blank labels, correct morning/afternoon/evening selection, repeat and undo resumption, no labels in parent notifications, sensor, command payload or archive. Verify actual iOS lock-screen preview settings; use fictional labels only.
+
+- Native dashboard preview: verify five distinct cards, morning/afternoon/evening status, local scheduled times, missing/unavailable/expired sensor handling, mobile layout and update behavior. Acknowledged must not imply verified ingestion. No custom frontend or extra helpers. Test with fictional profiles only.
