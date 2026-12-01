@@ -21,4 +21,6 @@ Open-source project for family medication reminders using Home Assistant, action
 - [ESPHome](esphome/README.md)
 - [Acceptance tests](tests/acceptance.md)
 
-License choice is pending maintainer approval; do not assume an open-source license has been granted yet. See [CONTRIBUTING.md](CONTRIBUTING.md).
+## Licensing
+
+This project uses strong copyleft licenses by component. See [LICENSING.md](LICENSING.md) for scope and license texts.
