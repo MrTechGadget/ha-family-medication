@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
 from sensor_package import package
+from freshness import (HEARTBEAT_SECONDS, LEASE_SECONDS, EXPIRY_POLL_SECONDS,
+                       STATION_WATCHDOG_CHECK_SECONDS)
 
 
 class PackageTests(unittest.TestCase):
@@ -30,7 +32,7 @@ class PackageTests(unittest.TestCase):
 
     def test_expiry_trigger_and_lease_fields(self):
         config = package('p1')['template'][0]
-        self.assertIn(dict(trigger='time_pattern', seconds='/5', id='tick'), config['triggers'])
+        self.assertIn(dict(trigger='time_pattern', seconds=f'/{EXPIRY_POLL_SECONDS}', id='tick'), config['triggers'])
         attrs = config['sensor'][0]['attributes']
         self.assertIn('published_at', attrs)
         self.assertIn('expires_at', attrs)
@@ -43,3 +45,9 @@ class PackageTests(unittest.TestCase):
         self.assertIn('else none', sensor['attributes']['expires_at'])
         self.assertIn("else 'unavailable'", sensor['state'])
         self.assertIn("trigger.id in ['view', 'tick']", sensor['state'])
+
+    def test_approved_timing_defaults(self):
+        self.assertEqual((HEARTBEAT_SECONDS, LEASE_SECONDS, EXPIRY_POLL_SECONDS,
+                          STATION_WATCHDOG_CHECK_SECONDS), (30, 90, 30, 1))
+        self.assertEqual(60 % EXPIRY_POLL_SECONDS, 0)
+        self.assertGreaterEqual(LEASE_SECONDS, 3 * HEARTBEAT_SECONDS)
