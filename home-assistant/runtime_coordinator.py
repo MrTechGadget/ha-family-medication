@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Serialized reconciliation preview; no commands or notification dispatch."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from state_engine import Engine, instant
 from recovery_reference import recover
 from history_archive import records
@@ -25,11 +25,11 @@ def project(engine, profile, now):
                                   resume=dose.resume_at, acknowledged=ack.get('at'),
                                   destination=dose.destination or '', actor=ack.get('actor', ''),
                                   source=ack.get('channel', ''), escalation_issued=dose.escalation_issued,
-                                  skip_notice_issued=False, resolution_notice_issued=dose.resolution_notice_issued)
+                                  skip_notice_issued=dose.skip_notice_issued, resolution_notice_issued=dose.resolution_notice_issued)
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -79,6 +79,17 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             if dose.escalation_issued and not dose.resolution_notice_issued:
                 dose.resolution_notice_issued = True
                 resolution = dict(period=dose.period, occurrence=dose.id)
+        skipped = None
+        correction = None
+        if accepted and command.startswith('FM:skip:') and skip_notice_enabled:
+            dose = engine.doses[command.split(':', 3)[3]]
+            if not dose.skip_notice_issued:
+                dose.skip_notice_issued = True
+                skipped = dict(period=dose.period, occurrence=dose.id)
+        if accepted and command.startswith('FM:acknowledge:') and undo_minutes > 0:
+            dose = engine.doses[command.split(':', 3)[3]]
+            correction = dict(action=action_id('undo', dose.id, generation(dose)), occurrence=dose.id,
+                              expires_at=(now + timedelta(minutes=undo_minutes)).isoformat())
         escalation = None
         current_dose = engine.current(profile, now)
         if current_dose and escalation_delays and current_dose.period in escalation_delays:
@@ -126,7 +137,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 reminder = dict(period=dose.period, anchor=next(e['at'] for e in reversed(dose.history) if e['status'] == 'due' and e.get('action') != 'escalation_issued'),
                                 action=actions[dose.id]['acknowledge'],
                                 snooze={a: actions[dose.id][a] for a in SNOOZE_ACTIONS},
+                                skip=actions[dose.id]['skip'],
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction}
