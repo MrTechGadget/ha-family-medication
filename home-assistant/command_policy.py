@@ -21,7 +21,7 @@ class Policy:
     caregivers: frozenset
     stations: frozenset
 
-SNOOZE_MINUTES = (30, 60, 120)
+SNOOZE_MINUTES = (15, 30, 60)
 SNOOZE_ACTIONS = tuple('snooze' + str(m) for m in SNOOZE_MINUTES)
 
 def action_id(action, occurrence, generation):
