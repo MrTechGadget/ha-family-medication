@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Serialized reconciliation preview; no commands or notification dispatch."""
-from datetime import datetime, timezone
-from dataclasses import asdict
-import json
+from datetime import datetime
 from state_engine import Engine, instant
 from recovery_reference import recover
 from history_archive import records
@@ -21,7 +19,6 @@ def project(engine, profile, now):
         previous = slots.get(dose.period)
         if previous and dose.due_at > now:
             continue
-        last = dose.history[-1] if dose.history else {}
         ack = next((e for e in reversed(dose.history) if e['status'] == 'taken'), {}) if dose.status == 'taken' else {}
         slots[dose.period] = dict(status=dose.status, occurrence=dose.id, due=dose.due,
                                   resume=dose.resume_at, acknowledged=ack.get('at'),
@@ -34,8 +31,8 @@ def project(engine, profile, now):
 def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
-    Retain complete histories in a private engine file embedded in the snapshot
-    via a separate projection field; no HA command transport is enabled.
+    Retain histories of active occurrences in a private engine field embedded
+    in the snapshot; no HA command transport is enabled.
     """
     now = instant(now)
     store = ProfileStore(root, profile)
