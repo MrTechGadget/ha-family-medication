@@ -6,6 +6,11 @@ from sensor_projection import profile_id
 from freshness import HEARTBEAT_SECONDS
 
 
+def native_shell_package():
+    return {'shell_command': {'family_medication_native_preview':
+        'python3 /config/medication_tools/reconcile_bridge.py {{ profile }} --preview --command {{ payload }}'}}
+
+
 def package(profile):
     profile_id(profile)
     action = 'family_medication_preview_' + profile
@@ -38,5 +43,13 @@ def package(profile):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('profile')
-    print(json.dumps(package(parser.parse_args().profile), indent=2))
+    parser.add_argument('profile', nargs='?')
+    parser.add_argument('--native-shell', action='store_true')
+    args = parser.parse_args()
+    if args.native_shell and args.profile is None:
+        result = native_shell_package()
+    elif args.profile and not args.native_shell:
+        result = package(args.profile)
+    else:
+        parser.error('Specify profile or --native-shell')
+    print(json.dumps(result, indent=2))
