@@ -9,7 +9,3 @@ secrets.yaml
 __pycache__/
 *.log
 .DS_Store
-
-medication_history/
-*.jsonl
-.history-*
