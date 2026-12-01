@@ -21,7 +21,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D15 | Repeat default 15 min | blueprint | None specific | Schema only |
 | D16 | Undo default 15 min | blueprint | None specific | Schema only |
 | D17 | Immediate child skip alert | runtime_coordinator.py; blueprint | test_reconcile_transport.py | Preview; live HAOS pending |
-| D18 | Critical alerts default | blueprint | None specific | Schema only |
+| D18 | Critical alerts default | blueprint | test_configuration.py | Preview; iOS validation pending |
 | D19 | Generic lock screen | blueprint; sensor_projection.py | test_sensor_projection.py (projection only) | Pending notification runtime |
 | D20 | Overdue resolution alert | runtime_coordinator.py; blueprint | test_reconcile_transport.py | Preview; live HAOS pending |
 | D21 | 90-day retention; Recorder unchanged | history_archive.py; archive_bridge.py | test_history_archive.py; test_haos_preview.py; test_runtime_foundation.py | Reference; HA policy verification pending |
