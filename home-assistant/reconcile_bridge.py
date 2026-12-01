@@ -10,7 +10,7 @@ import sys
 from zoneinfo import ZoneInfo
 from sensor_projection import profile_id, PERIODS
 from runtime_coordinator import reconcile
-from command_policy import Policy, Context, SNOOZE_ACTIONS
+from command_policy import Policy, Context, SNOOZE_ACTIONS, location_action
 
 ROOT = Path('/config/medication_history/transport_preview')
 CONFIG = Path('/config/medication_tools')
@@ -50,24 +50,31 @@ def configuration(path, *, override=None):
     return periods, zone, start, early, identity
 
 
-def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None):
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120):
     profile_id(profile)
     periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override)
     now = now or datetime.now(timezone.utc)
+    if (not isinstance(destinations, (list, tuple)) or not isinstance(present_zones, (list, tuple))
+            or any(not isinstance(z, str) or not location_action('arrive@' + z) for z in destinations)
+            or not set(present_zones) <= set(destinations)
+            or len(destinations) > 20 or type(location_minutes) is not int or not 1 <= location_minutes <= 720):
+        raise ValueError('Invalid location settings')
+    destinations = tuple(dict.fromkeys(destinations))
     options = {}
     if request is not None:
         # Synthetic phone acknowledgments only. Native user context must be
         # supplied by the automation, never copied from event data.
         if not isinstance(user, str) or not re.fullmatch(r'[0-9a-f]{32}', user):
             raise ValueError('Native user identity required')
-        if not isinstance(request, str) or not request.startswith(tuple('FM:' + a + ':' for a in ('acknowledge',) + SNOOZE_ACTIONS)):
-            raise ValueError('Only synthetic acknowledgment and snooze supported')
+        if not isinstance(request, str) or not (request.startswith(tuple('FM:' + a + ':' for a in ('acknowledge',) + SNOOZE_ACTIONS)) or request.startswith('FM:arrive@')):
+            raise ValueError('Only synthetic acknowledgment and deferral supported')
         # Preview trusts authenticated household HA users. No separate login.
         options = dict(command=request, policy=Policy(profile, frozenset({user}), frozenset(), frozenset()),
                        context=Context(user, 'phone'))
     result = reconcile(root, profile, now, periods, zone, trusted_start=start,
                        early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7),
-                       include_actions=include_actions, **options)
+                       include_actions=include_actions, destinations=destinations,
+                       present_zones=present_zones, location_minutes=location_minutes, **options)
     if include_actions or request is not None:
         view = result['view']
         return dict(view=view, accepted=result['accepted'], reminder=result['reminder'])
@@ -83,12 +90,14 @@ def main(argv=None):
     try:
         options = {}
         if args.command is not None:
-            if len(args.command) > 2048 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
+            if len(args.command) > 8192 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
                 raise ValueError('Invalid transport')
             payload = json.loads(base64.b64decode(args.command, validate=True))
-            if not isinstance(payload, dict) or set(payload) != {'action', 'user', 'periods', 'early_minutes'}:
+            if not isinstance(payload, dict) or set(payload) not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
                 raise ValueError('Invalid command')
-            options = dict(request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']})
+            options = dict(request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']},
+                           destinations=payload.get('destinations', []), present_zones=payload.get('present_zones', []),
+                           location_minutes=payload.get('location_minutes', 120))
         view = run(args.profile, include_actions=args.preview, **options)
         print(json.dumps(view, allow_nan=False, separators=(',', ':')))
         return 0
