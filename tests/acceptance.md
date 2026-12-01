@@ -97,3 +97,5 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 - D18 synthetic critical notifications: test with preference on/off, iOS critical-alert permission granted/denied, Focus and mute, reminder resumption, parental escalation and skip. Verify routine confirmation and clearing remain ordinary, and generic text does not disclose medication names. Native delivery is best effort.
 
 - Synthetic parent confirmation: verify linked member and caregiver person entities, missing user mapping, unauthorized user, original native event context, correct actor/source in private history, confirmation through snooze/location, rejection after rollover and acknowledgment/undo, child notification clearing and parent resolution. Confirm no separate credentials are required. Test only synthetic data.
+
+- D08/D19 synthetic labels: verify default-hidden, explicit opt-in, blank labels, correct morning/afternoon/evening selection, repeat and undo resumption, no labels in parent notifications, sensor, command payload or archive. Verify actual iOS lock-screen preview settings; use fictional labels only.
