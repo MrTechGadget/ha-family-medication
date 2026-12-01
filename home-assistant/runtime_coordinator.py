@@ -63,9 +63,14 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         if current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
             engine.arrive(profile, current_dose.destination, now)
         accepted = None
+        clear_tag = None
         if command is not None:
             if not current['revision'] or policy is None or policy.profile != profile:
                 raise Denied('Initialized profile and scoped policy required')
+            if command.startswith('FM:parent_ack:'):
+                target = engine.doses.get(command.split(':', 3)[-1])
+                if target and target.status == 'due':
+                    clear_tag = action_id('acknowledge', target.id, generation(target))
             accepted = consume(engine, command, policy, context, now,
                                          early_minutes=early_minutes, undo_minutes=undo_minutes,
                                          destinations=destinations, location_minutes=location_minutes)
@@ -74,7 +79,7 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         if accepted and current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
             engine.arrive(profile, current_dose.destination, now)
         resolution = None
-        if accepted and resolution_enabled and command.startswith('FM:acknowledge:'):
+        if accepted and resolution_enabled and command.startswith(('FM:acknowledge:', 'FM:parent_ack:')):
             dose = engine.doses[command.split(':', 3)[3]]
             if dose.escalation_issued and not dose.resolution_notice_issued:
                 dose.resolution_notice_issued = True
@@ -86,7 +91,7 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             if not dose.skip_notice_issued:
                 dose.skip_notice_issued = True
                 skipped = dict(period=dose.period, occurrence=dose.id)
-        if accepted and command.startswith('FM:acknowledge:') and undo_minutes > 0:
+        if accepted and command.startswith(('FM:acknowledge:', 'FM:parent_ack:')) and undo_minutes > 0:
             dose = engine.doses[command.split(':', 3)[3]]
             correction = dict(action=action_id('undo', dose.id, generation(dose)), occurrence=dose.id,
                               expires_at=(now + timedelta(minutes=undo_minutes)).isoformat())
@@ -95,7 +100,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         if current_dose and escalation_delays and current_dose.period in escalation_delays:
             issued = engine.escalation(profile, now, enabled=True, delay_minutes=escalation_delays[current_dose.period])
             if issued:
-                escalation = dict(period=current_dose.period, occurrence=issued)
+                escalation = dict(period=current_dose.period, occurrence=issued,
+                                  action=action_id('parent_ack', issued, sum(e['status'] == 'taken' for e in current_dose.history)))
         projection = project(engine, profile, now)
         # Keep the latest elapsed and earliest future occurrence per period,
         # plus the current occurrence; archive all transitions before pruning.
@@ -141,4 +147,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None}
