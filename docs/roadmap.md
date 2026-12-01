@@ -24,7 +24,8 @@
 - [x] Synthetic timed snooze and resume using native actions.
 - [x] Synthetic location-based deferral and fallback using native person state.
 - [x] Synthetic parent escalation with durable once-per-occurrence issuance.
-- [ ] Implement resolution and skip alerts; validate native notification presentation.
+- [x] Synthetic overdue resolution alerts.
+- [ ] Implement skip and undo actions, skip alerts, and validate native notification presentation.
 - [ ] Validate five profiles and dashboard, then station firmware.
 - [ ] Complete schematic, PCB, enclosure, BOM and assembly.
 

@@ -50,7 +50,7 @@ def configuration(path, *, override=None):
     return periods, zone, start, early, identity
 
 
-def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None):
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False):
     profile_id(profile)
     periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override)
     now = now or datetime.now(timezone.utc)
@@ -61,6 +61,8 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
         raise ValueError('Invalid location settings')
     if escalation_delays is not None and (not isinstance(escalation_delays, dict) or not set(escalation_delays) <= set(PERIODS) or any(type(v) is not int or not 1 <= v <= 720 for v in escalation_delays.values())):
         raise ValueError('Invalid escalation settings')
+    if type(resolution_enabled) is not bool:
+        raise ValueError('Invalid resolution setting')
     destinations = tuple(dict.fromkeys(destinations))
     options = {}
     if request is not None:
@@ -76,10 +78,10 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
     result = reconcile(root, profile, now, periods, zone, trusted_start=start,
                        early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7),
                        include_actions=include_actions, destinations=destinations,
-                       present_zones=present_zones, location_minutes=location_minutes, escalation_delays=escalation_delays, **options)
+                       present_zones=present_zones, location_minutes=location_minutes, escalation_delays=escalation_delays, resolution_enabled=resolution_enabled, **options)
     if include_actions or request is not None or escalation_delays:
         view = result['view']
-        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'])
+        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'], resolution=result['resolution'])
     return result
 
 
@@ -95,11 +97,11 @@ def main(argv=None):
             if len(args.command) > 8192 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
                 raise ValueError('Invalid transport')
             payload = json.loads(base64.b64decode(args.command, validate=True))
-            if not isinstance(payload, dict) or set(payload) - {'escalation_delays'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
+            if not isinstance(payload, dict) or set(payload) - {'escalation_delays', 'resolution_enabled'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
                 raise ValueError('Invalid command')
             options = dict(request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']},
                            destinations=payload.get('destinations', []), present_zones=payload.get('present_zones', []),
-                           location_minutes=payload.get('location_minutes', 120), escalation_delays=payload.get('escalation_delays'))
+                           location_minutes=payload.get('location_minutes', 120), escalation_delays=payload.get('escalation_delays'), resolution_enabled=payload.get('resolution_enabled', False))
         view = run(args.profile, include_actions=args.preview, **options)
         print(json.dumps(view, allow_nan=False, separators=(',', ':')))
         return 0

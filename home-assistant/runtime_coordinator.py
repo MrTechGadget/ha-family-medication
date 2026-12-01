@@ -25,11 +25,11 @@ def project(engine, profile, now):
                                   resume=dose.resume_at, acknowledged=ack.get('at'),
                                   destination=dose.destination or '', actor=ack.get('actor', ''),
                                   source=ack.get('channel', ''), escalation_issued=dose.escalation_issued,
-                                  skip_notice_issued=False, resolution_notice_issued=False)
+                                  skip_notice_issued=False, resolution_notice_issued=dose.resolution_notice_issued)
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -73,6 +73,12 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         current_dose = engine.current(profile, now)
         if accepted and current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
             engine.arrive(profile, current_dose.destination, now)
+        resolution = None
+        if accepted and resolution_enabled and command.startswith('FM:acknowledge:'):
+            dose = engine.doses[command.split(':', 3)[3]]
+            if dose.escalation_issued and not dose.resolution_notice_issued:
+                dose.resolution_notice_issued = True
+                resolution = dict(period=dose.period, occurrence=dose.id)
         escalation = None
         current_dose = engine.current(profile, now)
         if current_dose and escalation_delays and current_dose.period in escalation_delays:
@@ -123,4 +129,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution}

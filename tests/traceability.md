@@ -23,7 +23,7 @@ Reference coverage is module-level, not a claim that every approved behavior has
 | D17 | Immediate child skip alert | blueprint | None specific | Pending runtime |
 | D18 | Critical alerts default | blueprint | None specific | Schema only |
 | D19 | Generic lock screen | blueprint; sensor_projection.py | test_sensor_projection.py (projection only) | Pending notification runtime |
-| D20 | Overdue resolution alert | blueprint | None specific | Pending runtime |
+| D20 | Overdue resolution alert | runtime_coordinator.py; blueprint | test_reconcile_transport.py | Preview; live HAOS pending |
 | D21 | 90-day retention; Recorder unchanged | history_archive.py; archive_bridge.py | test_history_archive.py; test_haos_preview.py; test_runtime_foundation.py | Reference; HA policy verification pending |
 | D22 | HAOS target | history_package.haos.example.yaml | test_haos_preview.py | Preview only |
 | D23 | Offline recovery | recovery_reference.py; profile_store.py | test_recovery.py; test_profile_store.py; test_transition_journal.py; test_runtime_coordinator.py; test_reconcile_transport.py | Reference |
