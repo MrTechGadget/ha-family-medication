@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import sys
+import tempfile
+import unittest
+import json
+from datetime import datetime, timedelta, time, timezone
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
+from runtime_coordinator import reconcile, project
+from profile_store import ProfileStore
+from state_engine import Engine
+from freshness import fresh
+
+
+class CoordinatorTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = self.temp.name
+        self.now = datetime.now(timezone.utc).replace(hour=14, minute=0, second=0, microsecond=0)
+        self.start = self.now.replace(hour=6)
+        self.periods = {'morning': (time(7), time(7)), 'afternoon': (time(13), time(13))}
+
+    def run_at(self, now, **kw):
+        return reconcile(self.root, 'p1', now, self.periods, timezone.utc, **kw)
+
+    def test_initial_recovery_and_privacy(self):
+        view = self.run_at(self.now, trusted_start=self.start)
+        self.assertEqual(view['periods']['morning']['status'], 'missed')
+        self.assertEqual(view['periods']['afternoon']['status'], 'due')
+        self.assertTrue(fresh(view, 'p1', self.now))
+        self.assertNotIn('engine', view)
+        self.assertNotIn('checkpoint', view)
+        self.assertNotIn('actor', json.dumps(view))
+
+    def test_no_checkpoint_no_fabrication(self):
+        with self.assertRaises(ValueError):
+            self.run_at(self.now)
+        self.assertEqual(ProfileStore(self.root, 'p1').read()['revision'], 0)
+
+    def test_restart_no_duplicate_history(self):
+        first = self.run_at(self.now, trusted_start=self.start)
+        store = ProfileStore(self.root, 'p1')
+        before = store.archive.read_text()
+        same = self.run_at(self.now)
+        self.assertEqual(first, same)
+        next_view = self.run_at(self.now + timedelta(seconds=30))
+        self.assertGreater(next_view['revision'], first['revision'])
+        self.assertEqual(store.archive.read_text(), before)
+
+    def test_failed_archive_no_publication(self):
+        with patch('profile_store.locked_update', side_effect=OSError('synthetic failure')):
+            with self.assertRaises(OSError):
+                self.run_at(self.now, trusted_start=self.start)
+        store = ProfileStore(self.root, 'p1')
+        self.assertTrue(store.journal.path.exists())
+        view = self.run_at(self.now)
+        self.assertEqual(view['revision'], 1)
+        self.assertFalse(store.journal.path.exists())
+
+    def test_ack_provenance_and_future_slot(self):
+        engine = Engine()
+        earlier = engine.add('p1', 'morning', self.now - timedelta(hours=1))
+        engine.acknowledge('p1', earlier, self.now, 'actor', 'phone')
+        engine.add('p1', 'morning', self.now + timedelta(days=1))
+        slot = project(engine, 'p1', self.now)['slots']['morning']
+        self.assertEqual(slot['occurrence'], earlier)
+        self.assertEqual(slot['acknowledged'], self.now.isoformat())
+        self.assertEqual(slot['source'], 'phone')
+
+    def test_cross_profile_rejected(self):
+        engine = Engine()
+        engine.add('p2', 'morning', self.now)
+        with self.assertRaises(ValueError):
+            project(engine, 'p1', self.now)
+
+    def test_checkpoint_regression_rejected(self):
+        self.run_at(self.now, trusted_start=self.start)
+        with self.assertRaises(ValueError):
+            self.run_at(self.now - timedelta(seconds=1))
