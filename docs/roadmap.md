@@ -1,13 +1,28 @@
 # Roadmap
 
-- [ ] Prototype persistent scheduling and unique dose IDs for one profile.
-- [ ] Implement iOS notifications, acknowledgment, timed snooze and restart recovery.
-- [ ] Add per-person zone arrival and fallback logic.
-- [ ] Add independent child escalation and parent actions.
-- [ ] Scale to five profiles and 15 configurable slots; build settings/status dashboards.
-- [ ] Implement virtual button interface and ESPHome firmware.
-- [ ] Prototype five-button station, verify electrical design, create PCB and enclosure.
-- [ ] Exercise acceptance tests, privacy review and installation instructions.
-- [x] Choose strong copyleft licenses.
-- [x] Approve ten functional design decisions ([decision record](decisions.md)).
-- [ ] Resolve remaining implementation details and publish initial release.
+## Completed reference milestones
+- [x] Strong copyleft licensing and approved decisions D01–D26.
+- [x] Reference state engine, scheduling and offline reconciliation.
+- [x] Durable journal, revisioned profile store and archive reference.
+- [x] D25 read-only sensor projection and package preview.
+- [x] GitHub CI foundation and branch ruleset (owner configured).
+
+## Next: runtime
+- [ ] Unify archive path/lock and retention scheduling; validate HAOS.
+- [ ] Implement sensor freshness watchdog, engine-to-slot conversion and serialized shell-command coordinator.
+- [ ] Implement authorization, command validation, startup/scheduled reconciliation and notification effect handling.
+- [ ] Resolve D04 per-period escalation delay mismatch.
+- [ ] Implement iOS actions, snooze, zone fallback, escalation and resolution.
+- [ ] Validate five profiles and dashboard, then station firmware.
+- [ ] Complete schematic, PCB, enclosure, BOM and assembly.
+
+## Documentation and release
+- [ ] Complete installation/configuration, user guide and troubleshooting as runtime stabilizes.
+- [ ] Execute [release gates](release-checklist.md) and [HAOS validation](../tests/haos-validation.md).
+- [ ] D26: configure MkDocs Material, strict build, versioning and GitHub Pages publishing.
+- [ ] Expand CI with Markdown lint, diagram validation, secret scanning and release checks.
+- [ ] Publish initial tested release.
+
+See [traceability](../tests/traceability.md) for decision-level maturity.
+
+Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
