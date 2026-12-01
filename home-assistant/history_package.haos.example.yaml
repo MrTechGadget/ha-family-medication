@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Synthetic testing only. Do not enable alongside the File example.
+shell_command:
+  family_medication_archive_append: >-
+    python3 /config/medication_tools/archive_bridge.py /config/medication_history/events.jsonl --event {{ record | to_json | base64_encode }}
+  family_medication_archive_prune: >-
+    python3 /config/medication_tools/archive_bridge.py /config/medication_history/events.jsonl
+automation:
+  - id: family_medication_archive_haos
+    alias: Family medication archive HAOS preview
+    mode: queued
+    max: 100
+    triggers:
+      - trigger: event
+        event_type: family_medication_record
+        id: record
+      - trigger: time
+        at: '03:30:00'
+        id: prune
+      - trigger: homeassistant
+        event: start
+        id: prune
+    actions:
+      - choose:
+          - conditions: "{{ trigger.id == 'record' }}"
+            sequence:
+              - action: shell_command.family_medication_archive_append
+                data:
+                  record: "{{ trigger.event.data }}"
+                response_variable: result
+        default:
+          - action: shell_command.family_medication_archive_prune
+            response_variable: result
+      - if:
+          - condition: template
+            value_template: "{{ result.returncode != 0 }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: family_medication_archive_error
+              title: Medication archive maintenance failed
+              message: Check local configuration and archive integrity. An event may not have been archived.

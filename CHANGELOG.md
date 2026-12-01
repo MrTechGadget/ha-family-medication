@@ -21,3 +21,8 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Per-person configuration and helper provisioning
 - Adopt D12–D21, replace inert per-period schema with per-person schema, and add development helper generator and tests. Preserve Recorder configuration.
+
+### HAOS runtime preparation
+- Add native shell-command archive preview with locked append/prune and startup/daily retention.
+- Add local-calendar scheduling reference and DST/weekend/overlap tests.
+- Document HAOS 2026.10.x target; blueprint remains inactive pending runtime reconciliation.

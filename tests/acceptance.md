@@ -41,3 +41,11 @@ D11: verify unique history records, undo preservation, restart/replay deduplicat
 - Check critical alert permissions and no medication names in default notification payloads.
 - Check five instances have isolated helper entities and each handles three slots.
 - Verify resolution and skip alerts are distinct from the one-time overdue escalation and do not duplicate on replay.
+
+### HAOS runtime preview checks (not yet executed on HAOS)
+
+- Validate package on HAOS 2026.10.x; test synthetic event append and duplicate replay.
+- Confirm startup and daily prune preserve records younger than 90 days, leave Recorder unchanged.
+- Simulate malformed archive, timeout and restart during delivery; surface failures.
+- Confirm no File writer operates concurrently with locked bridge.
+- Verify spring-forward and fall-back scheduling against local timezone; verify overlapping periods fail safely.

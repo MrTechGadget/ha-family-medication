@@ -50,3 +50,10 @@ Use native blueprint/helper state, structured `family_medication_record` events,
 | D21 | Recorder retention | Preserve existing global setting; JSONL retains 90 days. |
 
 Defaults are configurable where appropriate. Parent alerts require a configured child and caregiver recipients. Resolution after an already-issued escalation is a distinct event, not another escalation. No global Recorder setting is changed.
+
+### D22 — Development target (confirmed)
+
+Home Assistant OS 2026.10.x. Retain native blueprint + helpers and 90-day JSONL.
+Proposed implementation: native shell_command bridge with locked archive operations.
+DST policy (first valid minute for gap, first occurrence for repeated time) remains
+an implementation assumption pending validation. No change to minimum blueprint version yet.

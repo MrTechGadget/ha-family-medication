@@ -50,3 +50,21 @@ python home-assistant/helper_package.py p1 > medication_p1.local.yaml
 ```
 
 Output is JSON syntax, which is valid YAML. Use a separate file per profile in the existing HA packages configuration. Match the blueprint profile ID to the generated package. Do not overwrite existing helper definitions or reset state. Three slots each have status, occurrence, destination, actor, source, timestamps and notice markers. No `initial` values are set, allowing native restore behavior. Fresh or inconsistent helper states must be treated as uninitialized until reconciled. This generator does not create live entities automatically or configure a working automation. Helper updates are not atomic; runtime reconciliation, unique event IDs, and crash behavior remain to be designed and tested. Local timestamps require DST testing. Actual profile IDs and packages stay local.
+
+### HAOS 2026.10.x development target
+
+The target installation is Home Assistant OS 2026.10.x; the blueprint remains inert.
+For synthetic archive testing only, copy `archive_bridge.py` and `history_archive.py`
+to `/config/medication_tools/` and install `history_package.haos.example.yaml` as a
+package. Do not install the File-based archive writer at the same time. To retain
+native history, keep only the `template:` section from `history_package.example.yaml`.
+Check configuration before restarting. Use Developer Tools to call
+`shell_command.family_medication_archive_prune` and check the returned code.
+The bridge uses the Core container's Python standard library; no pip installs or
+host shell access are intended. All writers and pruning must use the bridge's lock.
+The archive is pruned at startup, daily at 03:30, and on each append. Recorder is unchanged.
+Use synthetic records only until HAOS runtime validation is complete. An event can
+still be lost if HA stops between state update and archive delivery; there is no durable
+outbox yet. Shell command timeouts and action exceptions need additional recovery tests.
+Keep records and backups private; base64 is transport encoding, not encryption.
+See [HA shell command documentation](https://www.home-assistant.io/integrations/shell_command/).

@@ -35,3 +35,16 @@ The reference engine in `home-assistant/state_engine.py` models occurrence trans
 
 
 D11 selects native helpers and structured event sensors/Recorder plus JSONL. See [history design](history.md) for the event contract and runtime limitations.
+
+### HAOS runtime development
+
+Development target: HAOS 2026.10.x. Proposed native shell-command archive bridge
+uses one advisory lock for append and prune, a fixed path under `/config`, and
+base64 JSON transport. The File writer is an alternative, not a concurrent writer.
+The scheduling reference computes local weekday/weekend times with a proposed
+DST policy: first occurrence of repeated time, first valid minute after a gap.
+Identical due instants are rejected; overlapping early windows still need runtime
+resolution. These are engineering proposals, not medication dosing advice.
+Next: native blueprint minute tick/startup reconciliation, occurrence IDs, helper
+consistency checks and acknowledgment commands. Do not activate real reminders
+until integration tests pass. Archive delivery is not transactional with helpers.
