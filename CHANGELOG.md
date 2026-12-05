@@ -123,3 +123,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Documentation website
 - Add an allowlisted Material for MkDocs build, strict validation and static Mermaid rendering in the existing CI job. Include source revision and development labeling, pinned direct tool versions and a manual GitHub Pages publishing workflow. Actual deployment and multi-version publishing remain pending.
+
+### Local-day dashboard correction
+- Project today's local calendar day independently of the private durable slots, show earlier unresolved occurrences separately, and reject previous-day dashboard publications. Show future schedules outside the early window without creating action eligibility or fabricating past history. Expose every eligible exact occurrence grouped by period, including same-period overlaps, and request separately dated phone confirmations. Update runtime, blueprint, sensor package and dashboard together; no private state migration. HAOS rendering remains unverified.
