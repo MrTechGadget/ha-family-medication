@@ -11,6 +11,7 @@ def dashboard(profiles):
         raise ValueError('Provide distinct profile IDs')
     cards = []
     history_cards = []
+    review_cards = []
     for profile in profiles:
         profile_id(profile)
         entity = 'sensor.medication_' + profile
@@ -39,6 +40,12 @@ def dashboard(profiles):
         ]
         cards.append({'type': 'markdown', 'title': 'Test profile ' + profile,
                       'entity_id': [entity], 'content': '\n'.join(lines)})
+        review_cards.append({'type': 'horizontal-stack', 'cards': [
+            {'type': 'button', 'name': period.capitalize(), 'icon': 'mdi:clipboard-check-outline',
+             'tap_action': {'action': 'perform-action', 'perform_action': 'script.family_medication_dashboard_review',
+                            'data': {'profile': profile, 'period': period},
+                            'confirmation': {'text': 'Request a phone confirmation for ' + profile + ' ' + period + '? No acknowledgment is recorded yet.'}}}
+            for period in PERIODS]})
         history_lines = [
             "{% set e = '" + entity + "' %}",
             "{% set h = state_attr(e, 'history') %}",
@@ -61,7 +68,9 @@ def dashboard(profiles):
     return {'title': 'Family medication — synthetic only', 'views': [{
         'title': 'Family status', 'path': 'family-status', 'type': 'masonry',
         'cards': [{'type': 'markdown', 'content': '**Synthetic test only.** Acknowledged does not verify ingestion. Not a medication instruction.'}] + cards + [{'type': 'button', 'name': 'Run exact test command', 'entity': 'script.family_medication_dashboard_command', 'tap_action': {'action': 'more-info'}, 'icon': 'mdi:clipboard-check-outline'}]
-    }, {'title': 'History', 'path': 'history', 'type': 'masonry', 'cards': history_cards}]}
+    }, {'title': 'Review', 'path': 'review', 'type': 'masonry', 'cards': [
+        {'type': 'markdown', 'content': '**Synthetic test only.** Select a period to request an exact-occurrence phone confirmation. Nothing is recorded until the phone action is accepted.'}]
+        + [card for pair in zip(cards, review_cards) for card in pair]}, {'title': 'History', 'path': 'history', 'type': 'masonry', 'cards': history_cards}]}
 
 
 if __name__ == '__main__':
