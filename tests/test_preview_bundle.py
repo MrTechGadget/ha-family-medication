@@ -34,7 +34,7 @@ class PreviewBundleTests(unittest.TestCase):
             self.assertFalse((config / 'configuration.yaml').exists())
             self.assertFalse((config / 'medication_history').exists())
             dashboard = json.loads((out / 'dashboard.yaml').read_text())
-            self.assertEqual([v['path'] for v in dashboard['views']], ['family-status', 'history', 'review'])
+            self.assertEqual([v['path'] for v in dashboard['views']], ['family-status', 'history', 'other-dates'])
             self.assertEqual(json.loads((out / 'manifest.json').read_text())['profiles'], profiles)
 
     def test_refuses_existing_output(self):
