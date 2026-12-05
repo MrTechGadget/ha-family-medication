@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.11-dev — synthetic reminder preview
+# Version: 0.0.12-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -322,11 +322,15 @@ triggers:
   - trigger: event
     event_type: mobile_app_notification_action
     id: phone
+  - trigger: event
+    event_type: family_medication_dashboard_command
+    id: dashboard
 conditions:
   - condition: template
     value_template: >-
       {{ enabled and profile is match('^[a-z][a-z0-9_]{0,23}$')
          and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+$')
+         and (trigger.id != 'dashboard' or (trigger.event.data.profile | default('') == profile and trigger.event.context.user_id is not none))
          and (trigger.id != 'phone' or
            (trigger.event.data.action | default('') is string
            and trigger.event.data.action | default('') is match('^FM:(acknowledge|parent_ack|skip|undo|snooze15|snooze30|snooze60|arrive@zone[.][a-z0-9_]+):')
@@ -348,7 +352,8 @@ actions:
       caregiver_ids: "{{ caregiver_people | map('state_attr', 'user_id') | reject('none') | unique | list }}"
       destinations: "{{ ([home] + work + school + custom) | unique | list }}"
       request: "{{ trigger.event.data.action if trigger.id == 'phone' else '' }}"
-      user: "{{ trigger.event.context.user_id if trigger.id == 'phone' else '' }}"
+      user: "{{ trigger.event.context.user_id if trigger.id in ['phone', 'dashboard'] else '' }}"
+      dashboard_selection: "{{ trigger.event.data.selection if trigger.id == 'dashboard' else none }}"
   - variables:
       escalation_delays: >-
         {{ dict(morning=(morning_escalation | int or escalation_default | int),
@@ -376,13 +381,14 @@ actions:
   - action: shell_command.family_medication_native_preview
     data:
       profile: "{{ profile }}"
-      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0), skip_notice_enabled=(skip_notice_enabled and parents | length > 0), undo_minutes=undo_window | int, member_ids=member_ids, caregiver_ids=caregiver_ids) | to_json | base64_encode }}"
+      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0), skip_notice_enabled=(skip_notice_enabled and parents | length > 0), undo_minutes=undo_window | int, member_ids=member_ids, caregiver_ids=caregiver_ids, dashboard_selection=dashboard_selection) | to_json | base64_encode }}"
     response_variable: result
     continue_on_error: true
   - variables:
       response: "{{ result.stdout | from_json({}) if result is mapping and result.returncode | default(-1) == 0 and result.stdout is string else {} }}"
   - variables:
       view: "{{ response.view | default({}) }}"
+      executed: "{{ response.command | default('', true) }}"
       personal_reminder_message: >-
         {% set labels = dict(morning=morning_names, afternoon=afternoon_names, evening=evening_names) %}
         {% set names = labels.get(response.reminder.period, '') | trim if show_names and response.reminder is mapping else '' %}
@@ -398,6 +404,7 @@ actions:
           revision: "{{ view.revision }}"
           state: "{{ view.state }}"
           periods: "{{ view.periods }}"
+          dashboard_actions: "{{ response.dashboard_actions }}"
           healthy: "{{ view.healthy }}"
           published_at: "{{ view.published_at }}"
           expires_at: "{{ view.expires_at }}"
@@ -450,20 +457,20 @@ actions:
       - choose:
           - conditions:
               - condition: template
-                value_template: "{{ trigger.id == 'phone' and response.accepted is sameas true }}"
+                value_template: "{{ trigger.id in ['phone', 'dashboard'] and response.accepted is sameas true }}"
             sequence:
               - if:
                   - condition: template
-                    value_template: "{{ not request.startswith('FM:parent_ack:') or response.clear_tag is string }}"
+                    value_template: "{{ not executed.startswith('FM:parent_ack:') or response.clear_tag is string }}"
                 then:
                   - action: "{{ notification_action }}"
                     data:
                       message: clear_notification
                       data:
-                        tag: "{{ response.clear_tag if request.startswith('FM:parent_ack:') else ('FM:undo:' if request.startswith('FM:undo:') else 'FM:acknowledge:') ~ request.split(':', 2)[2] }}"
+                        tag: "{{ response.clear_tag if executed.startswith('FM:parent_ack:') else ('FM:undo:' if executed.startswith('FM:undo:') else 'FM:acknowledge:') ~ executed.split(':', 2)[2] }}"
               - if:
                   - condition: template
-                    value_template: "{{ request.startswith('FM:parent_ack:') and response.resolution is not mapping }}"
+                    value_template: "{{ executed.startswith('FM:parent_ack:') and response.resolution is not mapping }}"
                 then:
                   - repeat:
                       for_each: "{{ parents }}"
@@ -473,10 +480,10 @@ actions:
                           data:
                             message: clear_notification
                             data:
-                              tag: "{{ 'FM:escalation:' ~ request.split(':', 3)[3] }}"
+                              tag: "{{ 'FM:escalation:' ~ executed.split(':', 3)[3] }}"
               - if:
                   - condition: template
-                    value_template: "{{ response.correction is mapping and not request.startswith('FM:parent_ack:') }}"
+                    value_template: "{{ trigger.id == 'phone' and response.correction is mapping and not executed.startswith('FM:parent_ack:') }}"
                 then:
                   - action: "{{ notification_action }}"
                     data:
@@ -489,7 +496,7 @@ actions:
                             title: Undo acknowledgment
               - if:
                   - condition: template
-                    value_template: "{{ request.startswith('FM:undo:') and response.reminder is mapping }}"
+                    value_template: "{{ executed.startswith('FM:undo:') and response.reminder is mapping }}"
                 then:
                   - action: "{{ notification_action }}"
                     data:
