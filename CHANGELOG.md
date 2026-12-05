@@ -111,3 +111,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Offline installation bundle
 - Stage the native blueprint, required runtime modules, shared package, one read-only sensor per profile, synthetic profile files and dashboard with a single local command. Refuse existing output paths and invalid checkpoints. No live deployment, enabled automation or hardware required.
+
+### Schedule migration and recovery
+- Explicit offline end-of-day cutover for settled synthetic profiles, rejecting timezone changes, unresolved occurrences and ambiguous future history. Preserve prior archive and reject ordinary mismatched schedules. Extend known initialized recovery to 90 days, retaining seven-day initialization limit.

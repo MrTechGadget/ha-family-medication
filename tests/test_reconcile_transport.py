@@ -443,3 +443,51 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(later['accepted'])
         self.assertEqual(later['view']['periods']['morning']['status'], 'due')
         self.assertNotEqual(later['dashboard_confirmations']['morning']['command'], choice['command'])
+
+    def test_explicit_schedule_cutover_preserves_history_and_rejects_old_action(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
+        first = run('p1', now=self.now, **args)
+        old_action = first['reminder']['action']
+        run('p1', now=self.now, request=old_action, user='a'*32, **args)
+        store = ProfileStore(self.root, 'p1')
+        before = store.archive.read_text()
+        self.data['periods']['morning'] = ['08:00', '08:00']
+        self.write()
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now, **args)
+        migrated = run('p1', now=self.now, migrate_schedule=True, **args)
+        self.assertEqual(migrated['view']['periods']['morning']['status'], 'taken')
+        self.assertEqual(store.archive.read_text(), before)
+        later = run('p1', now=self.now+timedelta(days=1), request=old_action, user='a'*32, **args)
+        self.assertFalse(later['accepted'])
+        self.assertEqual(later['view']['periods']['morning']['status'], 'due')
+        self.assertEqual(later['view']['periods']['morning']['due'],
+                         (self.now+timedelta(days=1)).replace(hour=8).isoformat())
+
+    def test_schedule_cutover_rejects_unsettled_occurrences(self):
+        self.invoke()
+        store = ProfileStore(self.root, 'p1')
+        before = store.read()
+        self.data['periods']['morning'] = ['08:00', '08:00']
+        self.write()
+        with self.assertRaises(ValueError):
+            run('p1', root=self.root, config_dir=self.cfg.parent, now=self.now, migrate_schedule=True)
+        self.assertEqual(store.read(), before)
+
+    def test_schedule_cutover_rejects_remaining_today(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
+        first = run('p1', now=self.now, **args)
+        run('p1', now=self.now, request=first['reminder']['action'], user='a'*32, **args)
+        self.data['periods']['morning'] = ['16:00', '16:00']
+        self.write()
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now, migrate_schedule=True, **args)
+
+    def test_initialized_profile_longer_known_recovery(self):
+        self.invoke()
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
+        later = run('p1', now=self.now+timedelta(days=10), **args)
+        self.assertEqual(later['view']['periods']['morning']['status'], 'due')
+        self.assertGreaterEqual(sum(r['action']=='missed' for r in later['history']['rows']), 1)
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now+timedelta(days=101), **args)
