@@ -33,7 +33,7 @@ def dashboard(profiles):
             "{% if choices is mapping and choices %}",
             "**Advanced fallback:** use Review for phone confirmation, or copy exact JSON into the command script with profile ID " + profile + ".",
             "{% for period, choice in choices.items() %}",
-            "{{ period | capitalize }} — {{ choice.action }}: `{{ choice | to_json }}`",
+            "{{ period | capitalize }} — {{ choice.action }} ({{ as_timestamp(choice.due) | timestamp_custom('%Y-%m-%d %H:%M', true) }}): `{{ choice | to_json }}`",
             "{% endfor %}",
             "{% endif %}",
             "{% endif %}",

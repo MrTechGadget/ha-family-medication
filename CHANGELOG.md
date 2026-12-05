@@ -114,3 +114,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Schedule migration and recovery
 - Explicit offline end-of-day cutover for settled synthetic profiles, rejecting timezone changes, unresolved occurrences and ambiguous future history. Preserve prior archive and reject ordinary mismatched schedules. Extend known initialized recovery to 90 days, retaining seven-day initialization limit.
+
+### Software regression hardening
+- Expose an eligible upcoming occurrence when the previous same-period occurrence is no longer actionable; exact selection is validated against durable occurrence identity and generation. Label selection with scheduled local date/time. Continue independent notification actions after a notification error. Add concurrent five-profile and same-occurrence replay tests, overlap and crash recovery tests, and static notification failure configuration checks. Native delivery remains unverified.

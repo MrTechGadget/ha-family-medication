@@ -105,10 +105,12 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             selection = dashboard_selection
             if selection['period'] not in ('morning', 'afternoon', 'evening'):
                 raise Denied('Invalid dashboard period')
-            slot = project(engine, profile, now)['slots'].get(selection['period'])
-            if selection['action'] not in ('acknowledge', 'undo') or not slot or slot['due'] != selection['due']:
+            if selection['action'] not in ('acknowledge', 'undo') or not isinstance(selection['due'], str):
+                raise Denied('Invalid dashboard selection')
+            occurrence = json.dumps([profile, selection['period'], selection['due']], separators=(',', ':'))
+            dose = engine.doses.get(occurrence)
+            if dose is None:
                 raise Denied('Stale dashboard selection')
-            dose = engine.doses[slot['occurrence']]
             if type(selection['generation']) is not int or selection['generation'] != generation(dose):
                 raise Denied('Stale dashboard generation')
             command = action_id(selection['action'], dose.id, generation(dose))
@@ -175,8 +177,14 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         dashboard_actions = {}
         dashboard_confirmations = {}
         eligible = set(engine.eligible(profile, now, early_minutes))
-        for period, slot in projection['slots'].items():
-            dose = engine.doses[slot['occurrence']]
+        # Prefer the displayed occurrence when actionable, otherwise offer the
+        # next eligible occurrence of that period (including early acknowledgment).
+        displayed = {slot['occurrence'] for slot in projection['slots'].values()}
+        candidates = sorted(engine.doses.values(), key=lambda d: (d.id not in displayed, d.due_at))
+        for dose in candidates:
+            period = dose.period
+            if period in dashboard_actions:
+                continue
             undoable = (dose.status == 'taken' and undo_minutes > 0 and
                         timedelta(0) <= now - datetime.fromisoformat(dose.history[-1]['at']) <= timedelta(minutes=undo_minutes) and
                         (dose.due_at > now or engine.current(profile, now) is dose))

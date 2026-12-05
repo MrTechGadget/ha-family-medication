@@ -36,6 +36,7 @@
 - [x] Streamlined period review buttons with exact phone confirmation and advanced dashboard-only fallback.
 - [x] Offline software-only bundle generator for up to five profiles.
 - [x] Guarded offline synthetic schedule migration and longer known-schedule recovery.
+- [x] Software regression coverage for concurrent profiles, replay, overlapping windows and interrupted acknowledgment persistence.
 - [ ] Complete release installation and recovery documentation; validate migration procedure on HAOS.
 - [ ] Prepare software-only release candidate before live HAOS testing.
 - [ ] Phase two (deferred): ESPHome station firmware and hardware.
