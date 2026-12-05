@@ -14,6 +14,15 @@ Open-source project for family medication reminders using Home Assistant, action
 - Central station: one RGB indicator and momentary switch per person.
 - Persistent state, separate dose identities and synchronized dashboard, phone and station.
 
+## Software preview documentation
+
+- [Installation and configuration](docs/installation.md)
+- [Family user guide](docs/user-guide.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Backup and recovery](docs/backup-recovery.md)
+
+The software-only candidate must be completed before any live HAOS testing. ESPHome and physical station development are phase two.
+
 ## Project layout
 - [Documentation index](docs/README.md)
 - [Security policy](SECURITY.md)
@@ -40,7 +49,7 @@ Each component directory documents its applicable licenses. Third-party material
 
 ## Blueprint distribution
 
-See the [Home Assistant installation and upgrade guide](home-assistant/README.md) and [changelog](CHANGELOG.md). The current blueprint is a disabled-by-default synthetic reminder preview, not a validated medication reminder. An offline bundle generator stages the software, profile packages and dashboard without modifying an existing HA configuration. A public import URL will be added after publication and runtime testing.
+See the [software installation guide](docs/installation.md) and [Home Assistant development notes](home-assistant/README.md) and [changelog](CHANGELOG.md). The current blueprint is a disabled-by-default synthetic reminder preview, not a validated medication reminder. An offline bundle generator stages the software, profile packages and dashboard without modifying an existing HA configuration. A public import URL will be added after publication and runtime testing.
 
 
 History architecture approved: durable local state, one read-only sensor per profile (D25), structured events and Recorder plus JSONL, with 90-day retention target. See [history design](docs/history.md).
