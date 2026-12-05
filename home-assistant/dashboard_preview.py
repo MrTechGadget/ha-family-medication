@@ -57,7 +57,7 @@ def dashboard(profiles):
             "{% endif %}",
         ]
         history_cards.append({'type': 'markdown', 'title': 'Test history ' + profile,
-                              'entity_id': [entity], 'content': '\\n'.join(history_lines)})
+                              'entity_id': [entity], 'content': '\n'.join(history_lines)})
     return {'title': 'Family medication — synthetic only', 'views': [{
         'title': 'Family status', 'path': 'family-status', 'type': 'masonry',
         'cards': [{'type': 'markdown', 'content': '**Synthetic test only.** Acknowledged does not verify ingestion. Not a medication instruction.'}] + cards + [{'type': 'button', 'name': 'Run exact test command', 'entity': 'script.family_medication_dashboard_command', 'tap_action': {'action': 'more-info'}, 'icon': 'mdi:clipboard-check-outline'}]
