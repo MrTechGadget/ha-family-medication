@@ -54,4 +54,4 @@ See the [software installation guide](docs/installation.md) and [Home Assistant 
 
 History architecture approved: durable local state, one read-only sensor per profile (D25), structured events and Recorder plus JSONL, with 90-day retention target. See [history design](docs/history.md).
 
-Documentation website planned: MkDocs Material on GitHub Pages (D26); not deployed yet.
+Documentation website: [MkDocs build and publishing](docs/site-publishing.md) (D26). Deployment not yet verified.

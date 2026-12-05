@@ -28,7 +28,7 @@
 - [Decision traceability](../tests/traceability.md)
 - [HAOS validation](../tests/haos-validation.md)
 
-D26 plans a future MkDocs Material site on GitHub Pages. Markdown here remains canonical; no site is deployed yet.
+D26: [documentation website build and publishing](site-publishing.md). Markdown remains canonical. GitHub Pages deployment must be verified separately.
 
 ## Licensing
 

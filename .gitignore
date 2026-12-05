@@ -16,3 +16,7 @@ medication_history/
 
 # Private runtime configuration
 *.local.json
+
+# Generated documentation site and local preview bundle
+.docs-build/
+preview-bundle/

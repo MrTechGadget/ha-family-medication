@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+site_name: HA Family Medication — development preview
+site_description: Software-only synthetic preview; not validated for medication use
+repo_url: https://github.com/MrTechGadget/ha-family-medication
+repo_name: MrTechGadget/ha-family-medication
+site_url: https://mrtechgadget.github.io/ha-family-medication/
+docs_dir: .docs-build/source
+site_dir: .docs-build/site
+strict: true
+theme:
+  name: material
+  font: false
+  features:
+    - navigation.sections
+    - content.code.copy
+plugins:
+  - search
+markdown_extensions:
+  - tables
+  - fenced_code
+  - toc:
+      permalink: true
+nav:
+  - Home: README.md
+  - Software:
+      - Installation: docs/installation.md
+      - Family user guide: docs/user-guide.md
+      - Troubleshooting: docs/troubleshooting.md
+      - Backup and recovery: docs/backup-recovery.md
+      - Privacy: docs/privacy.md
+  - Design:
+      - Documentation index: docs/README.md
+      - Requirements: docs/requirements.md
+      - Decisions: docs/decisions.md
+      - Architecture: docs/architecture.md
+      - State machine: docs/state-machine.md
+      - Interfaces: docs/interfaces.md
+      - History: docs/history.md
+      - Profile store: docs/profile-store.md
+      - Transition protocol: docs/transition-protocol.md
+      - Sensor projection: docs/sensor-projection.md
+      - Threat model: docs/threat-model.md
+      - Simplification review: docs/simplification-review.md
+  - Development:
+      - Roadmap: docs/roadmap.md
+      - Release gates: docs/release-checklist.md
+      - Documentation publishing: docs/site-publishing.md
+      - Home Assistant notes: home-assistant/README.md
+      - Acceptance: tests/acceptance.md
+      - Traceability: tests/traceability.md
+      - HAOS validation: tests/haos-validation.md
+      - Hardware (deferred): hardware/README.md
+      - ESPHome (deferred): esphome/README.md
+      - Changelog: CHANGELOG.md
+  - Licensing and security:
+      - Licensing: LICENSING.md
+      - License texts: LICENSES/README.md
+      - Security policy: SECURITY.md
