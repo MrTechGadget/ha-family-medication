@@ -105,3 +105,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### History dashboard
 - Native history tab with ten recent relevant events per profile, preserving the 90-day archive. Profile filtering, shared read lock, local timestamps, source and stale/unavailable indication. No new entities or writable helpers.
+
+### Streamlined dashboard review
+- Native period buttons request a fresh exact-occurrence phone confirmation for acknowledgment or undo; no JSON entry on the normal path. Preserve direct exact-selection fallback, native user mapping and durable replay guard. Live validation pending.
