@@ -50,7 +50,7 @@ def configuration(path, *, override=None):
     return periods, zone, start, early, identity
 
 
-def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15, member_ids=None, caregiver_ids=(), dashboard_selection=None):
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15, member_ids=None, caregiver_ids=(), dashboard_selection=None, migrate_schedule=False):
     profile_id(profile)
     periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override)
     now = now or datetime.now(timezone.utc)
@@ -67,6 +67,8 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
         if not isinstance(identities, (list, tuple)) or any(not isinstance(u, str) or not re.fullmatch(r'[0-9a-f]{32}', u) for u in identities):
             raise ValueError('Invalid native user mapping')
     destinations = tuple(dict.fromkeys(destinations))
+    if migrate_schedule and (request is not None or dashboard_selection is not None):
+        raise ValueError('Migration cannot accept a command')
     options = {}
     if dashboard_selection is not None:
         if request is not None or member_ids is None or not isinstance(user, str) or not re.fullmatch(r'[0-9a-f]{32}', user):
@@ -85,7 +87,7 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
         options = dict(command=request, policy=Policy(profile, members, frozenset(caregiver_ids), frozenset()),
                        context=Context(user, 'phone'))
     result = reconcile(root, profile, now, periods, zone, trusted_start=start,
-                       early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7),
+                       early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=90), initial_max_gap=timedelta(days=7), migrate_schedule=migrate_schedule,
                        include_actions=include_actions, destinations=destinations,
                        present_zones=present_zones, location_minutes=location_minutes, escalation_delays=escalation_delays, resolution_enabled=resolution_enabled, skip_notice_enabled=skip_notice_enabled, undo_minutes=undo_minutes, **options)
     if include_actions or request is not None or dashboard_selection is not None or escalation_delays:
@@ -99,9 +101,12 @@ def main(argv=None):
     parser.add_argument('profile')
     parser.add_argument('--preview', action='store_true')
     parser.add_argument('--command')
+    parser.add_argument('--migrate-schedule', action='store_true', help='Offline explicit schedule cutover; stop profile automation first')
     args = parser.parse_args(argv)
     try:
         options = {}
+        if args.migrate_schedule and (args.command is not None or args.preview):
+            raise ValueError('Migration is offline only')
         if args.command is not None:
             if len(args.command) > 8192 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
                 raise ValueError('Invalid transport')
@@ -112,7 +117,7 @@ def main(argv=None):
                            destinations=payload.get('destinations', []), present_zones=payload.get('present_zones', []),
                            location_minutes=payload.get('location_minutes', 120), escalation_delays=payload.get('escalation_delays'), resolution_enabled=payload.get('resolution_enabled', False),
                            skip_notice_enabled=payload.get('skip_notice_enabled', False), undo_minutes=payload.get('undo_minutes', 15), member_ids=payload.get('member_ids'), caregiver_ids=payload.get('caregiver_ids', []), dashboard_selection=payload.get('dashboard_selection'))
-        view = run(args.profile, include_actions=args.preview, **options)
+        view = run(args.profile, include_actions=args.preview, migrate_schedule=args.migrate_schedule, **options)
         print(json.dumps(view, allow_nan=False, separators=(',', ':')))
         return 0
     except Exception:
