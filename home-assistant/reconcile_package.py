@@ -34,7 +34,7 @@ def package(profile):
         "and as_timestamp(view.published_at | default(none), none) is not none "
         "and as_timestamp(view.expires_at | default(none), 0) > as_timestamp(now()) }}"
     )
-    fields = ('schema_version', 'revision', 'state', 'periods', 'healthy', 'published_at', 'expires_at')
+    fields = ('schema_version', 'revision', 'state', 'periods', 'healthy', 'published_at', 'expires_at', 'local_date', 'previous_active')
     return {'shell_command': {action: 'python3 /config/medication_tools/reconcile_bridge.py ' + profile},
             'automation': [{
                 'id': action, 'alias': 'Medication synthetic reconciliation ' + profile,
