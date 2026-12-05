@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.14-dev — synthetic reminder preview
+# Version: 0.0.15-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -495,6 +495,7 @@ actions:
                     value_template: "{{ not executed.startswith('FM:parent_ack:') or response.clear_tag is string }}"
                 then:
                   - action: "{{ notification_action }}"
+                    continue_on_error: true
                     data:
                       message: clear_notification
                       data:
@@ -517,6 +518,7 @@ actions:
                     value_template: "{{ trigger.id == 'phone' and response.correction is mapping and not executed.startswith('FM:parent_ack:') }}"
                 then:
                   - action: "{{ notification_action }}"
+                    continue_on_error: true
                     data:
                       title: Synthetic acknowledgment recorded
                       message: Use Undo if this test acknowledgment was incorrect.
@@ -530,6 +532,7 @@ actions:
                     value_template: "{{ executed.startswith('FM:undo:') and response.reminder is mapping }}"
                 then:
                   - action: "{{ notification_action }}"
+                    continue_on_error: true
                     data:
                       title: Synthetic medication test
                       message: "Test acknowledgment undone. {{ personal_reminder_message }}"
@@ -552,6 +555,7 @@ actions:
                         and (repeat | int > 0 or elapsed < 60))) }}
             sequence:
               - action: "{{ notification_action }}"
+                continue_on_error: true
                 data:
                   title: Synthetic medication test
                   message: "{{ personal_reminder_message }}"
