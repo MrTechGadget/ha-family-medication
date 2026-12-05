@@ -9,6 +9,16 @@ Planned reusable automation blueprint, sensor packages, dashboards and generic e
 
 Third-party material retains its own license. See the [project licensing policy](../LICENSING.md) for scope and contribution requirements.
 
+## Offline preview bundle (preferred development setup)
+
+Build the software-only bundle in a new local staging directory with Python 3.10+ and an installed IANA timezone database. Use fictional profiles only and supply an explicit timezone-aware trusted start within seven days of generation. For example, substitute a current trusted timestamp in:
+
+```bash
+python home-assistant/build_preview_bundle.py preview-bundle --profiles p1 p2 p3 p4 p5 --timezone America/New_York --trusted-start "$TRUSTED_START"
+```
+
+The bundle contains a `config` tree with the canonical blueprint, required runtime modules, synthetic profile files and a single shared native package containing the shell command, scripts and five read-only sensors. `dashboard.yaml` is separate for the raw dashboard editor. `manifest.json` lists staged runtime files and profile IDs. The installer refuses existing output directories and never changes a running HA configuration or generates an enabled automation. Do not deploy until release-candidate documentation and software are complete. At that point back up HA, inspect the staged files, copy only nonconflicting files, enable packages using the existing HA configuration, create one disabled blueprint automation per profile in the UI, configure fictional targets and schedules, and check configuration before enabling synthetic tests. Keep generated local files out of Git. Do not install legacy preview publishers alongside the bundle. Actual HA entity IDs must match dashboard references. No station or hardware setup is required.
+
 ## Blueprint installation and updates
 
 **Development only:** the [blueprint scaffold](blueprints/automation/ha_family_medication/medication_reminder.yaml) supports synthetic test reminders and acknowledgments only; profile_enabled defaults to false. Do not use it for medication management. A read-only sensor package generator is available for development; runtime wiring and firmware are pending.
