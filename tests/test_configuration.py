@@ -104,3 +104,18 @@ class PackageTests(unittest.TestCase):
         for profiles in ([], ['p1', 'p1'], ['../p'], ['P1']):
             with self.subTest(profiles=profiles), self.assertRaises(ValueError):
                 dashboard(profiles)
+
+    def test_history_dashboard_uses_existing_sensor_and_lease(self):
+        from dashboard_preview import dashboard
+        config = dashboard(['p1', 'p2'])
+        view = config['views'][1]
+        self.assertEqual(view['path'], 'history')
+        self.assertEqual(len(view['cards']), 2)
+        for i, card in enumerate(view['cards'], 1):
+            self.assertEqual(card['entity_id'], [f'sensor.medication_p{i}'])
+            self.assertIn('h.rows[:10]', card['content'])
+            self.assertIn('History unavailable', card['content'])
+            self.assertIn('expires_at', card['content'])
+            self.assertIn('\n| Period | Event | Scheduled | Recorded | Source |\n', card['content'])
+        attr = package('p1')['template'][0]['sensor'][0]['attributes']['history']
+        self.assertIn('if valid else {}', attr)
