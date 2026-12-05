@@ -35,7 +35,8 @@
 - [x] Native history presentation: ten recent relevant events per profile, 90-day archive retained.
 - [x] Streamlined period review buttons with exact phone confirmation and advanced dashboard-only fallback.
 - [x] Offline software-only bundle generator for up to five profiles.
-- [ ] Complete release installation documentation, schedule migration and recovery.
+- [x] Guarded offline synthetic schedule migration and longer known-schedule recovery.
+- [ ] Complete release installation and recovery documentation; validate migration procedure on HAOS.
 - [ ] Prepare software-only release candidate before live HAOS testing.
 - [ ] Phase two (deferred): ESPHome station firmware and hardware.
 - [ ] Phase two (deferred): schematic, PCB, enclosure, BOM and assembly.
