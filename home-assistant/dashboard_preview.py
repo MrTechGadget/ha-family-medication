@@ -31,7 +31,7 @@ def dashboard(profiles):
             "{% endfor %}",
             "{% set choices = state_attr(e, 'dashboard_actions') %}",
             "{% if choices is mapping and choices %}",
-            "**Available test commands:** copy the exact JSON below into the command script, with profile ID " + profile + ".",
+            "**Advanced fallback:** use Review for phone confirmation, or copy exact JSON into the command script with profile ID " + profile + ".",
             "{% for period, choice in choices.items() %}",
             "{{ period | capitalize }} — {{ choice.action }}: `{{ choice | to_json }}`",
             "{% endfor %}",
@@ -68,9 +68,10 @@ def dashboard(profiles):
     return {'title': 'Family medication — synthetic only', 'views': [{
         'title': 'Family status', 'path': 'family-status', 'type': 'masonry',
         'cards': [{'type': 'markdown', 'content': '**Synthetic test only.** Acknowledged does not verify ingestion. Not a medication instruction.'}] + cards + [{'type': 'button', 'name': 'Run exact test command', 'entity': 'script.family_medication_dashboard_command', 'tap_action': {'action': 'more-info'}, 'icon': 'mdi:clipboard-check-outline'}]
-    }, {'title': 'Review', 'path': 'review', 'type': 'masonry', 'cards': [
+    }, {'title': 'History', 'path': 'history', 'type': 'masonry', 'cards': history_cards},
+        {'title': 'Review', 'path': 'review', 'type': 'masonry', 'cards': [
         {'type': 'markdown', 'content': '**Synthetic test only.** Select a period to request an exact-occurrence phone confirmation. Nothing is recorded until the phone action is accepted.'}]
-        + [card for pair in zip(cards, review_cards) for card in pair]}, {'title': 'History', 'path': 'history', 'type': 'masonry', 'cards': history_cards}]}
+        + [card for pair in zip(cards, review_cards) for card in pair]}]}
 
 
 if __name__ == '__main__':
