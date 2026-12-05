@@ -34,7 +34,8 @@
 - [x] Native dashboard acknowledgment and undo using explicit occurrence selection.
 - [x] Native history presentation: ten recent relevant events per profile, 90-day archive retained.
 - [x] Streamlined period review buttons with exact phone confirmation and advanced dashboard-only fallback.
-- [ ] Simplify software installation and complete release documentation.
+- [x] Offline software-only bundle generator for up to five profiles.
+- [ ] Complete release installation documentation, schedule migration and recovery.
 - [ ] Prepare software-only release candidate before live HAOS testing.
 - [ ] Phase two (deferred): ESPHome station firmware and hardware.
 - [ ] Phase two (deferred): schematic, PCB, enclosure, BOM and assembly.
