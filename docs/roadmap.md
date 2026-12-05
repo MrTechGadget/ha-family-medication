@@ -37,13 +37,15 @@
 - [x] Offline software-only bundle generator for up to five profiles.
 - [x] Guarded offline synthetic schedule migration and longer known-schedule recovery.
 - [x] Software regression coverage for concurrent profiles, replay, overlapping windows and interrupted acknowledgment persistence.
-- [ ] Complete release installation and recovery documentation; validate migration procedure on HAOS.
+- [x] Consolidated installation, family user guide, troubleshooting and rollback procedures.
+- [ ] Validate migration and rollback procedure on HAOS after candidate preparation.
 - [ ] Prepare software-only release candidate before live HAOS testing.
 - [ ] Phase two (deferred): ESPHome station firmware and hardware.
 - [ ] Phase two (deferred): schematic, PCB, enclosure, BOM and assembly.
 
 ## Documentation and release
-- [ ] Complete installation/configuration, user guide and troubleshooting as runtime stabilizes.
+- [x] Consolidated software installation/configuration and user documentation drafted.
+- [ ] Review documentation against candidate and verify with a fresh installer.
 - [ ] Execute [release gates](release-checklist.md) and [HAOS validation](../tests/haos-validation.md).
 - [ ] D26: configure MkDocs Material, strict build, versioning and GitHub Pages publishing.
 - [ ] Expand CI with Markdown lint, diagram validation, secret scanning and release checks.

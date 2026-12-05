@@ -1,6 +1,8 @@
 # Home Assistant
 
-Planned reusable automation blueprint, sensor packages, dashboards and generic example configuration. Five profiles, three periods each. Implementation pending. See [approved functional decisions](../docs/decisions.md), including one-time parental escalation (30-minute default), early acknowledgment, undo, skips and optional medication names. Use placeholders for notify.mobile_app_example, person.example and zone.example_work. Keep actual entity mappings local. Validate notification actions and iOS critical alert permissions against supported Companion app versions.
+**Current entry point:** [Software installation and configuration](../docs/installation.md), [family user guide](../docs/user-guide.md), and [troubleshooting](../docs/troubleshooting.md). The material below records development milestones and legacy examples; where it describes a feature as pending that has since been implemented, use the consolidated guides and current source. Do not install legacy example publishers with the native bundle. No live deployment until the software candidate is complete.
+
+Synthetic native automation blueprint, sensor packages, dashboards and generic example configuration. Up to five profiles, three periods each. Live validation pending. See [approved functional decisions](../docs/decisions.md), including one-time parental escalation (30-minute default), early acknowledgment, undo, skips and optional medication names. Use placeholders for notify.mobile_app_example, person.example and zone.example_work. Keep actual entity mappings local. Validate notification actions and iOS critical alert permissions against supported Companion app versions.
 
 ## Licensing
 
