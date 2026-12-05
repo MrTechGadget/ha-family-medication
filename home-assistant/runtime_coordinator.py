@@ -29,7 +29,7 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -62,6 +62,21 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         current_dose = engine.current(profile, now)
         if current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
             engine.arrive(profile, current_dose.destination, now)
+        if dashboard_selection is not None:
+            if command is not None or context is None or context.channel != 'dashboard' or not current['revision']:
+                raise Denied('Invalid dashboard context')
+            if not isinstance(dashboard_selection, dict) or set(dashboard_selection) != {'period', 'action', 'due', 'generation'}:
+                raise Denied('Invalid dashboard selection')
+            selection = dashboard_selection
+            if selection['period'] not in ('morning', 'afternoon', 'evening'):
+                raise Denied('Invalid dashboard period')
+            slot = project(engine, profile, now)['slots'].get(selection['period'])
+            if selection['action'] not in ('acknowledge', 'undo') or not slot or slot['due'] != selection['due']:
+                raise Denied('Stale dashboard selection')
+            dose = engine.doses[slot['occurrence']]
+            if type(selection['generation']) is not int or selection['generation'] != generation(dose):
+                raise Denied('Stale dashboard generation')
+            command = action_id(selection['action'], dose.id, generation(dose))
         accepted = None
         clear_tag = None
         if command is not None:
@@ -122,6 +137,16 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             store._recover()
         committed = store._snapshot()
         view = envelope(committed, now)
+        dashboard_actions = {}
+        eligible = set(engine.eligible(profile, now, early_minutes))
+        for period, slot in projection['slots'].items():
+            dose = engine.doses[slot['occurrence']]
+            undoable = (dose.status == 'taken' and undo_minutes > 0 and
+                        timedelta(0) <= now - datetime.fromisoformat(dose.history[-1]['at']) <= timedelta(minutes=undo_minutes) and
+                        (dose.due_at > now or engine.current(profile, now) is dose))
+            if dose.id in eligible or undoable:
+                dashboard_actions[period] = dict(period=period, due=dose.due, generation=generation(dose),
+                    action='undo' if dose.status == 'taken' else 'acknowledge')
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
         if command is None and not include_actions and not escalation_delays:
@@ -147,4 +172,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}

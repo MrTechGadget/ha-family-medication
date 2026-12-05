@@ -31,8 +31,11 @@
 - [x] Synthetic opt-in medication label display; hidden by default.
 - [ ] Validate native notification presentation and dashboard correction controls.
 - [x] Native read-only five-profile dashboard preview.
-- [ ] Add native dashboard commands and history presentation; validate five profiles and dashboard, then station firmware.
-- [ ] Complete schematic, PCB, enclosure, BOM and assembly.
+- [x] Native dashboard acknowledgment and undo using explicit occurrence selection.
+- [ ] Add detailed history presentation, simplify software installation and complete release documentation.
+- [ ] Prepare software-only release candidate before live HAOS testing.
+- [ ] Phase two (deferred): ESPHome station firmware and hardware.
+- [ ] Phase two (deferred): schematic, PCB, enclosure, BOM and assembly.
 
 ## Documentation and release
 - [ ] Complete installation/configuration, user guide and troubleshooting as runtime stabilizes.

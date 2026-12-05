@@ -99,7 +99,7 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(result['view']['periods']['morning']['status'], 'uninitialized')
 
     def test_native_shell_has_no_duplicate_publisher(self):
-        self.assertEqual(set(native_shell_package()), {'shell_command'})
+        self.assertEqual(set(native_shell_package()), {'shell_command', 'script'})
 
     def test_all_snooze_durations_and_resume(self):
         for minutes in (15, 30, 60):
@@ -367,3 +367,36 @@ class TransportTests(unittest.TestCase):
         first = run('p1', now=self.now, **args)
         with self.assertRaises(ValueError):
             run('p1', now=self.now, request=first['reminder']['action'], user='a'*32, **args)
+
+    def test_dashboard_acknowledge_undo_and_replay(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    member_ids=['a'*32], caregiver_ids=['b'*32])
+        first = run('p1', now=self.now, **args)
+        selection = first['dashboard_actions']['morning']
+        accepted = run('p1', now=self.now, dashboard_selection=selection, user='b'*32, **args)
+        self.assertTrue(accepted['accepted'])
+        slot = ProfileStore(self.root, 'p1').read()['projection']['slots']['morning']
+        self.assertEqual((slot['actor'], slot['source']), ('b'*32, 'dashboard'))
+        undo = accepted['dashboard_actions']['morning']
+        self.assertEqual(undo['action'], 'undo')
+        undone = run('p1', now=self.now+timedelta(minutes=5), dashboard_selection=undo, user='a'*32, **args)
+        self.assertTrue(undone['accepted'])
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now+timedelta(minutes=5), dashboard_selection=selection, user='a'*32, **args)
+
+    def test_dashboard_denies_unauthorized_and_stale_occurrence(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
+        first = run('p1', now=self.now, **args)
+        choice = first['dashboard_actions']['morning']
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now, dashboard_selection=choice, user='c'*32, **args)
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now+timedelta(days=1), dashboard_selection=choice, user='a'*32, **args)
+
+    def test_dashboard_expired_undo(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
+        first = run('p1', now=self.now, **args)
+        accepted = run('p1', now=self.now, dashboard_selection=first['dashboard_actions']['morning'], user='a'*32, **args)
+        later = run('p1', now=self.now+timedelta(minutes=16), dashboard_selection=accepted['dashboard_actions']['morning'], user='a'*32, **args)
+        self.assertFalse(later['accepted'])
+        self.assertNotIn('morning', later['dashboard_actions'])

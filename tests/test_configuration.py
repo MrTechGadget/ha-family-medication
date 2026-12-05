@@ -88,15 +88,16 @@ class PackageTests(unittest.TestCase):
         from dashboard_preview import dashboard
         config = dashboard(['p1', 'p2', 'p3', 'p4', 'p5'])
         cards = config['views'][0]['cards']
-        self.assertEqual(len(cards), 6)
-        self.assertTrue(all(c['type'] == 'markdown' for c in cards))
-        for i, card in enumerate(cards[1:], 1):
+        self.assertEqual(len(cards), 7)
+        self.assertTrue(all(c['type'] == 'markdown' for c in cards[:-1]))
+        for i, card in enumerate(cards[1:-1], 1):
             self.assertEqual(card['entity_id'], [f'sensor.medication_p{i}'])
             self.assertIn('Unavailable — status not verified', card['content'])
             self.assertIn('expiry <= as_timestamp(now())', card['content'])
             self.assertIn("'morning', 'afternoon', 'evening'", card['content'])
             self.assertIn("'taken': 'Acknowledged'", card['content'])
-            self.assertNotIn('action:', card['content'])
+            self.assertIn('choice | to_json', card['content'])
+        self.assertEqual(cards[-1]['tap_action'], {'action': 'more-info'})
 
     def test_dashboard_invalid_profiles(self):
         from dashboard_preview import dashboard
