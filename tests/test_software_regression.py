@@ -75,8 +75,8 @@ class SoftwareRegressionTests(unittest.TestCase):
         self.assertEqual(set(choices), {'morning', 'afternoon'})
         self.invoke('p2')
         with self.assertRaises(ValueError):
-            self.invoke('p2', request=first['dashboard_confirmations']['afternoon']['command'], user='2'*32)
-        accepted = self.invoke(dashboard_selection=choices['afternoon'], user='1'*32)
+            self.invoke('p2', request=first['dashboard_confirmations']['afternoon'][0]['command'], user='2'*32)
+        accepted = self.invoke(dashboard_selection=choices['afternoon'][0], user='1'*32)
         self.assertTrue(accepted['accepted'])
         self.assertEqual(accepted['view']['periods']['morning']['status'], 'due')
         self.assertEqual(accepted['view']['periods']['afternoon']['status'], 'taken')
@@ -88,13 +88,18 @@ class SoftwareRegressionTests(unittest.TestCase):
         self.invoke(request=first['reminder']['action'], user='1'*32)
         tomorrow = self.now+timedelta(days=1, hours=-1)
         early = self.invoke(now=tomorrow)
-        choice = early['dashboard_actions']['morning']
+        self.assertEqual(early['view']['periods']['morning'],
+                         dict(status='scheduled', due=tomorrow.replace(hour=7, minute=0).isoformat()))
+        self.assertEqual(early['view']['previous_active'], [])
+        choice = early['dashboard_actions']['morning'][0]
         self.assertEqual(choice['due'], tomorrow.replace(hour=7, minute=0).isoformat())
         self.assertEqual(choice['action'], 'acknowledge')
         accepted = self.invoke(now=tomorrow, dashboard_selection=choice, user='1'*32)
         self.assertTrue(accepted['accepted'])
-        self.assertEqual(accepted['dashboard_actions']['morning']['action'], 'undo')
-        self.assertEqual(accepted['dashboard_actions']['morning']['due'], choice['due'])
+        self.assertEqual(accepted['view']['periods']['morning']['status'], 'taken')
+        self.assertEqual(accepted['view']['periods']['morning']['due'], choice['due'])
+        self.assertEqual(accepted['dashboard_actions']['morning'][0]['action'], 'undo')
+        self.assertEqual(accepted['dashboard_actions']['morning'][0]['due'], choice['due'])
 
     def test_acknowledgment_interrupted_after_archive_append(self):
         self.configure('p1')
@@ -117,3 +122,27 @@ class SoftwareRegressionTests(unittest.TestCase):
         self.assertTrue(actions)
         for i in actions:
             self.assertEqual(lines[i+1].strip(), 'continue_on_error: true')
+
+    def test_midnight_separates_old_active_from_today_and_exposes_both(self):
+        self.configure('p1', periods={'morning': ['07:00', '07:00']})
+        first = self.invoke()
+        next_day = self.now + timedelta(days=1, hours=-1)
+        result = self.invoke(now=next_day)
+        old_due = first['view']['periods']['morning']['due']
+        new_due = next_day.replace(hour=7, minute=0).isoformat()
+        self.assertEqual(result['view']['periods']['morning'], dict(status='scheduled', due=new_due))
+        self.assertEqual(result['view']['previous_active'], [dict(period='morning', status='due', due=old_due)])
+        self.assertEqual(result['view']['state'], 'due')
+        choices = result['dashboard_actions']['morning']
+        self.assertEqual([c['due'] for c in choices], [old_due, new_due])
+        self.assertEqual(len(result['dashboard_confirmations']['morning']), 2)
+        accepted = self.invoke(now=next_day, dashboard_selection=choices[1], user='1'*32)
+        self.assertTrue(accepted['accepted'])
+        self.assertEqual(accepted['view']['periods']['morning']['status'], 'taken')
+        self.assertEqual(accepted['view']['previous_active'][0]['due'], old_due)
+        self.assertEqual(accepted['view']['previous_active'][0]['status'], 'due')
+        self.assertEqual([c['action'] for c in accepted['dashboard_actions']['morning']], ['acknowledge', 'undo'])
+        later = self.invoke(now=next_day.replace(hour=7, minute=0))
+        self.assertEqual(later['view']['previous_active'], [])
+        self.assertEqual(later['view']['periods']['morning']['status'], 'taken')
+        self.assertTrue(any(r['action'] == 'missed' and r['scheduled_at'] == old_due for r in later['history']['rows']))
