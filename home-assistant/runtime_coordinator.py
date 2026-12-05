@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Serialized reconciliation preview; no commands or notification dispatch."""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time
+import json
+from zoneinfo import ZoneInfo
+from schedule_reference import schedule
 from state_engine import Engine, instant
 from recovery_reference import recover
 from history_archive import records, recent
@@ -29,7 +32,7 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None, migrate_schedule=False, initial_max_gap=None):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -43,21 +46,52 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         current = store._snapshot()
         if current['revision']:
             prior = current['projection']
-            if prior.get('schedule_identity') != schedule_identity:
+            changed = prior.get('schedule_identity') != schedule_identity
+            if changed and not migrate_schedule:
                 raise ValueError('Historical schedule identity mismatch')
             engine = Engine.loads(prior['engine'])
             checkpoint = datetime.fromisoformat(prior['checkpoint'])
             if project(engine, profile, checkpoint) != {k: prior[k] for k in ('checkpoint', 'slots')}:
                 raise ValueError('Snapshot engine mismatch')
         else:
+            changed = False
+            if migrate_schedule:
+                raise ValueError('Migration requires an initialized profile')
             if trusted_start is None:
                 raise ValueError('Trusted initial checkpoint required')
             checkpoint = instant(trusted_start)
             engine = Engine()
-        if max_gap is not None and now - checkpoint > max_gap:
+        gap_limit = initial_max_gap if not current['revision'] and initial_max_gap is not None else max_gap
+        if gap_limit is not None and now - checkpoint > gap_limit:
             raise ValueError('Recovery gap requires review')
         before = {r['event_id'] for r in records(engine)}
-        recover(engine, profile, checkpoint, now, periods, zone, early_minutes)
+        if migrate_schedule:
+            if not changed or command is not None or dashboard_selection is not None:
+                raise ValueError('Migration requires changed schedule and no command')
+            # The operator asserts that the stored schedule remained in force
+            # through this explicit cutover. Never reconstruct the past using
+            # the replacement schedule.
+            old = json.loads(prior['schedule_identity'])
+            new = json.loads(schedule_identity)
+            if old['timezone'] != new['timezone']:
+                raise ValueError('Timezone migration requires separate review')
+            old_zone = ZoneInfo(old['timezone'])
+            old_periods = {p: tuple(time.fromisoformat(t) for t in times)
+                           for p, times in old['periods'].items()}
+            recover(engine, profile, checkpoint, now, old_periods, old_zone, old['early_minutes'])
+            if any(d.status in ('due', 'snoozed', 'waiting_for_location') or
+                   (d.due_at > now and d.history) for d in engine.doses.values()):
+                raise ValueError('Resolve outstanding and early-confirmed occurrences before migration')
+            # Require a quiet end-of-day cutover. The replacement timetable
+            # must have no remaining occurrence today, avoiding a second
+            # occurrence for an already settled period on the same local day.
+            local_day = now.astimezone(zone).date()
+            if any(instant(due) >= now for _, due in schedule(local_day, periods, zone)):
+                raise ValueError('Migrate after all replacement times today have passed')
+            engine.doses = {k: d for k, d in engine.doses.items() if d.due_at <= now}
+            recover(engine, profile, now, now, periods, zone, early_minutes)
+        else:
+            recover(engine, profile, checkpoint, now, periods, zone, early_minutes)
         # Reconcile reported presence with the current durable destination.
         current_dose = engine.current(profile, now)
         if current_dose and current_dose.destination in present_zones and current_dose.destination in destinations:
