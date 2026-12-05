@@ -4,7 +4,7 @@
 
 ## Family status
 
-Each profile has its own morning, afternoon and evening status. A disabled or not-yet-initialized period may have no status. Scheduled means not yet due; Due means an occurrence is awaiting acknowledgment; Snoozed means temporarily deferred; Waiting for arrival means deferred until arrival or timeout. Acknowledged, Skipped and Missed are distinct recorded states. An unresolved prior occurrence is marked missed when the next enabled occurrence becomes due. Unavailable means current status could not be verified; do not interpret it as acknowledgment.
+Each profile shows morning, afternoon and evening for the current local calendar date, including the scheduled time before the early acknowledgment window opens. Yesterday's acknowledgment never substitutes for today's status. An unresolved earlier occurrence appears separately with its original date and remains active until the normal rollover or an eligible action. A past scheduled time with no trusted record is Not initialized, not a fabricated missed event. A disabled or not-yet-initialized period may have no status. Scheduled means not yet due; Due means an occurrence is awaiting acknowledgment; Snoozed means temporarily deferred; Waiting for arrival means deferred until arrival or timeout. Acknowledged, Skipped and Missed are distinct recorded states. An unresolved prior occurrence is marked missed when the next enabled occurrence becomes due. Unavailable means current status could not be verified; do not interpret it as acknowledgment.
 
 ## Phone reminders
 
@@ -18,9 +18,9 @@ When enabled, escalation is issued once per unresolved occurrence after the conf
 
 ## Dashboard review and undo
 
-In Review, select the relevant person's period. Confirm the request; the request alone changes no acknowledgment state. A fresh phone confirmation identifies the scheduled date/time and operation. Check the occurrence and confirm there. A caregiver request may notify all configured parent targets; any authorized mapped user may confirm. History identifies this final action as phone.
+In Review, select the relevant person's period. Confirm the request; the request alone changes no acknowledgment state. A fresh phone confirmation identifies the scheduled date/time and operation. If multiple occurrences of the same period are eligible (for example yesterday's pending morning and today's early morning), a separate dated confirmation is issued for each; only the explicitly selected action changes its occurrence. Check the occurrence and confirm there. A caregiver request may notify all configured parent targets; any authorized mapped user may confirm. History identifies this final action as phone.
 
-To act entirely within the dashboard, use the advanced exact-selection fallback in Family status: copy the displayed JSON into the command script with the matching profile ID. If the dialog lacks fields, use Developer Tools → Actions → script.family_medication_dashboard_command with profile and selection (JSON string). This is an advanced option, not the routine workflow. Exact occurrence and generation validation reject stale/replayed commands.
+To act entirely within the dashboard, use the advanced exact-selection fallback in Family status: copy the displayed JSON for the exact dated occurrence into the command script with the matching profile ID. If the dialog lacks fields, use Developer Tools → Actions → script.family_medication_dashboard_command with profile and selection (JSON string). This is an advanced option, not the routine workflow. Exact occurrence and generation validation reject stale/replayed commands.
 
 Use Undo acknowledgment within the configured window (15 minutes by default) if an acknowledgment was recorded incorrectly. A new occurrence or an expired window can invalidate the action. Undo preserves the previous record and may resume the original reminder. Do not attempt to correct history by acknowledging a different occurrence.
 

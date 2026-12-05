@@ -2,10 +2,7 @@
 
 One native trigger-based template sensor per profile replaces the proposed
 34 writable helpers. The private durable store remains authoritative.
-The sensor publishes only a compact status, revision, health and structured
-morning, afternoon and evening attributes (status and relevant timestamps).
-Occurrence identities, actor/source, destinations, notice flags and checkpoint
-remain private. The aggregate state is informational and never selects a dose.
+The sensor publishes a compact aggregate status, revision, health, local_date and structured morning, afternoon and evening attributes for that local calendar day (status and relevant timestamps). Previous unresolved occurrences appear separately in previous_active, preserving their dated status and resume timestamp. The aggregate state still reflects all active occurrences, including an earlier unresolved occurrence. A future scheduled row outside the early window is informational only; a past time without trusted history is uninitialized. Exact dated dashboard descriptors are grouped as lists by period; the history display contains selected sanitized events. Raw actor IDs, destinations, notice flags and checkpoints remain private. The aggregate state and display rows never authorize a command. The private persisted slots and snapshot format are unchanged.
 
 The preview generator emits one sensor definition per profile, no input helpers.
 The coordinator must publish a validated view only after durable acceptance,
@@ -29,7 +26,7 @@ Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 
 ## Native expiry preview
 
-The generated template sensor accepts a healthy view envelope with a valid 90-second lease, then checks its original expiry on a 30-second time-pattern trigger. A timer tick never renews the lease. Expired or invalid views clear health, revision, timestamps and period attributes and render unavailable. Startup and explicit invalidation also clear the view. Under normal scheduling, expiry is detected within 30 seconds of the deadline; HA scheduling delays may extend this. No claim of hard real-time behavior or immediate invalidation on reload is made. Restore, reload, Jinja rendering and event ordering require live HAOS testing; the station must enforce its own watchdog.
+The generated template sensor accepts a healthy view envelope with a valid 90-second lease, then checks its original expiry on a 30-second time-pattern trigger. A timer tick never renews the lease. Expired or invalid views clear health, revision, timestamps and period attributes and render unavailable. Local-day dashboard cards also reject a previous-day publication even if its original lease has not yet expired. Startup and explicit invalidation also clear the view. Under normal scheduling, expiry is detected within 30 seconds of the deadline; HA scheduling delays may extend this. No claim of hard real-time behavior or immediate invalidation on reload is made. Restore, reload, Jinja rendering and event ordering require live HAOS testing; the station must enforce its own watchdog.
 
 ## Approved timing policy
 

@@ -32,6 +32,31 @@ def project(engine, profile, now):
     return dict(checkpoint=now.isoformat(), slots=slots)
 
 
+def daily_view(view, engine, profile, now, periods, zone):
+    """Display the configured local day without changing the durable engine.
+
+    Future schedule rows outside the early window are informational only.
+    Preserve the aggregate state and separately show an older active occurrence.
+    """
+    day = now.astimezone(zone).date()
+    today = Engine()
+    today.doses = {k: d for k, d in engine.doses.items()
+                   if d.due_at.astimezone(zone).date() == day}
+    current = public_view(dict(version=1, profile=profile, revision=view['revision'],
+                               projection=project(today, profile, now)))['periods']
+    for period, due in schedule(day, periods, zone):
+        if current[period]['status'] == 'uninitialized':
+            # Never invent past history before the trusted checkpoint.
+            current[period] = dict(status='scheduled' if instant(due) > now else 'uninitialized',
+                                   due=instant(due).isoformat())
+    older = []
+    for period, item in view['periods'].items():
+        if item['status'] in ('due', 'snoozed', 'waiting_for_location') and (
+                datetime.fromisoformat(item['due']).astimezone(zone).date() < day):
+            older.append(dict(period=period, **item))
+    return dict(view, periods=current, local_date=day.isoformat(), previous_active=older)
+
+
 def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None, migrate_schedule=False, initial_max_gap=None):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
@@ -173,26 +198,23 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             store.journal.prepare(target, incoming)
             store._recover()
         committed = store._snapshot()
-        view = envelope(committed, now)
+        view = daily_view(envelope(committed, now), engine, profile, now, periods, zone)
         dashboard_actions = {}
         dashboard_confirmations = {}
         eligible = set(engine.eligible(profile, now, early_minutes))
-        # Prefer the displayed occurrence when actionable, otherwise offer the
-        # next eligible occurrence of that period (including early acknowledgment).
-        displayed = {slot['occurrence'] for slot in projection['slots'].values()}
-        candidates = sorted(engine.doses.values(), key=lambda d: (d.id not in displayed, d.due_at))
-        for dose in candidates:
+        # Every eligible occurrence is independently selectable, even when two
+        # occurrences of the same period overlap across local midnight.
+        for dose in sorted(engine.doses.values(), key=lambda d: d.due_at):
             period = dose.period
-            if period in dashboard_actions:
-                continue
             undoable = (dose.status == 'taken' and undo_minutes > 0 and
                         timedelta(0) <= now - datetime.fromisoformat(dose.history[-1]['at']) <= timedelta(minutes=undo_minutes) and
                         (dose.due_at > now or engine.current(profile, now) is dose))
             if dose.id in eligible or undoable:
-                dashboard_actions[period] = dict(period=period, due=dose.due, generation=generation(dose),
-                    action='undo' if dose.status == 'taken' else 'acknowledge')
-                dashboard_confirmations[period] = dict(dashboard_actions[period],
-                    command=action_id(dashboard_actions[period]['action'], dose.id, generation(dose)))
+                choice = dict(period=period, due=dose.due, generation=generation(dose),
+                              action='undo' if dose.status == 'taken' else 'acknowledge')
+                dashboard_actions.setdefault(period, []).append(choice)
+                dashboard_confirmations.setdefault(period, []).append(dict(choice,
+                    command=action_id(choice['action'], dose.id, generation(dose))))
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
         if command is None and not include_actions and not escalation_delays:

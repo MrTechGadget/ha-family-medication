@@ -97,6 +97,9 @@ class PackageTests(unittest.TestCase):
             self.assertIn("'morning', 'afternoon', 'evening'", card['content'])
             self.assertIn("'taken': 'Acknowledged'", card['content'])
             self.assertIn('choice | to_json', card['content'])
+            self.assertIn("state_attr(e, 'local_date') != now().date().isoformat()", card['content'])
+            self.assertIn('Earlier unresolved occurrence', card['content'])
+            self.assertIn('for choice in options', card['content'])
         self.assertEqual(cards[-1]['tap_action'], {'action': 'more-info'})
 
     def test_dashboard_invalid_profiles(self):

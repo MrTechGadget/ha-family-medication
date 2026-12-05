@@ -105,3 +105,8 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 ## Software regression suite (synthetic, CI only)
 
 The software regression suite exercises five profiles writing the same archive concurrently, simultaneous replay of one acknowledgment, explicit overlapping early windows and cross-profile rejection, next-day early selection after the previous occurrence was acknowledged, interrupted persistence after archive append and journal recovery, and static best-effort notification action configuration. These tests do not establish native HAOS notification delivery or template execution. ESPHome and hardware acceptance are deferred to phase two.
+
+### Local calendar-day dashboard regression
+
+- At local midnight, yesterday's acknowledged or missed status must not be shown as today's status, even during the previous view's unexpired lease. Verify local timezone rather than UTC date; check scheduled rows before the early window and uninitialized past times without trusted history.
+- Verify an earlier unresolved occurrence remains separately visible and active until normal rollover, including snooze and location wait. During overlapping same-period early windows, expose all exact dated action choices; selecting one must not alter the other. Verify early acknowledgment appears on today's row immediately and undo preserves correct identity. Verify Review sends separately dated confirmations without recording an acknowledgment. Check the updated generated package and dashboard together on HAOS; the private snapshot format remains unchanged.

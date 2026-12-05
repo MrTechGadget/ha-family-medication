@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.15-dev — synthetic reminder preview
+# Version: 0.0.16-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -410,6 +410,8 @@ actions:
           revision: "{{ view.revision }}"
           state: "{{ view.state }}"
           periods: "{{ view.periods }}"
+          local_date: "{{ view.local_date }}"
+          previous_active: "{{ view.previous_active }}"
           dashboard_actions: "{{ response.dashboard_actions }}"
           history: "{{ response.history }}"
           healthy: "{{ view.healthy }}"
@@ -420,25 +422,30 @@ actions:
             value_template: "{{ trigger.id == 'dashboard_review' and response.dashboard_confirmations is mapping }}"
         then:
           - variables:
-              choice: "{{ response.dashboard_confirmations.get(trigger.event.data.period) }}"
+              choices: "{{ response.dashboard_confirmations.get(trigger.event.data.period, []) }}"
               review_targets: "{{ [notification_action] if user in member_ids else parents }}"
           - if:
               - condition: template
-                value_template: "{{ choice is mapping }}"
+                value_template: "{{ choices | length > 0 }}"
             then:
               - repeat:
-                  for_each: "{{ review_targets }}"
+                  for_each: "{{ choices }}"
                   sequence:
-                    - action: "{{ repeat.item }}"
-                      continue_on_error: true
-                      data:
-                        title: Synthetic dashboard confirmation
-                        message: "{{ display_name }} — {{ choice.period | capitalize }}, scheduled {{ as_timestamp(choice.due) | timestamp_custom('%Y-%m-%d %H:%M %Z', true) }}. {{ 'Undo test acknowledgment?' if choice.action == 'undo' else 'Acknowledge this test occurrence?' }} Nothing is recorded until confirmed."
-                        data:
-                          tag: "{{ 'FM:review:' ~ choice.command }}"
-                          actions:
-                            - action: "{{ choice.command }}"
-                              title: "{{ 'Undo test acknowledgment' if choice.action == 'undo' else 'Acknowledge test occurrence' }}"
+                    - variables:
+                        choice: "{{ repeat.item }}"
+                    - repeat:
+                        for_each: "{{ review_targets }}"
+                        sequence:
+                          - action: "{{ repeat.item }}"
+                            continue_on_error: true
+                            data:
+                              title: Synthetic dashboard confirmation
+                              message: "{{ display_name }} — {{ choice.period | capitalize }}, scheduled {{ as_timestamp(choice.due) | timestamp_custom('%Y-%m-%d %H:%M %Z', true) }}. {{ 'Undo test acknowledgment?' if choice.action == 'undo' else 'Acknowledge this test occurrence?' }} Nothing is recorded until confirmed."
+                              data:
+                                tag: "{{ 'FM:review:' ~ choice.command }}"
+                                actions:
+                                  - action: "{{ choice.command }}"
+                                    title: "{{ 'Undo test acknowledgment' if choice.action == 'undo' else 'Acknowledge test occurrence' }}"
       - if:
           - condition: template
             value_template: "{{ response.escalation is mapping }}"

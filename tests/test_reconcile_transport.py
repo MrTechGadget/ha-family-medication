@@ -372,12 +372,12 @@ class TransportTests(unittest.TestCase):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
                     member_ids=['a'*32], caregiver_ids=['b'*32])
         first = run('p1', now=self.now, **args)
-        selection = first['dashboard_actions']['morning']
+        selection = first['dashboard_actions']['morning'][0]
         accepted = run('p1', now=self.now, dashboard_selection=selection, user='b'*32, **args)
         self.assertTrue(accepted['accepted'])
         slot = ProfileStore(self.root, 'p1').read()['projection']['slots']['morning']
         self.assertEqual((slot['actor'], slot['source']), ('b'*32, 'dashboard'))
-        undo = accepted['dashboard_actions']['morning']
+        undo = accepted['dashboard_actions']['morning'][0]
         self.assertEqual(undo['action'], 'undo')
         undone = run('p1', now=self.now+timedelta(minutes=5), dashboard_selection=undo, user='a'*32, **args)
         self.assertTrue(undone['accepted'])
@@ -387,7 +387,7 @@ class TransportTests(unittest.TestCase):
     def test_dashboard_denies_unauthorized_and_stale_occurrence(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
         first = run('p1', now=self.now, **args)
-        choice = first['dashboard_actions']['morning']
+        choice = first['dashboard_actions']['morning'][0]
         with self.assertRaises(ValueError):
             run('p1', now=self.now, dashboard_selection=choice, user='c'*32, **args)
         with self.assertRaises(ValueError):
@@ -396,8 +396,8 @@ class TransportTests(unittest.TestCase):
     def test_dashboard_expired_undo(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
         first = run('p1', now=self.now, **args)
-        accepted = run('p1', now=self.now, dashboard_selection=first['dashboard_actions']['morning'], user='a'*32, **args)
-        later = run('p1', now=self.now+timedelta(minutes=16), dashboard_selection=accepted['dashboard_actions']['morning'], user='a'*32, **args)
+        accepted = run('p1', now=self.now, dashboard_selection=first['dashboard_actions']['morning'][0], user='a'*32, **args)
+        later = run('p1', now=self.now+timedelta(minutes=16), dashboard_selection=accepted['dashboard_actions']['morning'][0], user='a'*32, **args)
         self.assertFalse(later['accepted'])
         self.assertNotIn('morning', later['dashboard_actions'])
 
@@ -423,14 +423,14 @@ class TransportTests(unittest.TestCase):
     def test_review_confirmation_does_not_mutate_and_is_exact(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
         first = run('p1', now=self.now, **args)
-        choice = first['dashboard_confirmations']['morning']
+        choice = first['dashboard_confirmations']['morning'][0]
         self.assertIsNone(first['accepted'])
         self.assertEqual(first['view']['periods']['morning']['status'], 'due')
         self.assertEqual(choice['command'], first['reminder']['action'])
         accepted = run('p1', now=self.now, request=choice['command'], user='a'*32, **args)
         self.assertTrue(accepted['accepted'])
         self.assertFalse(run('p1', now=self.now, request=choice['command'], user='a'*32, **args)['accepted'])
-        undo = accepted['dashboard_confirmations']['morning']
+        undo = accepted['dashboard_confirmations']['morning'][0]
         self.assertEqual(undo['command'], accepted['correction']['action'])
         self.assertTrue(run('p1', now=self.now+timedelta(minutes=1), request=undo['command'], user='a'*32, **args)['accepted'])
         self.assertFalse(run('p1', now=self.now+timedelta(minutes=1), request=choice['command'], user='a'*32, **args)['accepted'])
@@ -438,11 +438,11 @@ class TransportTests(unittest.TestCase):
     def test_review_confirmation_cannot_retarget_next_day(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
         first = run('p1', now=self.now, **args)
-        choice = first['dashboard_confirmations']['morning']
+        choice = first['dashboard_confirmations']['morning'][0]
         later = run('p1', now=self.now+timedelta(days=1), request=choice['command'], user='a'*32, **args)
         self.assertFalse(later['accepted'])
         self.assertEqual(later['view']['periods']['morning']['status'], 'due')
-        self.assertNotEqual(later['dashboard_confirmations']['morning']['command'], choice['command'])
+        self.assertNotEqual(later['dashboard_confirmations']['morning'][0]['command'], choice['command'])
 
     def test_explicit_schedule_cutover_preserves_history_and_rejects_old_action(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
