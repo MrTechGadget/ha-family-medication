@@ -73,13 +73,13 @@ def update(path, incoming=(), now=None, days=90):
     return len(ordered)
 
 
-def recent(path, profile, now, limit=30):
+def recent(path, profile, now, limit=10):
     """Read a bounded, profile-scoped display from the existing committed archive.
 
     Caller holds the profile lock and has recovered its pending journal.
     The archive lock is acquired in the same order as the writer.
     """
-    if type(limit) is not int or not 1 <= limit <= 90:
+    if type(limit) is not int or not 1 <= limit <= 10:
         raise ValueError('Invalid history display limit')
     path = Path(path)
     end = timestamp(now.isoformat())
