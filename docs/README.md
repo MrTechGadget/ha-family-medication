@@ -1,5 +1,13 @@
 # Documentation
 
+## Start here — software preview
+
+- [Installation and configuration](installation.md)
+- [Family user guide](user-guide.md)
+- [Troubleshooting](troubleshooting.md)
+
+## Design and development
+
 - [Requirements](requirements.md)
 - [Approved functional decisions](decisions.md)
 - [Architecture](architecture.md)
