@@ -99,3 +99,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Native family dashboard preview
 - Add standard Lovelace Markdown dashboard generator with one card per profile, per-period status and scheduled time, unavailable/expired view handling, and two configuration tests. Read-only preview; HAOS rendering and dashboard actions pending.
+
+### Dashboard commands
+- Add exact occurrence selection, native script and dashboard entry, mapped user authorization and durable acknowledgment/undo. Three transport tests and dashboard configuration updates. Live validation and software release documentation pending; physical station deferred.
