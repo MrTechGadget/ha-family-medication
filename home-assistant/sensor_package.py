@@ -56,6 +56,8 @@ def package(profile):
                         "{{ (trigger.event.data." + key + " if trigger.id == 'view' else this.attributes." + key + ") "
                         "if valid else none }}"
                    for key in ('published_at', 'expires_at')},
+                'history': valid +
+                    "{{ (trigger.event.data.history | default({}) if trigger.id == 'view' else this.attributes.history | default({})) if valid else {} }}",
                 'dashboard_actions': valid +
                     "{{ (trigger.event.data.dashboard_actions | default({}) if trigger.id == 'view' else this.attributes.dashboard_actions | default({})) if valid else {} }}",
                 **{period: valid +
