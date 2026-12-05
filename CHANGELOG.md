@@ -108,3 +108,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Streamlined dashboard review
 - Native period buttons request a fresh exact-occurrence phone confirmation for acknowledgment or undo; no JSON entry on the normal path. Preserve direct exact-selection fallback, native user mapping and durable replay guard. Live validation pending.
+
+### Offline installation bundle
+- Stage the native blueprint, required runtime modules, shared package, one read-only sensor per profile, synthetic profile files and dashboard with a single local command. Refuse existing output paths and invalid checkpoints. No live deployment, enabled automation or hardware required.
