@@ -1,0 +1,69 @@
+# Software installation and configuration
+
+**Development preview — fictional data only.** These are the proposed steps for the software release candidate, not permission to install now. Wait until the candidate and documentation are complete. No ESPHome station, HACS, custom integration, external database or writable helper is needed. Target HAOS 2026.10.x; live installation is not yet verified.
+
+## 1. Prepare
+
+- Obtain the exact candidate source revision and record its SHA. Do not use a moving development branch for a test deployment.
+- Have Python 3.10 or newer and the IANA timezone database on the staging computer. Use an isolated HAOS test environment if available.
+- Make a full Home Assistant backup and save it outside the HA host. Record existing package configuration, automations, dashboard and any existing preview state. See [backup and recovery](backup-recovery.md).
+- Choose one to five opaque profile IDs (for example p1 through p5). Create fictional test labels and identify the corresponding HA person entities and Companion App notification actions. Link each member and caregiver person to the appropriate HA user. Use test recipients, not unattended real medication reminders.
+
+## 2. Generate the bundle
+
+From the repository root, choose a new output directory. Use the current UTC time as the trusted start for a fresh test; this asserts that no earlier schedule history is known. The timestamp must be timezone-aware and no more than seven days old.
+
+```bash
+TRUSTED_START=$(python3 -c 'from datetime import datetime, timezone; print(datetime.now(timezone.utc).isoformat())')
+python3 home-assistant/build_preview_bundle.py preview-bundle --profiles p1 p2 p3 p4 p5 --timezone America/New_York --trusted-start "$TRUSTED_START"
+```
+
+The generator writes the canonical blueprint, runtime Python modules, profile JSON files and a combined native package beneath preview-bundle/config. It also writes dashboard.yaml, manifest.json and INSTALL.txt. It refuses an existing output directory. Review the manifest and generated files; do not commit them. The generated profiles use fictional 08:00 and 20:00 defaults, and no automation is created or enabled.
+
+## 3. Stage Home Assistant files
+
+During the approved test window only, copy the contents of the staged config directory into HA's /config using your established configuration-file access method. Compare every destination first; do not overwrite unrelated files. The generated package is packages/family_medication_preview.yaml. If packages are not already enabled, add a packages include to the existing homeassistant mapping in configuration.yaml; never create a second homeassistant key or replace the file.
+
+```yaml
+homeassistant:
+  packages: !include_dir_named packages
+```
+
+If packages already use another include convention, adapt the package placement to that convention. Do not install the separate legacy archive or reconciliation example packages; competing publishers can interfere. Do not put the runtime or archive under www. Check configuration using native HA controls, then restart when appropriate. Verify the five read-only sensors and scripts exist; unavailable before reconciliation is expected.
+
+## 4. Configure disabled blueprint instances
+
+In Settings → Automations & scenes → Blueprints, select Family Medication — SYNTHETIC TEST ONLY and create one automation for each profile. Keep the profile_enabled input false until the test sequence calls for enabling it. Match each profile ID to its generated sensor and local JSON file.
+
+| Setting | Example / default |
+| --- | --- |
+| Display name | Test Person 1 |
+| Person | person.example |
+| Notification action | notify.mobile_app_example |
+| Profile ID | p1 |
+| Morning | Enabled, 08:00 weekday and weekend |
+| Afternoon | Disabled; 13:00 if enabled |
+| Evening | Enabled, 20:00 weekday and weekend |
+| Early acknowledgment | 60 minutes |
+| Repeat interval | 15 minutes; 0 disables repeats |
+| Undo | 15 minutes; 0 disables |
+| Location fallback | 120 minutes |
+| Parent escalation | Off initially; 30 minutes when enabled |
+| Per-period escalation override | 0 inherits default |
+| Critical alerts | On by default; turn off for quiet initial testing |
+| Parent skip and resolution notices | On by default |
+| Fictional medication labels | Hidden by default |
+
+Set weekday/weekend times independently; do not choose overlapping scheduled times. Choose home, optional work/school and custom zone entities; keep friendly names unique. Configure caregiver person entities and parent notification actions separately, with one action per line. Verify the notification targets with a generic test message. Actual HA entity IDs may differ from examples. Local JSON supplies the timezone, explicit synthetic opt-in and initial checkpoint; blueprint inputs override the periods and early window. After initialization, do not change the timetable or early window without the explicit [schedule change procedure](backup-recovery.md).
+
+## 5. Install the dashboard
+
+Create a dedicated dashboard in Settings → Dashboards. Open its raw configuration editor and paste the generated dashboard.yaml contents. JSON is valid YAML. Do not replace another dashboard. Compare the actual sensor IDs in Developer Tools → States to sensor.medication_p1 through sensor.medication_p5 and adjust dashboard references if necessary. The dashboard has Family status, History and Review views. Keep access limited to trusted household users; dashboard visibility is not a privacy boundary.
+
+## 6. Verify before enabling
+
+Confirm the system timezone matches the configured IANA timezone. Check configuration again. Verify no competing publisher exists and all test recipients and user mappings are correct. The initial checkpoint must still be within seven days; regenerate a fresh staging bundle if necessary, rather than modifying existing durable state. Enable one fictional profile only when beginning the approved [HAOS validation](../tests/haos-validation.md). Verify it before enabling the remaining fictional profiles. Disable on unexpected behavior and follow [troubleshooting](troubleshooting.md).
+
+Do not enter real medication names or rely on this preview for health decisions. Acknowledgment is not proof of ingestion. See the [user guide](user-guide.md) for the intended workflow and the [release gates](release-checklist.md) for remaining validation.
+
+Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
