@@ -7,21 +7,42 @@ from freshness import HEARTBEAT_SECONDS
 
 
 def native_shell_package():
+    """Direct native button actions capture one fresh, exact selection."""
     return {'shell_command': {'family_medication_native_preview':
         'python3 /config/medication_tools/reconcile_bridge.py {{ profile }} --preview --command {{ payload }}'},
-        'script': {'family_medication_dashboard_review': {
-            'alias': 'Review synthetic medication occurrence',
+        'script': {'family_medication_dashboard_command': {
+            'alias': 'Medication dashboard action',
             'mode': 'parallel', 'max': 10,
-            'sequence': [{'event': 'family_medication_dashboard_review',
-                          'event_data': {'profile': '{{ profile }}', 'period': '{{ period }}'}}]},
-            'family_medication_dashboard_command': {
-            'alias': 'Synthetic medication dashboard command',
-            'mode': 'queued', 'max': 10,
-            'fields': {'profile': {'name': 'Profile ID', 'required': True, 'selector': {'text': {}}},
-                       'selection': {'name': 'Exact selection JSON from dashboard', 'required': True, 'selector': {'text': {}}}},
-            'sequence': [{'event': 'family_medication_dashboard_command',
-                          'event_data': {'profile': '{{ profile }}', 'selection': '{{ selection | from_json({}) }}'}}]}}}
-
+            'fields': {
+                'profile': {'name': 'Profile ID', 'required': True, 'selector': {'text': {}}},
+                'period': {'name': 'Period', 'required': True, 'selector': {'select': {'options': ['morning', 'afternoon', 'evening']}}},
+                'operation': {'name': 'Action', 'required': True, 'selector': {'select': {'options': ['acknowledge', 'undo']}}},
+                'day': {'name': 'Scheduled day', 'required': True, 'selector': {'select': {'options': ['today', 'earlier', 'tomorrow']}}},
+            },
+            'sequence': [
+                {'if': ["{{ profile is not defined or profile is not string or not profile is match('^[a-z][a-z0-9_]{0,23}$') or period | default('') not in ['morning', 'afternoon', 'evening'] or operation | default('') not in ['acknowledge', 'undo'] or day | default('') not in ['today', 'earlier', 'tomorrow'] }}"],
+                 'then': [{'stop': 'Invalid dashboard action', 'error': True}]},
+                {'variables': {'sensor': "{{ 'sensor.medication_' ~ profile }}",
+                               'today': "{{ now().date().isoformat() }}",
+                               'tomorrow': "{{ (now().date() + timedelta(days=1)).isoformat() }}"}},
+                {'if': ["{{ states(sensor) in ['unknown', 'unavailable'] or state_attr(sensor, 'healthy') is not sameas true or state_attr(sensor, 'local_date') != today or as_timestamp(state_attr(sensor, 'expires_at'), 0) <= as_timestamp(now()) }}"],
+                 'then': [{'stop': 'Status is unavailable or stale; refresh before trying again.', 'error': True}]},
+                {'variables': {'matches': (
+                    "{% set ns = namespace(rows=[]) %}"
+                    "{% set choices = state_attr(sensor, 'dashboard_actions') %}"
+                    "{% for item in choices.get(period, []) if choices is mapping %}"
+                    "{% if item is mapping and item.action == operation and item.period == period %}"
+                    "{% set stamp = as_timestamp(item.due, none) %}"
+                    "{% if stamp is not none %}"
+                    "{% set date = stamp | timestamp_custom('%Y-%m-%d', true) %}"
+                    "{% if (day == 'today' and date == today) or (day == 'earlier' and date < today) or (day == 'tomorrow' and date == tomorrow) %}"
+                    "{% set ns.rows = ns.rows + [item] %}{% endif %}{% endif %}{% endif %}{% endfor %}{{ ns.rows }}"
+                )}},
+                {'if': ["{{ matches | length != 1 or now().date().isoformat() != today }}"],
+                 'then': [{'stop': 'No unique eligible occurrence for this action; check the dated status.', 'error': True}]},
+                {'event': 'family_medication_dashboard_command',
+                 'event_data': {'profile': '{{ profile }}', 'selection': '{{ matches[0] }}'}},
+            ]}}}
 
 def package(profile):
     profile_id(profile)
