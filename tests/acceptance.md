@@ -101,3 +101,7 @@ D26: before website deployment, verify strict MkDocs build, navigation, license 
 - D08/D19 synthetic labels: verify default-hidden, explicit opt-in, blank labels, correct morning/afternoon/evening selection, repeat and undo resumption, no labels in parent notifications, sensor, command payload or archive. Verify actual iOS lock-screen preview settings; use fictional labels only.
 
 - Native dashboard preview: verify five distinct cards, morning/afternoon/evening status, local scheduled times, missing/unavailable/expired sensor handling, mobile layout and update behavior. Acknowledged must not imply verified ingestion. No custom frontend or extra helpers. Test with fictional profiles only.
+
+## Software regression suite (synthetic, CI only)
+
+The software regression suite exercises five profiles writing the same archive concurrently, simultaneous replay of one acknowledgment, explicit overlapping early windows and cross-profile rejection, next-day early selection after the previous occurrence was acknowledged, interrupted persistence after archive append and journal recovery, and static best-effort notification action configuration. These tests do not establish native HAOS notification delivery or template execution. ESPHome and hardware acceptance are deferred to phase two.
