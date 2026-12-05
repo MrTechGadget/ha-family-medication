@@ -102,3 +102,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Dashboard commands
 - Add exact occurrence selection, native script and dashboard entry, mapped user authorization and durable acknowledgment/undo. Three transport tests and dashboard configuration updates. Live validation and software release documentation pending; physical station deferred.
+
+### History dashboard
+- Native history tab with ten recent relevant events per profile, preserving the 90-day archive. Profile filtering, shared read lock, local timestamps, source and stale/unavailable indication. No new entities or writable helpers.
