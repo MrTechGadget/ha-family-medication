@@ -30,7 +30,8 @@
 - [x] Synthetic native iOS critical alert preference.
 - [x] Synthetic opt-in medication label display; hidden by default.
 - [ ] Validate native notification presentation and dashboard correction controls.
-- [ ] Validate five profiles and dashboard, then station firmware.
+- [x] Native read-only five-profile dashboard preview.
+- [ ] Add native dashboard commands and history presentation; validate five profiles and dashboard, then station firmware.
 - [ ] Complete schematic, PCB, enclosure, BOM and assembly.
 
 ## Documentation and release
