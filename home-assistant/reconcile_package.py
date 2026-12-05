@@ -9,7 +9,12 @@ from freshness import HEARTBEAT_SECONDS
 def native_shell_package():
     return {'shell_command': {'family_medication_native_preview':
         'python3 /config/medication_tools/reconcile_bridge.py {{ profile }} --preview --command {{ payload }}'},
-        'script': {'family_medication_dashboard_command': {
+        'script': {'family_medication_dashboard_review': {
+            'alias': 'Review synthetic medication occurrence',
+            'mode': 'parallel', 'max': 10,
+            'sequence': [{'event': 'family_medication_dashboard_review',
+                          'event_data': {'profile': '{{ profile }}', 'period': '{{ period }}'}}]},
+            'family_medication_dashboard_command': {
             'alias': 'Synthetic medication dashboard command',
             'mode': 'queued', 'max': 10,
             'fields': {'profile': {'name': 'Profile ID', 'required': True, 'selector': {'text': {}}},
