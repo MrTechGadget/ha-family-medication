@@ -68,6 +68,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             if not isinstance(dashboard_selection, dict) or set(dashboard_selection) != {'period', 'action', 'due', 'generation'}:
                 raise Denied('Invalid dashboard selection')
             selection = dashboard_selection
+            if selection['period'] not in ('morning', 'afternoon', 'evening'):
+                raise Denied('Invalid dashboard period')
             slot = project(engine, profile, now)['slots'].get(selection['period'])
             if selection['action'] not in ('acknowledge', 'undo') or not slot or slot['due'] != selection['due']:
                 raise Denied('Stale dashboard selection')
@@ -136,10 +138,14 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         committed = store._snapshot()
         view = envelope(committed, now)
         dashboard_actions = {}
+        eligible = set(engine.eligible(profile, now, early_minutes))
         for period, slot in projection['slots'].items():
             dose = engine.doses[slot['occurrence']]
-            if dose.status in ('scheduled', 'due', 'snoozed', 'waiting_for_location', 'taken'):
-                dashboard_actions[period] = dict(due=dose.due, generation=generation(dose),
+            undoable = (dose.status == 'taken' and undo_minutes > 0 and
+                        timedelta(0) <= now - datetime.fromisoformat(dose.history[-1]['at']) <= timedelta(minutes=undo_minutes) and
+                        (dose.due_at > now or engine.current(profile, now) is dose))
+            if dose.id in eligible or undoable:
+                dashboard_actions[period] = dict(period=period, due=dose.due, generation=generation(dose),
                     action='undo' if dose.status == 'taken' else 'acknowledge')
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
