@@ -419,3 +419,27 @@ class TransportTests(unittest.TestCase):
             result = run('p1', **args)
         self.assertEqual(result['history'], dict(available=False, count=0, rows=[]))
         self.assertEqual(result['reminder']['period'], 'morning')
+
+    def test_review_confirmation_does_not_mutate_and_is_exact(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
+        first = run('p1', now=self.now, **args)
+        choice = first['dashboard_confirmations']['morning']
+        self.assertIsNone(first['accepted'])
+        self.assertEqual(first['view']['periods']['morning']['status'], 'due')
+        self.assertEqual(choice['command'], first['reminder']['action'])
+        accepted = run('p1', now=self.now, request=choice['command'], user='a'*32, **args)
+        self.assertTrue(accepted['accepted'])
+        self.assertFalse(run('p1', now=self.now, request=choice['command'], user='a'*32, **args)['accepted'])
+        undo = accepted['dashboard_confirmations']['morning']
+        self.assertEqual(undo['command'], accepted['correction']['action'])
+        self.assertTrue(run('p1', now=self.now+timedelta(minutes=1), request=undo['command'], user='a'*32, **args)['accepted'])
+        self.assertFalse(run('p1', now=self.now+timedelta(minutes=1), request=choice['command'], user='a'*32, **args)['accepted'])
+
+    def test_review_confirmation_cannot_retarget_next_day(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
+        first = run('p1', now=self.now, **args)
+        choice = first['dashboard_confirmations']['morning']
+        later = run('p1', now=self.now+timedelta(days=1), request=choice['command'], user='a'*32, **args)
+        self.assertFalse(later['accepted'])
+        self.assertEqual(later['view']['periods']['morning']['status'], 'due')
+        self.assertNotEqual(later['dashboard_confirmations']['morning']['command'], choice['command'])

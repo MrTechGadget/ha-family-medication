@@ -138,6 +138,7 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         committed = store._snapshot()
         view = envelope(committed, now)
         dashboard_actions = {}
+        dashboard_confirmations = {}
         eligible = set(engine.eligible(profile, now, early_minutes))
         for period, slot in projection['slots'].items():
             dose = engine.doses[slot['occurrence']]
@@ -147,6 +148,8 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             if dose.id in eligible or undoable:
                 dashboard_actions[period] = dict(period=period, due=dose.due, generation=generation(dose),
                     action='undo' if dose.status == 'taken' else 'acknowledge')
+                dashboard_confirmations[period] = dict(dashboard_actions[period],
+                    command=action_id(dashboard_actions[period]['action'], dose.id, generation(dose)))
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
         if command is None and not include_actions and not escalation_delays:
@@ -176,4 +179,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'dashboard_confirmations': dashboard_confirmations, 'command': command if accepted else None}
