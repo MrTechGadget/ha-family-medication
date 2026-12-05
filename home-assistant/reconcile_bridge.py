@@ -50,7 +50,7 @@ def configuration(path, *, override=None):
     return periods, zone, start, early, identity
 
 
-def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15, member_ids=None, caregiver_ids=()):
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15, member_ids=None, caregiver_ids=(), dashboard_selection=None):
     profile_id(profile)
     periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override)
     now = now or datetime.now(timezone.utc)
@@ -68,7 +68,11 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
             raise ValueError('Invalid native user mapping')
     destinations = tuple(dict.fromkeys(destinations))
     options = {}
-    if request is not None:
+    if dashboard_selection is not None:
+        if request is not None or member_ids is None or not isinstance(user, str) or not re.fullmatch(r'[0-9a-f]{32}', user):
+            raise ValueError('Explicit dashboard user mapping required')
+        options = dict(dashboard_selection=dashboard_selection, policy=Policy(profile, frozenset(member_ids), frozenset(caregiver_ids), frozenset()), context=Context(user, 'dashboard'))
+    elif request is not None:
         # Synthetic phone acknowledgments only. Native user context must be
         # supplied by the automation, never copied from event data.
         if not isinstance(user, str) or not re.fullmatch(r'[0-9a-f]{32}', user):
@@ -84,9 +88,9 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
                        early_minutes=early, schedule_identity=identity, max_gap=timedelta(days=7),
                        include_actions=include_actions, destinations=destinations,
                        present_zones=present_zones, location_minutes=location_minutes, escalation_delays=escalation_delays, resolution_enabled=resolution_enabled, skip_notice_enabled=skip_notice_enabled, undo_minutes=undo_minutes, **options)
-    if include_actions or request is not None or escalation_delays:
+    if include_actions or request is not None or dashboard_selection is not None or escalation_delays:
         view = result['view']
-        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'], resolution=result['resolution'], skipped=result['skipped'], correction=result['correction'], clear_tag=result['clear_tag'])
+        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'], resolution=result['resolution'], skipped=result['skipped'], correction=result['correction'], clear_tag=result['clear_tag'], dashboard_actions=result['dashboard_actions'], command=result['command'])
     return result
 
 
@@ -102,12 +106,12 @@ def main(argv=None):
             if len(args.command) > 8192 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
                 raise ValueError('Invalid transport')
             payload = json.loads(base64.b64decode(args.command, validate=True))
-            if not isinstance(payload, dict) or set(payload) - {'escalation_delays', 'resolution_enabled', 'skip_notice_enabled', 'undo_minutes', 'member_ids', 'caregiver_ids'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
+            if not isinstance(payload, dict) or set(payload) - {'escalation_delays', 'resolution_enabled', 'skip_notice_enabled', 'undo_minutes', 'member_ids', 'caregiver_ids', 'dashboard_selection'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
                 raise ValueError('Invalid command')
             options = dict(request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']},
                            destinations=payload.get('destinations', []), present_zones=payload.get('present_zones', []),
                            location_minutes=payload.get('location_minutes', 120), escalation_delays=payload.get('escalation_delays'), resolution_enabled=payload.get('resolution_enabled', False),
-                           skip_notice_enabled=payload.get('skip_notice_enabled', False), undo_minutes=payload.get('undo_minutes', 15), member_ids=payload.get('member_ids'), caregiver_ids=payload.get('caregiver_ids', []))
+                           skip_notice_enabled=payload.get('skip_notice_enabled', False), undo_minutes=payload.get('undo_minutes', 15), member_ids=payload.get('member_ids'), caregiver_ids=payload.get('caregiver_ids', []), dashboard_selection=payload.get('dashboard_selection'))
         view = run(args.profile, include_actions=args.preview, **options)
         print(json.dumps(view, allow_nan=False, separators=(',', ':')))
         return 0
