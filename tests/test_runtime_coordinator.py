@@ -79,3 +79,31 @@ class CoordinatorTests(unittest.TestCase):
         self.run_at(self.now, trusted_start=self.start)
         with self.assertRaises(ValueError):
             self.run_at(self.now - timedelta(seconds=1))
+
+    def test_local_calendar_projection_before_early_window(self):
+        from zoneinfo import ZoneInfo
+        zone = ZoneInfo('America/New_York')
+        # UTC day changes five hours before local midnight in winter.
+        now = datetime(2026, 1, 2, 3, tzinfo=timezone.utc)
+        periods = {'morning': (time(7), time(7)), 'evening': (time(20), time(20))}
+        first = reconcile(self.root, 'p1', now, periods, zone, trusted_start=now-timedelta(hours=16))
+        self.assertEqual(first['local_date'], '2026-01-01')
+        self.assertEqual(first['periods']['evening']['status'], 'due')
+        next_day = now + timedelta(hours=2)
+        view = reconcile(self.root, 'p1', next_day, periods, zone, include_actions=True)
+        self.assertEqual(view['view']['local_date'], '2026-01-02')
+        self.assertEqual(view['view']['periods']['morning'],
+                         dict(status='scheduled', due='2026-01-02T12:00:00+00:00'))
+        self.assertEqual(view['view']['periods']['evening'],
+                         dict(status='scheduled', due='2026-01-03T01:00:00+00:00'))
+        self.assertEqual(view['view']['previous_active'][0]['period'], 'evening')
+        self.assertNotIn('morning', view['dashboard_actions'])
+        self.assertNotIn('morning', [d.period for d in Engine.loads(
+            ProfileStore(self.root, 'p1').read()['projection']['engine']).doses.values()
+            if d.due_at > next_day])
+
+    def test_no_invented_history_for_past_uninitialized_period(self):
+        view = self.run_at(self.now, trusted_start=self.now)
+        self.assertEqual(view['periods']['morning']['status'], 'uninitialized')
+        self.assertEqual(view['periods']['afternoon']['status'], 'uninitialized')
+        self.assertEqual(view['previous_active'], [])
