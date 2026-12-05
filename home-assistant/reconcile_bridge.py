@@ -90,7 +90,7 @@ def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=N
                        present_zones=present_zones, location_minutes=location_minutes, escalation_delays=escalation_delays, resolution_enabled=resolution_enabled, skip_notice_enabled=skip_notice_enabled, undo_minutes=undo_minutes, **options)
     if include_actions or request is not None or dashboard_selection is not None or escalation_delays:
         view = result['view']
-        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'], resolution=result['resolution'], skipped=result['skipped'], correction=result['correction'], clear_tag=result['clear_tag'], history=result['history'], dashboard_actions=result['dashboard_actions'], command=result['command'])
+        return dict(view=view, accepted=result['accepted'], reminder=result['reminder'], escalation=result['escalation'], resolution=result['resolution'], skipped=result['skipped'], correction=result['correction'], clear_tag=result['clear_tag'], history=result['history'], dashboard_actions=result['dashboard_actions'], dashboard_confirmations=result['dashboard_confirmations'], command=result['command'])
     return result
 
 
