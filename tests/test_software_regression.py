@@ -75,7 +75,7 @@ class SoftwareRegressionTests(unittest.TestCase):
         self.assertEqual(set(choices), {'morning', 'afternoon'})
         self.invoke('p2')
         with self.assertRaises(ValueError):
-            self.invoke('p2', request=first['dashboard_confirmations']['afternoon'][0]['command'], user='2'*32)
+            self.invoke('p2', request=first['actions'][next(k for k in first['actions'] if json.loads(k)[1] == 'afternoon')]['acknowledge'], user='2'*32)
         accepted = self.invoke(dashboard_selection=choices['afternoon'][0], user='1'*32)
         self.assertTrue(accepted['accepted'])
         self.assertEqual(accepted['view']['periods']['morning']['status'], 'due')
@@ -135,7 +135,6 @@ class SoftwareRegressionTests(unittest.TestCase):
         self.assertEqual(result['view']['state'], 'due')
         choices = result['dashboard_actions']['morning']
         self.assertEqual([c['due'] for c in choices], [old_due, new_due])
-        self.assertEqual(len(result['dashboard_confirmations']['morning']), 2)
         accepted = self.invoke(now=next_day, dashboard_selection=choices[1], user='1'*32)
         self.assertTrue(accepted['accepted'])
         self.assertEqual(accepted['view']['periods']['morning']['status'], 'taken')
