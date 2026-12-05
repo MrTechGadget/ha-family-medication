@@ -2,6 +2,7 @@
 """Local reference JSONL archive. Single writer; not an HA integration."""
 import argparse
 import json
+import fcntl
 import os
 import tempfile
 from pathlib import Path
@@ -70,6 +71,48 @@ def update(path, incoming=(), now=None, days=90):
         if os.path.exists(tmp):
             os.unlink(tmp)
     return len(ordered)
+
+
+def recent(path, profile, now, limit=30):
+    """Read a bounded, profile-scoped display from the existing committed archive.
+
+    Caller holds the profile lock and has recovered its pending journal.
+    The archive lock is acquired in the same order as the writer.
+    """
+    if type(limit) is not int or not 1 <= limit <= 90:
+        raise ValueError('Invalid history display limit')
+    path = Path(path)
+    end = timestamp(now.isoformat())
+    cutoff = end - timedelta(days=90)
+    rows = []
+    with path.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        with path.open(encoding='utf-8') as archive:
+            for line in archive:
+                if not line.strip():
+                    continue
+                record = json.loads(line)
+                if record['schema_version'] != 1:
+                    raise ValueError('Invalid history schema')
+                if record['profile'] != profile:
+                    continue
+                stamp = timestamp(record['recorded_at'])
+                if not cutoff <= stamp <= end:
+                    continue
+                action = record['action']
+                if action not in ('taken', 'skipped', 'missed', 'undo', 'escalation_issued'):
+                    continue
+                if record['period'] not in ('morning', 'afternoon', 'evening'):
+                    raise ValueError('Invalid history period')
+                source = record['source']
+                if source not in ('phone', 'dashboard', 'station', 'system', 'recovery', ''):
+                    source = 'other'
+                rows.append((stamp, dict(period=record['period'], action=action,
+                    scheduled_at=timestamp(record['scheduled_at']).isoformat(),
+                    recorded_at=stamp.isoformat(), source=source)))
+    # Stable ordering for equal timestamps follows the archive order.
+    rows.sort(key=lambda row: row[0], reverse=True)
+    return dict(available=True, count=len(rows), rows=[row[1] for row in rows[:limit]])
 
 
 if __name__ == '__main__':
