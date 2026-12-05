@@ -400,3 +400,22 @@ class TransportTests(unittest.TestCase):
         later = run('p1', now=self.now+timedelta(minutes=16), dashboard_selection=accepted['dashboard_actions']['morning'], user='a'*32, **args)
         self.assertFalse(later['accepted'])
         self.assertNotIn('morning', later['dashboard_actions'])
+
+    def test_history_acknowledge_and_undo(self):
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)
+        first = run('p1', now=self.now, **args)
+        accepted = run('p1', now=self.now, request=first['reminder']['action'], user='a'*32, **args)
+        self.assertTrue(accepted['history']['available'])
+        row = accepted['history']['rows'][0]
+        self.assertEqual((row['action'], row['source']), ('taken', 'phone'))
+        self.assertNotIn('actor', row)
+        undone = run('p1', now=self.now+timedelta(minutes=1), request=accepted['correction']['action'], user='a'*32, **args)
+        self.assertEqual([r['action'] for r in undone['history']['rows']], ['undo', 'taken'])
+
+    def test_history_read_failure_isolated_from_reminders(self):
+        from unittest.mock import patch
+        args = dict(root=self.root, config_dir=self.cfg.parent, now=self.now, include_actions=True)
+        with patch('runtime_coordinator.recent', side_effect=OSError('synthetic read failure')):
+            result = run('p1', **args)
+        self.assertEqual(result['history'], dict(available=False, count=0, rows=[]))
+        self.assertEqual(result['reminder']['period'], 'morning')

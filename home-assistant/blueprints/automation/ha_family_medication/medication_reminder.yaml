@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Version: 0.0.12-dev — synthetic reminder preview
+# Version: 0.0.13-dev — synthetic reminder preview
 blueprint:
   name: Family Medication — SYNTHETIC TEST ONLY
   description: Synthetic reminder, acknowledgment, timed and location snooze preview only. Never use for real medication.
@@ -405,6 +405,7 @@ actions:
           state: "{{ view.state }}"
           periods: "{{ view.periods }}"
           dashboard_actions: "{{ response.dashboard_actions }}"
+          history: "{{ response.history }}"
           healthy: "{{ view.healthy }}"
           published_at: "{{ view.published_at }}"
           expires_at: "{{ view.expires_at }}"

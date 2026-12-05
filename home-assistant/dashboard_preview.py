@@ -10,6 +10,7 @@ def dashboard(profiles):
     if not profiles or len(set(profiles)) != len(profiles):
         raise ValueError('Provide distinct profile IDs')
     cards = []
+    history_cards = []
     for profile in profiles:
         profile_id(profile)
         entity = 'sensor.medication_' + profile
@@ -38,10 +39,29 @@ def dashboard(profiles):
         ]
         cards.append({'type': 'markdown', 'title': 'Test profile ' + profile,
                       'entity_id': [entity], 'content': '\n'.join(lines)})
+        history_lines = [
+            "{% set e = '" + entity + "' %}",
+            "{% set h = state_attr(e, 'history') %}",
+            "{% if states(e) in ['unknown', 'unavailable'] or state_attr(e, 'healthy') is not sameas true or as_timestamp(state_attr(e, 'expires_at'), 0) <= as_timestamp(now()) or h is not mapping or h.available is not sameas true %}",
+            "**History unavailable.**",
+            "{% elif not h.rows %}",
+            "No recorded test events in the retention window.",
+            "{% else %}",
+            "Latest {{ h.rows | length }} of {{ h.count }} relevant events (90-day window).",
+            "",
+            "| Period | Event | Scheduled | Recorded | Source |",
+            "| --- | --- | --- | --- | --- |",
+            "{% for row in h.rows[:10] %}",
+            "| {{ row.period | capitalize }} | {{ {'taken': 'Acknowledged', 'skipped': 'Skipped', 'missed': 'Missed', 'undo': 'Undone', 'escalation_issued': 'Escalated'}.get(row.action, 'Other') }} | {{ as_timestamp(row.scheduled_at) | timestamp_custom('%m/%d %H:%M', true) }} | {{ as_timestamp(row.recorded_at) | timestamp_custom('%m/%d %H:%M', true) }} | {{ row.source or '—' }} |",
+            "{% endfor %}",
+            "{% endif %}",
+        ]
+        history_cards.append({'type': 'markdown', 'title': 'Test history ' + profile,
+                              'entity_id': [entity], 'content': '\n'.join(history_lines)})
     return {'title': 'Family medication — synthetic only', 'views': [{
         'title': 'Family status', 'path': 'family-status', 'type': 'masonry',
         'cards': [{'type': 'markdown', 'content': '**Synthetic test only.** Acknowledged does not verify ingestion. Not a medication instruction.'}] + cards + [{'type': 'button', 'name': 'Run exact test command', 'entity': 'script.family_medication_dashboard_command', 'tap_action': {'action': 'more-info'}, 'icon': 'mdi:clipboard-check-outline'}]
-    }]}
+    }, {'title': 'History', 'path': 'history', 'type': 'masonry', 'cards': history_cards}]}
 
 
 if __name__ == '__main__':

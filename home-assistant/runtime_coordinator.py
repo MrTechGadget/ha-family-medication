@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 from state_engine import Engine, instant
 from recovery_reference import recover
-from history_archive import records
+from history_archive import records, recent
 from profile_store import ProfileStore
 from sensor_projection import public_view
 from freshness import envelope
@@ -151,6 +151,10 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         # Keep them separate from the public sensor view.
         if command is None and not include_actions and not escalation_delays:
             return view
+        try:
+            history = recent(store.archive, profile, now)
+        except (OSError, ValueError, KeyError, TypeError):
+            history = dict(available=False, count=0, rows=[])
         actions = {}
         for dose in engine.doses.values():
             if dose.status in ('scheduled', 'due', 'snoozed', 'waiting_for_location'):
@@ -172,4 +176,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}
