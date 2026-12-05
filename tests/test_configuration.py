@@ -119,3 +119,20 @@ class PackageTests(unittest.TestCase):
             self.assertIn('\n| Period | Event | Scheduled | Recorded | Source |\n', card['content'])
         attr = package('p1')['template'][0]['sensor'][0]['attributes']['history']
         self.assertIn('if valid else {}', attr)
+
+    def test_native_period_review_buttons_request_only(self):
+        from dashboard_preview import dashboard
+        from reconcile_package import native_shell_package
+        view = dashboard(['p1', 'p2'])['views'][2]
+        self.assertEqual(view['path'], 'review')
+        stacks = [c for c in view['cards'] if c['type'] == 'horizontal-stack']
+        self.assertEqual(len(stacks), 2)
+        for i, stack in enumerate(stacks, 1):
+            for button, period in zip(stack['cards'], ('morning', 'afternoon', 'evening')):
+                action = button['tap_action']
+                self.assertEqual(action['perform_action'], 'script.family_medication_dashboard_review')
+                self.assertEqual(action['data'], dict(profile=f'p{i}', period=period))
+                self.assertIn('No acknowledgment', action['confirmation']['text'])
+        script = native_shell_package()['script']['family_medication_dashboard_review']
+        self.assertEqual(len(script['sequence']), 1)
+        self.assertEqual(script['sequence'][0]['event'], 'family_medication_dashboard_review')
