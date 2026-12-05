@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generate opt-in synthetic HA reconciliation preview; no acknowledgment actions."""
+"""Generate the native reconciliation transport and direct dashboard script."""
 import argparse
 import json
 from sensor_projection import profile_id
@@ -30,7 +30,7 @@ def native_shell_package():
                 {'variables': {'matches': (
                     "{% set ns = namespace(rows=[]) %}"
                     "{% set choices = state_attr(sensor, 'dashboard_actions') %}"
-                    "{% for item in choices.get(period, []) if choices is mapping %}"
+                    "{% for item in (choices.get(period, []) if choices is mapping else []) %}"
                     "{% if item is mapping and item.action == operation and item.period == period %}"
                     "{% set stamp = as_timestamp(item.due, none) %}"
                     "{% if stamp is not none %}"
