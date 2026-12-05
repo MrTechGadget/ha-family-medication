@@ -86,8 +86,9 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             # must have no remaining occurrence today, avoiding a second
             # occurrence for an already settled period on the same local day.
             local_day = now.astimezone(zone).date()
-            if any(instant(due) >= now for _, due in schedule(local_day, periods, zone)):
-                raise ValueError('Migrate after all replacement times today have passed')
+            if any(instant(due) >= now for timetable in (old_periods, periods)
+                   for _, due in schedule(local_day, timetable, zone)):
+                raise ValueError('Migrate after all old and replacement times today have passed')
             engine.doses = {k: d for k, d in engine.doses.items() if d.due_at <= now}
             recover(engine, profile, now, now, periods, zone, early_minutes)
         else:
