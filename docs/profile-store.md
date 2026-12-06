@@ -24,6 +24,6 @@ not indefinite historical records. Keep the entire runtime directory under
 the ignored medication_history path, outside www. Deployment must create
 the directory privately before use and protect backups. Filesystem durability
 depends on the storage device and filesystem; no power-loss guarantee is made.
-The snapshot, journal and archive reference use file and directory fsync. Live filesystem behavior remains unverified. No global Recorder change.
+The snapshot, journal and archive reference use file and directory fsync. The 30-second heartbeat is read/reconcile/publish only when durable state is unchanged; the revision and checkpoint advance only for initialization, changed private state or new history events. No pending intent, snapshot or archive is rewritten for a no-op heartbeat. Archive maintenance skips an unchanged existing archive but still prunes expired records and durably handles event replay. The persisted checkpoint rejects clock rollback before the last durable commit; a rollback confined to an idle interval after that commit cannot be detected by the stateless shell coordinator. Validate time synchronization and rollback behavior on HAOS before release. Live filesystem behavior remains unverified. No global Recorder change.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
