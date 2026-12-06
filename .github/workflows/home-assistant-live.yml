@@ -23,7 +23,17 @@ jobs:
           python -m pip install -r tools/requirements-live-ha.txt
           python -m playwright install --with-deps chromium
       - name: Run synthetic live tests
-        run: python tools/live_ha_test.py --artifacts "$RUNNER_TEMP/ha-live-artifacts"
+        run: |
+          python tools/live_ha_test.py --artifacts "$RUNNER_TEMP/ha-live-artifacts" \
+            --documentation-screenshots "$RUNNER_TEMP/ha-doc-screenshots"
+      - name: Upload complete documentation screenshots
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ha-doc-screenshots-${{ github.sha }}
+          path: ${{ runner.temp }}/ha-doc-screenshots/
+          retention-days: 90
+          if-no-files-found: error
       - name: Upload synthetic diagnostics
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
