@@ -47,7 +47,7 @@
 - [x] Consolidated software installation/configuration and user documentation drafted.
 - [ ] Review documentation against candidate and verify with a fresh installer.
 - [ ] Execute [release gates](release-checklist.md) and [HAOS validation](../tests/haos-validation.md).
-- [x] D26: configure MkDocs Material, strict build, source revision label and manual Pages workflow.
+- [x] D26: configure MkDocs Material, strict build, source revision label and CI-gated automatic Pages deployment.
 - [ ] Verify Pages deployment and retain version-specific documentation with release artifacts.
 - [ ] Expand CI with Markdown lint, diagram validation, secret scanning and release checks.
 - [ ] Publish initial tested release.

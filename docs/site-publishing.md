@@ -16,7 +16,7 @@ Adjust the browser path for the local system. The builder stages only named trac
 
 ## Publishing
 
-After the PR passes CI and is merged, enable GitHub Pages with Source set to GitHub Actions in repository Settings → Pages, if not already configured. Run the manual Documentation Pages workflow on main. It rebuilds with the same checks before uploading and deploying the static site. Publishing is not triggered by pull requests. The site labels the development preview and exact source commit. Confirm the deployment URL from the workflow output; do not announce a live site before successful deployment. No HA deployment is involved.
+Enable GitHub Pages with Source set to GitHub Actions in repository Settings → Pages, if not already configured. After a merge to main, the CI workflow runs the three Python test jobs and repository validation; only when all succeed does it call the reusable Documentation Pages workflow. The deployment rebuilds the exact validated revision with the same checks before uploading and deploying the static site. It refuses an obsolete main revision before deployment. Pull requests validate but never publish. To manually rebuild and publish, run the CI workflow on main using Run workflow; the same checks must pass. The site labels the development preview and exact source commit. Confirm the deployment URL from the workflow output; do not announce a live site before successful deployment. No HA deployment is involved.
 
 For release documentation, build from the exact release tag and retain the generated static site with release artifacts; the public main site remains a development preview. A multi-version website selector and automatic tag publishing are future work.
 

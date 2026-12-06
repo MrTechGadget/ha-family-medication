@@ -122,6 +122,7 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 - Add candidate installation, family user guide, troubleshooting and rollback instructions. Distinguish pre-deployment candidate gates from live software acceptance and deferred hardware release gates. Clarify the native preview state root and legacy example restrictions.
 
 ### Documentation website
+- Automatically publish the development preview after all required CI checks pass on main. Manual CI dispatch uses the same gate; pull requests never publish.
 - Add an allowlisted Material for MkDocs build, strict validation and static Mermaid rendering in the existing CI job. Include source revision and development labeling, pinned direct tool versions and a manual GitHub Pages publishing workflow. Actual deployment and multi-version publishing remain pending.
 
 ### Local-day dashboard correction

@@ -46,3 +46,12 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
       - run: python tools/build_docs_site.py
+  documentation-pages:
+    name: Documentation Pages
+    needs: [unit-tests, repository-validation]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs-pages.yml
