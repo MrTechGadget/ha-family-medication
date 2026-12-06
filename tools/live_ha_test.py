@@ -3,6 +3,9 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
+import os
+import re
+import shutil
 from pathlib import Path
 import secrets
 import subprocess
@@ -128,11 +131,11 @@ def dashboard_test(ha, artifacts):
                 card = page.locator('hui-vertical-stack-card').filter(
                     has_text='Test profile ci_one')
                 card.get_by_text('Test profile ci_one', exact=True).wait_for(timeout=60000)
-                card.get_by_text('Due', exact=True).wait_for(timeout=60000)
+                card.get_by_role('row').filter(has=page.get_by_role('cell', name='Morning', exact=True)).get_by_role('cell', name='Due', exact=True).wait_for(timeout=60000)
                 card.get_by_text('Acknowledge morning', exact=True).click()
                 wait_for('dashboard acknowledgment reaches coordinator',
                          lambda: status(ha, 'ci_one', 'taken'))
-                card.get_by_text('Acknowledged', exact=True).wait_for(timeout=60000)
+                card.get_by_role('row').filter(has=page.get_by_role('cell', name='Morning', exact=True)).get_by_role('cell', name='Acknowledged', exact=True).wait_for(timeout=60000)
                 require(status(ha, 'ci_two', 'due'), 'Other profile changed on acknowledgment')
                 # Keep the acknowledged state for duplicate and restart tests.
                 print('PASS: native dashboard renders and acknowledges', flush=True)
@@ -146,6 +149,8 @@ def dashboard_test(ha, artifacts):
 def exercise(ha, artifacts):
     wait_for('onboarded user has a native person mapping',
              lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
+    wait_for('dashboard action script loaded',
+             lambda: get(ha, 'states/script.family_medication_dashboard_command').get('state') in ('on', 'off'))
     one = wait_for('first profile due', lambda: status(ha, 'ci_one', 'due'))
     wait_for('second profile due', lambda: status(ha, 'ci_two', 'due'))
     issued = datetime.fromisoformat(one['published_at'])
@@ -207,8 +212,10 @@ def run(artifacts):
     # Pull before creating time-relative fixtures.
     subprocess.run(['docker', 'pull', 'ghcr.io/home-assistant/home-assistant:' + VERSION],
                    check=True, timeout=600)
-    with tempfile.TemporaryDirectory(prefix='family-medication-live-') as temp:
-        config = fixture(Path(temp))
+    temp = Path(tempfile.mkdtemp(prefix='family-medication-live-'))
+    config = None
+    try:
+        config = fixture(temp)
         ha = HATestContainer(version=VERSION, config_path=config,
                              password=secrets.token_urlsafe(32))
         # Testcontainers passes the ports mapping to Docker's SDK. Explicitly
@@ -221,7 +228,8 @@ def run(artifacts):
                         ['python', '-m', 'homeassistant', '--script', 'check_config',
                          '--config', '/config'])
                     (artifacts / 'check-config.log').write_bytes(result.output)
-                    require(result.exit_code == 0, 'HA configuration validation failed')
+                    require(result.exit_code == 0 and not re.search(rb'\bERROR\b', result.output),
+                            'HA configuration validation reported errors; see check-config.log')
                     exercise(ha, artifacts)
                 except BaseException:
                     (artifacts / 'home-assistant.log').write_bytes(
@@ -233,6 +241,23 @@ def run(artifacts):
             if log.is_file() and not (artifacts / 'home-assistant.log').exists():
                 (artifacts / 'home-assistant.log').write_bytes(log.read_bytes())
             raise
+    finally:
+        # HA runs as root and writes private .storage directories. Reclaim only
+        # the disposable bind mount after HA stops, without relaxing file modes.
+        original_error = sys.exception()
+        try:
+            if config is not None and config.exists():
+                subprocess.run(['docker', 'run', '--rm', '--network', 'none',
+                                '--user', '0:0', '--entrypoint', '/bin/chown',
+                                '-v', str(config) + ':/config',
+                                'ghcr.io/home-assistant/home-assistant:' + VERSION,
+                                '-hR', f'{os.getuid()}:{os.getgid()}', '/config'],
+                               check=True, timeout=60)
+            shutil.rmtree(temp)
+        except Exception as cleanup_error:
+            if original_error is None:
+                raise
+            original_error.add_note(f'Disposable config cleanup failed: {cleanup_error}')
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ def native_shell_package():
             'alias': 'Medication dashboard action',
             'mode': 'parallel', 'max': 10,
             'fields': {
-                'profile': {'name': 'Profile ID', 'required': True, 'selector': {'text': {}}},
+                'profile': {'name': 'Profile ID', 'required': True, 'selector': {'text': {'multiline': False}}},
                 'period': {'name': 'Period', 'required': True, 'selector': {'select': {'options': ['morning', 'afternoon', 'evening']}}},
                 'operation': {'name': 'Action', 'required': True, 'selector': {'select': {'options': ['acknowledge', 'undo']}}},
                 'day': {'name': 'Scheduled day', 'required': True, 'selector': {'select': {'options': ['today', 'earlier', 'tomorrow']}}},

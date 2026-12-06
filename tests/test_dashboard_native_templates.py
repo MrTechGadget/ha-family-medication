@@ -13,6 +13,7 @@ except ImportError:
     NativeEnvironment = None
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
 from reconcile_package import native_shell_package
+from dashboard_preview import dashboard
 
 
 @unittest.skipUnless(NativeEnvironment is not None, 'Jinja installed in repository validation job')
@@ -81,3 +82,33 @@ class DashboardTemplateTests(unittest.TestCase):
         self.assertIsNone(self.select())
         self.assertIsNone(self.select(profile='../p'))
         self.assertIsNone(self.select(day='any'))
+
+    def test_profile_selector_survives_package_merge(self):
+        # HA packages discard empty mappings; keep a concrete selector option.
+        self.assertEqual(self.script['fields']['profile']['selector'],
+                         {'text': {'multiline': False}})
+
+    def test_status_and_history_rows_are_contiguous_markdown_tables(self):
+        self.attrs.update(morning={'status': 'due', 'due': self.today['due']},
+                          afternoon={}, evening={}, previous_active=[],
+                          history={'available': True, 'count': 2, 'rows': [
+                              {'period': 'morning', 'action': 'taken',
+                               'scheduled_at': self.today['due'], 'recorded_at': self.today['due'],
+                               'source': 'dashboard'},
+                              {'period': 'evening', 'action': 'undo',
+                               'scheduled_at': self.earlier['due'], 'recorded_at': self.earlier['due'],
+                               'source': 'dashboard'}]})
+        views = dashboard(['p1'])['views']
+        status = views[0]['cards'][1]['cards'][0]['content']
+        history = views[1]['cards'][0]['content']
+        for template, expected_rows in [(status, 3), (history, 2)]:
+            with self.subTest(rows=expected_rows):
+                rendered = self.env.from_string(template).render()
+                lines = rendered.splitlines()
+                header = next(i for i, line in enumerate(lines) if line.startswith('| Period'))
+                self.assertTrue(lines[header + 1].startswith('| ---'))
+                rows = lines[header + 2:header + 2 + expected_rows]
+                self.assertEqual(len(rows), expected_rows)
+                self.assertTrue(all(row.startswith('| ') and row.endswith(' |') for row in rows))
+        self.assertIn('| Morning | Due |', self.env.from_string(status).render())
+        self.assertIn('| Morning | Acknowledged |', self.env.from_string(history).render())
