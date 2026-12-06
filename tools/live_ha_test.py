@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run native Family Medication preview in a disposable HA container."""
 import argparse
+import base64
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -390,7 +391,80 @@ def exercise_ios_skip(ha, child):
                       and 'ci_two' in p.get('message', '') else False), timeout=65)
 
 
-def exercise(ha, artifacts):
+def parent_durable_state(ha):
+    # Read only fictional records from the disposable container. Compare actual
+    # files, not solely the sensor (a direct bridge call need not publish it).
+    result = ha.get_wrapped_container().exec_run([
+        'python', '-c',
+        "import json; from pathlib import Path; "
+        "root = Path('/config/medication_history/transport_preview'); "
+        "snapshot = json.loads((root / 'ci_one.state.json').read_text()); "
+        "archive = [json.loads(line) for line in (root / 'history.jsonl').read_text().splitlines() if line]; "
+        "print(json.dumps(dict(snapshot=snapshot, history=[row for row in archive if row['profile']=='ci_one'])))",
+    ])
+    require(result.exit_code == 0, 'Cannot inspect disposable durable parent records')
+    data = json.loads(result.output)
+    require(data['snapshot']['profile'] == 'ci_one', 'Wrong durable profile')
+    return data
+
+
+def exercise_direct_transport_authorization(ha, config, child, parent_id, child_id):
+    # The regular live tests have already established that the child's actual
+    # token works, that dashboard access is denied for the parent, and that the
+    # parent can acknowledge and undo the same morning occurrence.
+    require(ws_result(child, 'auth/current_user')['id'] == child_id,
+            'Direct transport test requires the original child identity')
+    cfg = json.loads((config / 'medication_tools' / 'ci_one.local.json').read_text())
+    require(cfg['synthetic_only'] is True, 'Refusing non-synthetic configuration')
+
+    for label, claimed_user, claimed_caregivers in (
+        ('forged caller identity', parent_id, []),
+        ('forged caregiver mapping', child_id, [child_id]),
+    ):
+        before = status(ha, 'ci_one', 'due')
+        require(before and before['history']['available'], 'Parent must be due with readable history')
+        selection = [item for item in before['dashboard_actions']['morning']
+                     if item['action'] == 'acknowledge' and item['due'] == before['morning']['due']]
+        require(len(selection) == 1, 'Need one current eligible synthetic occurrence')
+        durable = parent_durable_state(ha)
+        require(durable['snapshot']['revision'] == before['revision'],
+                'Published and durable parent revisions differ before test')
+        # Submit a valid, current synthetic command directly, not via the
+        # dashboard script. The authenticated session is always the child.
+        payload = dict(action=None, user=claimed_user,
+                       periods=cfg['periods'], early_minutes=cfg['early_minutes'],
+                       member_ids=[parent_id], caregiver_ids=claimed_caregivers,
+                       dashboard_selection=selection[0])
+        response = child.api('POST',
+                             'services/shell_command/family_medication_native_preview?return_response',
+                             json={'profile': 'ci_one', 'payload': base64.b64encode(
+                                 json.dumps(payload).encode('utf-8')).decode('ascii')})
+        # Even HTTP errors cannot establish safety if the command wrote data
+        # before returning. Fail immediately for a durable mutation.
+        require(parent_durable_state(ha) == durable,
+                'SECURITY FAIL: unauthorized direct transport changed parent snapshot or history (' + label + ')')
+        if response.status_code == 403:
+            print('PASS: direct transport denied by HA (' + label + ')', flush=True)
+        else:
+            require(response.status_code == 200,
+                    'Inconclusive direct transport response: HTTP ' + str(response.status_code))
+            result = response.json().get('service_response', {})
+            require(result.get('returncode') == 0,
+                    'Inconclusive direct transport test: bridge did not execute successfully')
+            require(json.loads(result.get('stdout', '{}')).get('accepted') is False,
+                    'SECURITY FAIL: direct transport accepted unauthorized request (' + label + ')')
+
+        cutoff = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+        fresh = wait_for('parent publishes a fresh unchanged due state after ' + label,
+                         lambda: (a if (a := status(ha, 'ci_one', 'due'))
+                                  and a['published_at'] >= cutoff else False), timeout=100)
+        require(fresh['revision'] == before['revision'] and fresh['history'] == before['history']
+                and parent_durable_state(ha) == durable,
+                'SECURITY FAIL: parent state or history changed after direct transport request (' + label + ')')
+        print('PASS: unauthorized direct transport leaves durable state unchanged (' + label + ')', flush=True)
+
+
+def exercise(ha, artifacts, config):
     wait_for('onboarded user has a native person mapping',
              lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
     parent, parent_id = create_family_user(ha, 'ci_parent')
@@ -460,6 +534,7 @@ def exercise(ha, artifacts):
             {'profile': 'ci_one', 'period': 'morning', 'operation': 'undo', 'day': 'today'})
     wait_for('undo restores due state', lambda: status(ha, 'ci_one', 'due'))
     exercise_ios_skip(ha, child)
+    exercise_direct_transport_authorization(ha, config, child, parent_id, child_id)
     print('PASS: all live checks', flush=True)
 
 
@@ -486,7 +561,7 @@ def run(artifacts):
                     (artifacts / 'check-config.log').write_bytes(result.output)
                     require(result.exit_code == 0 and not re.search(rb'\bERROR\b', result.output),
                             'HA configuration validation reported errors; see check-config.log')
-                    exercise(ha, artifacts)
+                    exercise(ha, artifacts, config)
                 except BaseException:
                     (artifacts / 'home-assistant.log').write_bytes(
                         ha.get_wrapped_container().logs())
