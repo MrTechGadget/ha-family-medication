@@ -43,6 +43,7 @@ def update(path, incoming=(), now=None, days=90):
     if path.exists():
         with path.open(encoding='utf-8') as f:
             old = [json.loads(line) for line in f if line.strip()]
+    incoming = list(incoming)
     for record in [*old, *incoming]:
         if record['schema_version'] != 1 or not record['event_id']:
             raise ValueError('Invalid event')
@@ -53,6 +54,11 @@ def update(path, incoming=(), now=None, days=90):
         if stamp >= cutoff:
             merged[key] = record
     ordered = sorted(merged.values(), key=lambda r: (timestamp(r['recorded_at']), r['event_id']))
+    # A checkpoint-only/maintenance transaction need not rewrite an
+    # unchanged existing archive. Keep actual event replay on the durable
+    # write path, including its fsyncs, even if events already exist.
+    if not incoming and path.exists() and ordered == old:
+        return len(ordered)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix='.history-')
     try:
