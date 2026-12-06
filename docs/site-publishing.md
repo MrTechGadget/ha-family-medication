@@ -8,7 +8,7 @@ On a development computer with Python 3.13, Node.js, and Chrome/Chromium, instal
 
 ```bash
 python -m pip install -r tools/requirements-docs.txt
-PUPPETEER_SKIP_DOWNLOAD=true npm install -g @mermaid-js/mermaid-cli@11.12.0
+PUPPETEER_SKIP_DOWNLOAD=true npm install -g @mermaid-js/mermaid-cli@12.2.0
 python tools/build_docs_site.py --chrome /usr/bin/google-chrome
 ```
 
