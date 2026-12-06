@@ -18,7 +18,7 @@ The ZIP contains tracked source, documentation, and license texts, not local gen
 ## Before software candidate deployment
 
 - [ ] All four required CI checks pass on the exact candidate commit.
-- [ ] Installation, configuration, user guide, troubleshooting and rollback procedures complete and reviewed against source.
+- [ ] Installation, configuration, user guide, troubleshooting and rollback procedures complete and reviewed against source; capture and visually review native CI interface screenshots, retain the approved manifest and images with the candidate documentation.
 - [ ] Offline bundle generation and integrity verified; no existing configuration overwritten.
 - [ ] Software scope, version, license notices, dependency review, artifact checksums and release notes complete.
 - [ ] Documentation links and strict site build checked; known limitations and unverified HAOS behaviors listed.
