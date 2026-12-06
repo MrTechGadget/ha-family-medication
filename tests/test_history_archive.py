@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 import json
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
@@ -28,6 +29,23 @@ class HistoryTests(unittest.TestCase):
             rows = [json.loads(x) for x in p.read_text().splitlines()]
             self.assertEqual({r['action'] for r in rows}, {'due','taken','undo','escalation_issued'})
             self.assertEqual(update(p, now=now+timedelta(days=91)), 0)
+    def test_empty_maintenance_skips_unchanged_archive_but_prunes_expired(self):
+        now = datetime(2026, 11, 29, 12, tzinfo=timezone.utc)
+        engine = Engine()
+        dose = engine.add('p1', 'morning', now)
+        engine.acknowledge('p1', dose, now, 'p1', 'phone')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'events.jsonl'
+            count = update(path, records(engine), now)
+            self.assertGreater(count, 0)
+            original = path.read_bytes()
+            with patch('history_archive.tempfile.mkstemp') as create:
+                self.assertEqual(update(path, now=now+timedelta(seconds=30)), count)
+                create.assert_not_called()
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(update(path, now=now+timedelta(days=91)), 0)
+            self.assertEqual(path.read_bytes(), b'')
+
     def test_invalid_archive_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)/'events.jsonl'
