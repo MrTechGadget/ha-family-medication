@@ -14,6 +14,10 @@ python tools/build_docs_site.py --chrome /usr/bin/google-chrome
 
 Adjust the browser path for the local system. The builder stages only named tracked public Markdown and license texts, resolves other repository links to the exact source revision, renders Mermaid to static SVG (syntax errors fail the build), and invokes strict MkDocs. Output is .docs-build/site. Direct tool versions are pinned; transitive packages are not fully locked. CI runs the same build in the existing repository validation job.
 
+## Live interface screenshots
+
+For installation and user-guide updates, use the reviewed native UI screenshot set from the disposable CI instance. See the [capture, review and retention procedure](screenshots/README.md). Only approved manifest-listed images are staged by the static site builder. Re-capture after relevant interface changes; never embed expiring CI artifact links as images.
+
 ## Publishing
 
 Enable GitHub Pages with Source set to GitHub Actions in repository Settings → Pages, if not already configured. After a merge to main, the CI workflow runs the three Python test jobs and repository validation; only when all succeed does it call the reusable Documentation Pages workflow. The deployment rebuilds the exact validated revision with the same checks before uploading and deploying the static site. It refuses an obsolete main revision before deployment. Pull requests validate but never publish. To manually rebuild and publish, run the CI workflow on main using Run workflow; the same checks must pass. The site labels the development preview and exact source commit. Confirm the deployment URL from the workflow output; do not announce a live site before successful deployment. No HA deployment is involved.
