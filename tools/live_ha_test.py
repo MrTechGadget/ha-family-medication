@@ -444,6 +444,17 @@ def security_alerts(ha):
             if item['notification_id'].startswith('family_medication_security_')}
 
 
+def security_archive(ha):
+    result = ha.get_wrapped_container().exec_run([
+        'python', '-c',
+        "import json; from pathlib import Path; "
+        "p = Path('/config/medication_history/security/security.jsonl'); "
+        "print(json.dumps([json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []))",
+    ])
+    require(result.exit_code == 0, 'Cannot inspect disposable security archive')
+    return json.loads(result.output)
+
+
 def expect_security_alert(ha, previous, actor_id, actor_name=None):
     def new_alert():
         items = security_alerts(ha)
@@ -466,6 +477,19 @@ def expect_security_alert(ha, previous, actor_id, actor_name=None):
     require('Fictional private label' not in alert['message'],
             'Security alert disclosed private medication label')
     tag = alert['notification_id']
+    require('Security audit recorded.' in alert['message'], 'Security audit write failed')
+    context_id = tag.removeprefix('family_medication_security_ci_one_')
+    rows = security_archive(ha)
+    matches = [row for row in rows if row['context_id'] == context_id]
+    require(len(matches) == 1 and len(rows) == len(previous) + 1,
+            'Missing or duplicate durable security audit event')
+    row = matches[0]
+    require(row['actor'] == actor_id and row['profile'] == 'ci_one'
+            and row['kind'] == 'direct_service_attempt',
+            'Durable security audit attribution incorrect')
+    require(set(row) == {'actor', 'profile', 'kind', 'context_id', 'event_id',
+                         'recorded_at', 'schema_version', 'role'},
+            'Security archive contains unexpected/private fields')
     push = wait_for('matching caregiver security notification',
                     lambda: p if (p := captured(ha, 'ci_one', 'security'))
                     and p.get('data', {}).get('tag') == tag else False, timeout=65)
@@ -513,7 +537,8 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
     # The preceding dashboard, phone, presence and heartbeat checks must
     # not generate security alerts. Explicit direct owner calls are also
     # outside the supported command path and intentionally produce alerts.
-    require(not security_alerts(ha), 'False security alert during normal operation')
+    require(not security_alerts(ha) and not security_archive(ha),
+            'False security alert or audit event during normal operation')
     require(not captured(ha, 'ci_one', 'security') and not captured(ha, 'ci_two', 'security'),
             'False caregiver security notification during normal operation')
     owner_id = ws_result(ha, 'auth/current_user')['id']
@@ -570,14 +595,14 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
                 print('FAIL: detection:', case, type(exc).__name__, flush=True)
                 # Preserve each failure and restore the synthetic occurrence
                 # before exercising another case.
-                if parent_durable_state(ha) != durable and not status(ha, 'ci_one', 'due'):
+                if parent_durable_state(ha) != durable:
                     restore_due()
 
     require(not failures, 'Direct security detection failures: ' + '; '.join(failures))
-    # HA persistent notifications are expected to survive restart unless
-    # dismissed; verify the actual behavior instead of assuming it.
-    alerts = security_alerts(ha)
-    require(len(alerts) == 8, 'Expected eight distinct direct-call alerts')
+    # Frontend notifications can be dismissed or lost on restart. The
+    # independent audit file, not those notifications, is the durable record.
+    alerts = security_archive(ha)
+    require(len(alerts) == 8, 'Expected eight distinct direct-call audit events')
     old = status(ha, 'ci_one', 'due')['published_at']
     ha.get_wrapped_container().restart(timeout=30)
 
@@ -589,12 +614,9 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
             return False
 
     wait_for('security monitor restart heartbeat', recovered, timeout=180)
-    require(set(security_alerts(ha)) == set(alerts),
-            'Security alerts did not survive restart or a false alert occurred')
-    for tag, alert in alerts.items():
-        require(security_alerts(ha)[tag]['message'] == alert['message'],
-                'Security audit attribution changed after restart')
-    print('PASS: security alerts retained across restart', flush=True)
+    require(security_archive(ha) == alerts,
+            'Security audit changed across restart or a false alert occurred')
+    print('PASS: security audit retained across restart', flush=True)
 
 
 def exercise(ha, artifacts, config):
