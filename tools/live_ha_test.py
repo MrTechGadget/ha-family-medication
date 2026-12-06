@@ -24,6 +24,8 @@ from build_preview_bundle import build, BLUEPRINT
 
 VERSION = '2026.10.4'
 PROFILES = ('ci_one', 'ci_two')
+IOS_SERVICES = {'ci_one': 'mobile_app_ci_parent', 'ci_two': 'mobile_app_ci_child'}
+IOS_PREFIX = 'CI payload: '
 
 
 def require(condition, message):
@@ -66,26 +68,67 @@ def fixture(folder):
                                   'profile_enabled': True,
                                   'person_entity': 'person.ci_parent' if profile == 'ci_one' else 'person.ci_child',
                                   'caregiver_people': ['person.ci_parent'] if profile == 'ci_two' else [],
-                                  'notify_action': 'notify.mobile_app_ci_test',
+                                  'notify_action': 'notify.' + IOS_SERVICES[profile],
+                                  'parent_notify_actions': 'notify.' + IOS_SERVICES['ci_one'] if profile == 'ci_two' else '',
+                                  'escalation_enabled': profile == 'ci_two',
+                                  'escalation_minutes': 4,
+                                  'morning_medication_names': 'Fictional private label',
+                                  'show_medication_names': False,
                                   'morning_weekday_time': due + ':00',
                                   'morning_weekend_time': due + ':00',
                                   'afternoon_enabled': False,
                                   'evening_enabled': False,
                                   'critical_alerts': False,
-                                  'repeat_minutes': 0,
+                                  'repeat_minutes': 1,
                               }},
         })
-    # Generated only in the disposable config directory. The group has no
-    # recipients: no real mobile app, notifications, or household data.
+    # Observe the real notify service calls, not a reconstruction of the
+    # coordinator output. A persistent notification stores each latest
+    # recipient/category payload, including the clear command.
+    automations.append({
+        'id': 'ci_ios_capture', 'alias': 'CI synthetic iOS capture',
+        'mode': 'queued', 'max': 100,
+        'triggers': [{'trigger': 'event', 'event_type': 'call_service',
+                      'event_data': {'domain': 'notify'}}],
+        'conditions': [{'condition': 'template', 'value_template':
+                        "{{ trigger.event.data.service in ['mobile_app_ci_parent', 'mobile_app_ci_child'] }}"}],
+        'actions': [
+            {'variables': {'payload': '{{ trigger.event.data.service_data }}',
+                           'kind': ("{{ 'clear' if payload.message | default('') == 'clear_notification' "
+                                    "else {'Synthetic medication test': 'reminder', "
+                                    "'Synthetic acknowledgment recorded': 'correction', "
+                                    "'Synthetic escalation test': 'escalation', "
+                                    "'Synthetic resolution test': 'resolution', "
+                                    "'Synthetic skip test': 'skip'}.get(payload.title | default(''), 'other') }}")}},
+            {'action': 'persistent_notification.create',
+             'data': {'notification_id': "{{ 'ci_ios_' ~ trigger.event.data.service ~ '_' ~ kind }}",
+                      'title': 'Synthetic iOS payload',
+                      'message': IOS_PREFIX + '{{ payload | to_json }}'}},
+        ],
+    })
+    # A non-admin cannot directly POST arbitrary HA events. Use a fixture-only
+    # native script so the real caller context propagates, as in the dashboard.
+    (config / 'packages' / 'ci_ios_fixture.yaml').write_text(json.dumps({
+        'script': {'ci_ios_action': {'alias': 'CI synthetic iOS action',
+                                    'mode': 'queued',
+                                    'fields': {'action_id': {'required': True,
+                                                             'selector': {'text': {'multiline': False}}}},
+                                    'sequence': [{'event': 'mobile_app_notification_action',
+                                                  'event_data': {'action': '{{ action_id }}'}}]}}
+    }), encoding='utf-8')
+    # Generated only in disposable config. Empty notification groups have no
+    # recipients, and nothing can contact a real mobile app.
     (config / 'configuration.yaml').write_text(
         'homeassistant:\n'
         '  name: Synthetic CI\n'
         '  latitude: 0\n  longitude: 0\n  elevation: 0\n'
         '  unit_system: metric\n  time_zone: ' + zone + '\n'
         '  packages: !include_dir_named packages\n'
-        'frontend:\napi:\nconfig:\nperson:\nzone:\n'
+        'frontend:\napi:\nconfig:\nperson:\nzone:\npersistent_notification:\n'
         'automation: !include automations.yaml\n'
-        'notify:\n  - platform: group\n    name: mobile_app_ci_test\n'
+        'notify:\n  - platform: group\n    name: mobile_app_ci_parent\n'
+        '    services: []\n'
+        '  - platform: group\n    name: mobile_app_ci_child\n'
         '    services: []\n'
         'lovelace:\n  dashboards:\n    medication-test:\n'
         '      mode: yaml\n      title: Synthetic medication\n'
@@ -235,6 +278,118 @@ def exercise_family_authorization(ha, parent, child):
                  lambda: status(ha, 'ci_two', 'due'))
 
 
+def captured(ha, profile, kind):
+    name = 'ci_ios_' + IOS_SERVICES[profile] + '_' + kind
+    for item in ws_result(ha, 'persistent_notification/get'):
+        if item['notification_id'] == name:
+            message = item['message']
+            require(message.startswith(IOS_PREFIX), 'Malformed captured notification')
+            return json.loads(message[len(IOS_PREFIX):])
+    return {}
+
+
+def action_ids(payload):
+    actions = payload.get('data', {}).get('actions', [])
+    ids = {item['action'].split(':', 2)[1]: item['action'] for item in actions}
+    require(len(ids) == len(actions), 'Duplicate action types in captured payload')
+    require(all(value.startswith('FM:') for value in ids.values()), 'Unexpected action identifier')
+    return ids
+
+
+def full_reminder(ha, profile, previous=None):
+    def ready():
+        payload = captured(ha, profile, 'reminder')
+        ids = action_ids(payload)
+        if {'acknowledge', 'skip', 'snooze15', 'snooze30', 'snooze60'} <= ids.keys():
+            if ids['acknowledge'] != previous:
+                return payload
+        return False
+
+    payload = wait_for(profile + ' receives complete synthetic reminder', ready, timeout=100)
+    ids = action_ids(payload)
+    require(payload['data']['tag'] == ids['acknowledge'], 'Reminder tag must match action')
+    require(payload['data']['push']['interruption-level'] == 'active', 'Unexpected push preference')
+    require('Fictional private label' not in json.dumps(payload), 'Private label exposed by default')
+    return ids
+
+
+def phone_action(client, action):
+    service(client, 'script.ci_ios_action', {'action_id': action})
+
+
+def expect_clear(ha, profile, tag):
+    return wait_for(profile + ' clears the original notification tag',
+                    lambda: (p if (p := captured(ha, profile, 'clear'))
+                             and p.get('message') == 'clear_notification'
+                             and p.get('data', {}).get('tag') == tag else False), timeout=65)
+
+
+def exercise_ios(ha, parent, child):
+    ids = full_reminder(ha, 'ci_two')
+    phone_action(child, ids['snooze15'])
+    snoozed = wait_for('synthetic iOS snooze reaches native coordinator',
+                      lambda: status(ha, 'ci_two', 'snoozed'))
+    require(snoozed['morning'].get('resume') or snoozed['morning'].get('resume_at'),
+            'Snooze did not expose a resume deadline')
+    expect_clear(ha, 'ci_two', ids['acknowledge'])
+
+    # Parent escalation is independent of child snooze. Use the exact action
+    # sent to the parent's notification target, not a fabricated ID.
+    escalation = wait_for('parent receives escalation while child snoozed',
+                          lambda: (p if (p := captured(ha, 'ci_one', 'escalation'))
+                                   and 'parent_ack' in action_ids(p) else False), timeout=240)
+    require(status(ha, 'ci_two', 'snoozed'), 'Child no longer snoozed at escalation')
+    parent_action = action_ids(escalation)['parent_ack']
+    phone_action(parent, parent_action)
+    wait_for('synthetic parent phone confirmation acknowledges child',
+             lambda: status(ha, 'ci_two', 'taken'))
+    wait_for('parent resolution replaces escalation tag',
+             lambda: (p if (p := captured(ha, 'ci_one', 'resolution'))
+                      and p.get('data', {}).get('tag') == escalation['data']['tag'] else False), timeout=65)
+
+    # Reset to due for the child's phone acknowledgment/correction test.
+    dashboard_command(parent, 'ci_two', 'undo').raise_for_status()
+    wait_for('child returns to due for phone correction test',
+             lambda: status(ha, 'ci_two', 'due'))
+    ids = full_reminder(ha, 'ci_two', previous=ids['acknowledge'])
+    phone_action(child, ids['acknowledge'])
+    taken = wait_for('synthetic child phone acknowledgment',
+                     lambda: status(ha, 'ci_two', 'taken'))
+    require(any(row['action'] == 'taken' and row['source'] == 'phone'
+                for row in taken['history']['rows']), 'Phone provenance absent from history')
+    expect_clear(ha, 'ci_two', ids['acknowledge'])
+    correction = wait_for('child receives synthetic undo action',
+                          lambda: (p if (p := captured(ha, 'ci_two', 'correction'))
+                                   and 'undo' in action_ids(p) else False), timeout=65)
+    undo = action_ids(correction)['undo']
+    require(correction['data']['tag'] == undo, 'Undo tag mismatch')
+    phone_action(child, undo)
+    wait_for('synthetic phone undo restores due',
+             lambda: status(ha, 'ci_two', 'due'))
+    expect_clear(ha, 'ci_two', undo)
+
+    # Replaying the original acknowledgment after undo must not change history.
+    before = status(ha, 'ci_two', 'due')
+    phone_action(child, ids['acknowledge'])
+    cutoff = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+    after = wait_for('old phone acknowledgment rejected after undo',
+                     lambda: (a if (a := status(ha, 'ci_two', 'due'))
+                              and a['published_at'] >= cutoff else False), timeout=100)
+    require(after['history']['count'] == before['history']['count'], 'Stale phone action changed history')
+    require(status(ha, 'ci_one', 'due'), 'Child phone action altered parent medication')
+
+
+def exercise_ios_skip(ha, child):
+    ids = full_reminder(ha, 'ci_two')
+    phone_action(child, ids['skip'])
+    wait_for('synthetic iOS skip reaches coordinator',
+             lambda: status(ha, 'ci_two', 'skipped'))
+    expect_clear(ha, 'ci_two', ids['acknowledge'])
+    wait_for('parent receives synthetic skip notification',
+             lambda: (p if (p := captured(ha, 'ci_one', 'skip'))
+                      and 'ci_two' in p.get('message', '') else False), timeout=65)
+
+
 def exercise(ha, artifacts):
     wait_for('onboarded user has a native person mapping',
              lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
@@ -251,6 +406,7 @@ def exercise(ha, artifacts):
     wait_for('coordinator republishes within two heartbeat intervals',
              lambda: (status(ha, 'ci_one', 'due') or {}).get('published_at', '') > one['published_at'],
              timeout=65)
+    exercise_ios(ha, parent, child)
     exercise_family_authorization(ha, parent, child)
     dashboard_test(ha, artifacts, parent)
     taken = status(ha, 'ci_one', 'taken')
@@ -303,6 +459,7 @@ def exercise(ha, artifacts):
     service(parent, 'script.family_medication_dashboard_command',
             {'profile': 'ci_one', 'period': 'morning', 'operation': 'undo', 'day': 'today'})
     wait_for('undo restores due state', lambda: status(ha, 'ci_one', 'due'))
+    exercise_ios_skip(ha, child)
     print('PASS: all live checks', flush=True)
 
 
