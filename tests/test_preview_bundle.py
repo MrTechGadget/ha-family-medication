@@ -21,7 +21,7 @@ class PreviewBundleTests(unittest.TestCase):
             package = json.loads((config / 'packages/family_medication_preview.yaml').read_text())
             self.assertEqual(set(package), {'shell_command', 'script', 'template'})
             self.assertEqual(len(package['template']), 5)
-            self.assertEqual(len(package['shell_command']), 1)
+            self.assertEqual(set(package['shell_command']), {'family_medication_native_preview', 'family_medication_security_audit'})
             self.assertNotIn('automation', package)
             self.assertEqual({s['sensor'][0]['unique_id'] for s in package['template']},
                              {f'family_medication_{p}_v1' for p in profiles})
