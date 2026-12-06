@@ -9,7 +9,8 @@ from freshness import HEARTBEAT_SECONDS
 def native_shell_package():
     """Direct native button actions capture one fresh, exact selection."""
     return {'shell_command': {'family_medication_native_preview':
-        'python3 /config/medication_tools/reconcile_bridge.py {{ profile }} --preview --command {{ payload }}'},
+        'python3 /config/medication_tools/reconcile_bridge.py {{ profile }} --preview --command {{ payload }}',
+        'family_medication_security_audit': 'python3 /config/medication_tools/security_audit.py {{ event }}'},
         'script': {'family_medication_dashboard_command': {
             'alias': 'Medication dashboard action',
             'mode': 'parallel', 'max': 10,

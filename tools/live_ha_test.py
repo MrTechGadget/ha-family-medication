@@ -71,6 +71,7 @@ def fixture(folder):
                                   'caregiver_people': ['person.ci_parent'] if profile == 'ci_two' else [],
                                   'notify_action': 'notify.' + IOS_SERVICES[profile],
                                   'parent_notify_actions': 'notify.' + IOS_SERVICES['ci_one'] if profile == 'ci_two' else '',
+                                  'security_notify_actions': 'notify.' + IOS_SERVICES['ci_one'],
                                   'escalation_enabled': profile == 'ci_two',
                                   'escalation_minutes': 4,
                                   'morning_medication_names': 'Fictional private label',
@@ -100,7 +101,7 @@ def fixture(folder):
                                     "'Synthetic acknowledgment recorded': 'correction', "
                                     "'Synthetic escalation test': 'escalation', "
                                     "'Synthetic resolution test': 'resolution', "
-                                    "'Synthetic skip test': 'skip'}.get(payload.title | default(''), 'other') }}")}},
+                                    "'Synthetic skip test': 'skip', 'Family Medication Security Alert': 'security'}.get(payload.title | default(''), 'other') }}")}},
             {'action': 'persistent_notification.create',
              'data': {'notification_id': "{{ 'ci_ios_' ~ trigger.event.data.service ~ '_' ~ kind }}",
                       'title': 'Synthetic iOS payload',
@@ -438,6 +439,71 @@ def direct_bridge_result(result):
     return output['accepted']
 
 
+def security_alerts(ha):
+    return {item['notification_id']: item for item in ws_result(ha, 'persistent_notification/get')
+            if item['notification_id'].startswith('family_medication_security_')}
+
+
+def security_archive(ha):
+    result = ha.get_wrapped_container().exec_run([
+        'python', '-c',
+        "import json; from pathlib import Path; "
+        "p = Path('/config/medication_history/security/security.jsonl'); "
+        "print(json.dumps([json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []))",
+    ])
+    require(result.exit_code == 0, 'Cannot inspect disposable security archive')
+    return json.loads(result.output)
+
+
+def expect_security_alert(ha, previous, actor_id, actor_name=None):
+    def new_alert():
+        items = security_alerts(ha)
+        ids = set(items) - previous
+        require(len(ids) <= 1, 'Unexpected multiple security alerts for one service call')
+        if not ids:
+            return False
+        return items[next(iter(ids))]
+
+    alert = wait_for('new direct-service security alert', new_alert, timeout=90)
+    require(alert['notification_id'].startswith('family_medication_security_ci_one_'),
+            'Security alert attributed to wrong profile')
+    require('HA user ID: ' + actor_id in alert['message'],
+            'Security alert did not identify actual authenticated account')
+    if actor_name:
+        require(actor_name.lower() in alert['message'].lower(),
+                'Security alert did not identify mapped person')
+        require('not assigned to profile' in alert['message'],
+                'Security alert did not identify unauthorized role')
+    require('Fictional private label' not in alert['message'],
+            'Security alert disclosed private medication label')
+    tag = alert['notification_id']
+    require('Security audit recorded.' in alert['message'], 'Security audit write failed')
+    context_id = tag.removeprefix('family_medication_security_ci_one_')
+    rows = security_archive(ha)
+    matches = [row for row in rows if row['context_id'] == context_id]
+    require(len(matches) == 1 and len(rows) == len(previous) + 1,
+            'Missing or duplicate durable security audit event')
+    row = matches[0]
+    require(row['actor'] == actor_id and row['profile'] == 'ci_one'
+            and row['kind'] == 'direct_service_attempt',
+            'Durable security audit attribution incorrect')
+    require(set(row) == {'actor', 'profile', 'kind', 'context_id', 'event_id',
+                         'recorded_at', 'schema_version', 'role'},
+            'Security archive contains unexpected/private fields')
+    push = wait_for('matching caregiver security notification',
+                    lambda: p if (p := captured(ha, 'ci_one', 'security'))
+                    and p.get('data', {}).get('tag') == tag else False, timeout=65)
+    require(push['title'] == 'Family Medication Security Alert'
+            and 'Fictional private label' not in json.dumps(push),
+            'Invalid or private security notification')
+    if actor_name:
+        require(actor_name.lower() in push['message'].lower(),
+                'Caregiver notification did not identify mapped actor')
+    require(not captured(ha, 'ci_two', 'security'),
+            'Security notification sent to unintended recipient')
+    return tag
+
+
 def exercise_direct_transport_authorization(ha, config, parent, child, parent_id, child_id):
     require(ws_result(child, 'auth/current_user')['id'] == child_id,
             'Direct transport test requires the original child identity')
@@ -468,17 +534,27 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
         dashboard_command(parent, 'ci_one', 'undo').raise_for_status()
         wait_for('authorized undo restores due', lambda: status(ha, 'ci_one', 'due'))
 
+    # The preceding dashboard, phone, presence and heartbeat checks must
+    # not generate security alerts. Explicit direct owner calls are also
+    # outside the supported command path and intentionally produce alerts.
+    require(not security_alerts(ha) and not security_archive(ha),
+            'False security alert or audit event during normal operation')
+    require(not captured(ha, 'ci_one', 'security') and not captured(ha, 'ci_two', 'security'),
+            'False caregiver security notification during normal operation')
+    owner_id = ws_result(ha, 'auth/current_user')['id']
     failures = []
     for transport in ('REST', 'WebSocket'):
         # The onboarding owner is a setup-only positive control for the
         # underlying service; it is not evidence of non-admin authorization.
         before, durable, data = prepare(parent_id, [])
+        previous = set(security_alerts(ha))
         require(direct_bridge_result(direct_call(ha, transport, data)) is True,
                 transport + ' positive control did not accept eligible command')
         require(parent_durable_state(ha) != durable,
                 transport + ' positive control did not mutate durable state')
+        expect_security_alert(ha, previous, owner_id)
         restore_due()
-        print('PASS:', transport, 'owner positive control', flush=True)
+        print('PASS:', transport, 'owner positive control and direct-call detection', flush=True)
 
         for label, user, caregivers in (
             ('unmodified child identity', child_id, []),
@@ -487,29 +563,62 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
         ):
             case = transport + ' / ' + label
             before, durable, data = prepare(user, caregivers)
+            previous = set(security_alerts(ha))
+            restored = False
             try:
+                # A successful alert is required independently of whether HA
+                # or the bridge permits the request. This is a detective control.
                 result = direct_call(child, transport, data)
-                require(parent_durable_state(ha) == durable,
-                        'SECURITY FAIL: unauthorized direct command changed durable records')
-                if result is not None:
-                    require(direct_bridge_result(result) is False,
-                            'SECURITY FAIL: unauthorized direct command accepted')
-                cutoff = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
-                fresh = wait_for('fresh unchanged parent state: ' + case,
-                                 lambda: (a if (a := status(ha, 'ci_one', 'due'))
-                                          and a['published_at'] >= cutoff else False), timeout=100)
-                require(fresh['revision'] == before['revision'] and fresh['history'] == before['history']
-                        and parent_durable_state(ha) == durable,
-                        'SECURITY FAIL: state changed after unauthorized request')
-                print('PASS:', case, flush=True)
+                changed = parent_durable_state(ha) != durable
+                if result is None:
+                    outcome = 'platform denied'
+                elif result.get('returncode') == 0:
+                    outcome = 'bridge accepted' if direct_bridge_result(result) else 'bridge denied'
+                else:
+                    outcome = 'bridge error; prevention inconclusive'
+                tag = expect_security_alert(ha, previous, child_id, 'ci_child')
+                if changed:
+                    print('OBSERVED: unauthorized durable mutation:', case, flush=True)
+                    restore_due()
+                    restored = True
+                else:
+                    cutoff = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+                    fresh = wait_for('fresh parent state: ' + case,
+                                     lambda: (a if (a := status(ha, 'ci_one', 'due'))
+                                              and a['published_at'] >= cutoff else False), timeout=100)
+                    require(fresh['revision'] == before['revision'] and fresh['history'] == before['history']
+                            and parent_durable_state(ha) == durable,
+                            'Unexpected delayed mutation')
+                require(set(security_alerts(ha)) == previous | {tag},
+                        'False alert during heartbeat or authorized restoration')
+                print('PASS: detection and attribution:', case, '(' + outcome + ')', flush=True)
             except Exception as exc:
                 failures.append(case + ': ' + type(exc).__name__)
-                print('FAIL:', case, type(exc).__name__, flush=True)
-                # Never run the next case against a contaminated occurrence.
-                # Preserve the failure even if an authorized undo succeeds.
-                if parent_durable_state(ha) != durable:
+                print('FAIL: detection:', case, type(exc).__name__, flush=True)
+                # Preserve each failure and restore the synthetic occurrence
+                # before exercising another case.
+                if not restored and parent_durable_state(ha) != durable:
                     restore_due()
-    require(not failures, 'Direct authorization failures: ' + '; '.join(failures))
+
+    require(not failures, 'Direct security detection failures: ' + '; '.join(failures))
+    # Frontend notifications can be dismissed or lost on restart. The
+    # independent audit file, not those notifications, is the durable record.
+    alerts = security_archive(ha)
+    require(len(alerts) == 8, 'Expected eight distinct direct-call audit events')
+    old = status(ha, 'ci_one', 'due')['published_at']
+    ha.get_wrapped_container().restart(timeout=30)
+
+    def recovered():
+        try:
+            current = status(ha, 'ci_one', 'due')
+            return current if current and current['published_at'] > old else False
+        except (requests.ConnectionError, requests.Timeout):
+            return False
+
+    wait_for('security monitor restart heartbeat', recovered, timeout=180)
+    require(security_archive(ha) == alerts,
+            'Security audit changed across restart or a false alert occurred')
+    print('PASS: security audit retained across restart', flush=True)
 
 
 def exercise(ha, artifacts, config):

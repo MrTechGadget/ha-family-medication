@@ -232,6 +232,13 @@ blueprint:
             text:
               multiline: true
           default: ''
+        security_notify_actions:
+          name: Security alert notification actions, one per line
+          description: Trusted caregiver mobile app targets. Leave blank to use parent notification actions. Persistent alerts are always created.
+          selector:
+            text:
+              multiline: true
+          default: ''
         show_medication_names:
           name: Include fictional medication names in personal test notifications
           description: Off by default. Enabling sends these labels to the phone and may expose them on the lock screen.
@@ -299,6 +306,7 @@ variables:
   afternoon_escalation: !input afternoon_escalation_minutes
   evening_escalation: !input evening_escalation_minutes
   parent_targets: !input parent_notify_actions
+  security_targets: !input security_notify_actions
   caregiver_people: !input caregiver_people
   resolution_enabled: !input notify_parents_on_resolution
   skip_notice_enabled: !input notify_parents_on_skip
@@ -325,11 +333,20 @@ triggers:
   - trigger: event
     event_type: family_medication_dashboard_command
     id: dashboard
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: shell_command
+      service: family_medication_native_preview
+    id: security
 conditions:
   - condition: template
     value_template: >-
       {{ enabled and profile is match('^[a-z][a-z0-9_]{0,23}$')
          and notification_action is match('^notify[.]mobile_app_[a-z0-9_]+$')
+         and (trigger.id != 'security' or
+           (trigger.event.data.service_data.profile | default('') == profile
+           and trigger.event.context.user_id is not none))
          and (trigger.id != 'dashboard' or (trigger.event.data.profile | default('') == profile and trigger.event.context.user_id is not none))
          and (trigger.id != 'phone' or
            (trigger.event.data.action | default('') is string
@@ -337,6 +354,63 @@ conditions:
            and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
            and trigger.event.context.user_id is not none)) }}
 actions:
+  # Direct authenticated calls to the internal service are outside the
+  # intended dashboard/phone path. Do not trust or log the command payload.
+  # Automation-generated calls normally have no user_id in their own context.
+  - if:
+      - condition: trigger
+        id: security
+    then:
+      - variables:
+          security_actor: "{{ trigger.event.context.user_id }}"
+          security_id: "{{ 'family_medication_security_' ~ profile ~ '_' ~ (trigger.event.context.id | lower) }}"
+          security_recipients: >-
+            {{ (security_targets if security_targets | trim else parent_targets).splitlines()
+               | map('trim') | select('match', '^notify[.]mobile_app_[a-z0-9_]+$') | unique | list }}
+      - variables:
+          security_actor_name: >-
+            {% set ns = namespace(names=[]) %}
+            {% for p in states.person if p.attributes.user_id | default(none) == security_actor %}
+              {% set ns.names = ns.names + [p.name] %}
+            {% endfor %}
+            {{ ns.names | join(', ') if ns.names else 'Unmapped HA account' }}
+          security_role: >-
+            {% if security_actor == state_attr(person, 'user_id') %}profile member
+            {% elif security_actor in (caregiver_people | map('state_attr', 'user_id') | reject('none') | list) %}configured caregiver
+            {% else %}not assigned to profile{% endif %}
+      - variables:
+          security_audit_result: {}
+      - action: shell_command.family_medication_security_audit
+        data:
+          event: "{{ dict(profile=profile, actor=security_actor, context_id=trigger.event.context.id | lower, recorded_at=trigger.event.time_fired.isoformat(), role=security_role | trim) | to_json | base64_encode }}"
+        response_variable: security_audit_result
+        continue_on_error: true
+      - action: persistent_notification.create
+        data:
+          notification_id: "{{ security_id }}"
+          title: Family Medication Security Alert
+          message: >-
+            Possible unauthorized manipulation of profile {{ profile }}.
+            Direct internal service invocation by {{ security_actor_name }}
+            (HA user ID: {{ security_actor }}; role: {{ security_role | trim }}).
+            Verify medication status independently. This alert records an attempt,
+            not proof that a medication record changed.
+            {{ 'Security audit write failed; investigate.' if security_audit_result.returncode | default(-1) != 0 else 'Security audit recorded.' }}
+      - repeat:
+          for_each: "{{ security_recipients }}"
+          sequence:
+            - action: "{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                title: Family Medication Security Alert
+                message: >-
+                  Possible unauthorized medication activity by {{ security_actor_name }}.
+                  Verify status in Home Assistant.
+                data:
+                  tag: "{{ security_id }}"
+                  push:
+                    interruption-level: active
+      - stop: Direct service activity recorded; no coordinator action
   - variables:
       result: {}
       reminder_push: "{{ {'interruption-level': 'critical' if critical else 'active'} }}"

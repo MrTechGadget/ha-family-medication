@@ -17,7 +17,7 @@ BLUEPRINT = Path('blueprints/automation/ha_family_medication/medication_reminder
 MODULES = ('archive_lock.py', 'command_policy.py', 'freshness.py', 'history_archive.py',
            'profile_store.py', 'reconcile_bridge.py', 'recovery_reference.py',
            'runtime_coordinator.py', 'schedule_reference.py', 'sensor_projection.py',
-           'state_engine.py', 'transition_journal.py')
+           'state_engine.py', 'transition_journal.py', 'security_audit.py')
 
 
 def write_json(path, data):
