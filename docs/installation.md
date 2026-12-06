@@ -4,7 +4,7 @@
 
 ## 1. Prepare
 
-- Obtain the exact candidate source revision and record its SHA. Do not use a moving development branch for a test deployment.
+- Obtain the exact candidate source ZIP and manifest from the approved prerelease, verify SHA256SUMS using the trusted release channel, extract to a new staging directory, and record its full SHA. Do not use a moving development branch for a test deployment.
 - Have Python 3.10 or newer and the IANA timezone database on the staging computer. Use an isolated HAOS test environment if available.
 - Make a full Home Assistant backup and save it outside the HA host. Record existing package configuration, automations, dashboard and any existing preview state. See [backup and recovery](backup-recovery.md).
 - Choose one to five opaque profile IDs (for example p1 through p5). Create fictional test labels and identify the corresponding HA person entities and Companion App notification actions. Link each member and caregiver person to the appropriate HA user. Use test recipients, not unattended real medication reminders.
@@ -54,7 +54,7 @@ In Settings → Automations & scenes → Blueprints, select Family Medication �
 | Parent skip and resolution notices | On by default |
 | Fictional medication labels | Hidden by default |
 
-Set weekday/weekend times independently; do not choose overlapping scheduled times. Choose home, optional work/school and custom zone entities; keep friendly names unique. Configure caregiver person entities and parent notification actions separately, with one action per line. Verify the notification targets with a generic test message. Actual HA entity IDs may differ from examples. Local JSON supplies the timezone, explicit synthetic opt-in and initial checkpoint; blueprint inputs override the periods and early window. After initialization, do not change the timetable or early window without the explicit [schedule change procedure](backup-recovery.md).
+Set weekday/weekend times independently; do not choose overlapping scheduled times. Choose home, optional work/school and custom zone entities; keep friendly names unique. Configure caregiver person entities and parent notification actions separately, with one action per line. Set Security alert notification actions to trusted test caregiver targets on every profile (blank falls back to parent notification actions). Verify a synthetic security alert reaches the intended recipient; if both lists are blank only the HA alert and audit record are produced. Verify the notification targets with a generic test message. Actual HA entity IDs may differ from examples. Local JSON supplies the timezone, explicit synthetic opt-in and initial checkpoint; blueprint inputs override the periods and early window. After initialization, do not change the timetable or early window without the explicit [schedule change procedure](backup-recovery.md).
 
 ## 5. Install the dashboard
 
