@@ -4,7 +4,7 @@
 
 Open-source project for family medication reminders using Home Assistant, actionable iOS notifications and an ESPHome five-button station.
 
-**Status:** development / pre-alpha. Reference engine and synthetic native reminder/dashboard implementation exist; live HAOS validation is pending. ESPHome firmware and hardware are deferred. This is an acknowledgment aid, not a medical device or proof of ingestion. Follow prescribed schedules; never infer that a missed dose should be taken or doubled.
+**Status:** development / pre-alpha. Reference engine and synthetic native reminder/dashboard implementation exist; disposable Core integration and security detection tests passed on the baseline, but actual HAOS and iOS validation are pending. Software-only candidate preparation is in progress. ESPHome firmware and hardware are deferred. This is an acknowledgment aid, not a medical device or proof of ingestion. Follow prescribed schedules; never infer that a missed dose should be taken or doubled.
 
 ## Goals
 - Five independently configurable family profiles; morning and evening, optional afternoon.
@@ -54,4 +54,4 @@ See the [software installation guide](docs/installation.md) and [Home Assistant 
 
 History architecture approved: durable local state, one read-only sensor per profile (D25), structured events and Recorder plus JSONL, with 90-day retention target. See [history design](docs/history.md).
 
-Documentation website: [MkDocs build and publishing](docs/site-publishing.md) (D26). Deployment not yet verified.
+Documentation website: [MkDocs build and publishing](docs/site-publishing.md) (D26). See the [release gates](docs/release-checklist.md) for candidate preparation and verification.
