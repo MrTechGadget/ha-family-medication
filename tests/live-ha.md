@@ -43,4 +43,8 @@ An enabled profile watches authenticated calls to its internal medication shell 
 
 This is a limited detective control for the family threat model, not an authorization fix or tamper-proof audit system. A direct call can succeed before or despite notification delivery. Calls with no authenticated user ID cannot reliably be distinguished from native automation activity and are not attributed or alerted by this rule. It does not independently reconcile all durable mutations or cover arbitrary service/event entry points, disabled automations, queue exhaustion, host access or forged audit-writer invocations. Never automatically undo a medication status based on a security alert; verify independently.
 
+## Documentation screenshot artifacts
+
+The manual workflow also captures native Home Assistant UI screenshots with Chromium, using the disposable synthetic fixture. It waits for the expected UI state before capturing and uploads the complete PNG set and provenance manifest only after a successful run. The optional local runner argument is `--documentation-screenshots /path/to/new/output`; omit it for functional tests without screenshot capture. The documentation artifact is separate from failure logs. See [screenshot coverage and review](../docs/screenshots/README.md) for the persistent promotion procedure. These screenshots do not establish interactive HAOS installation or real iOS notification delivery.
+
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
