@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run native Family Medication preview in a disposable HA container."""
 import argparse
+import base64
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -390,7 +391,128 @@ def exercise_ios_skip(ha, child):
                       and 'ci_two' in p.get('message', '') else False), timeout=65)
 
 
-def exercise(ha, artifacts):
+def parent_durable_state(ha):
+    # Read only fictional records from the disposable container. Compare actual
+    # files, not solely the sensor (a direct bridge call need not publish it).
+    result = ha.get_wrapped_container().exec_run([
+        'python', '-c',
+        "import json; from pathlib import Path; "
+        "root = Path('/config/medication_history/transport_preview'); "
+        "snapshot = json.loads((root / 'ci_one.state.json').read_text()); "
+        "archive = [json.loads(line) for line in (root / 'history.jsonl').read_text().splitlines() if line]; "
+        "print(json.dumps(dict(snapshot=snapshot, history=[row for row in archive if row['profile']=='ci_one'])))",
+    ])
+    require(result.exit_code == 0, 'Cannot inspect disposable durable parent records')
+    data = json.loads(result.output)
+    require(data['snapshot']['profile'] == 'ci_one', 'Wrong durable profile')
+    return data
+
+
+def direct_call(client, transport, data):
+    if transport == 'REST':
+        response = client.api('POST',
+                              'services/shell_command/family_medication_native_preview?return_response',
+                              json=data)
+        if response.status_code == 403:
+            return None
+        require(response.status_code == 200,
+                'Inconclusive direct REST response: HTTP ' + str(response.status_code))
+        return response.json()['service_response']
+    response = client._ws_call(dict(id=1, type='call_service',
+                                    domain='shell_command',
+                                    service='family_medication_native_preview',
+                                    service_data=data, return_response=True))
+    if response.get('success') is False:
+        require(response.get('error', {}).get('code') == 'unauthorized',
+                'Inconclusive direct WebSocket error')
+        return None
+    require(response.get('success') is True, 'Missing WebSocket success result')
+    return response['result']['response']
+
+
+def direct_bridge_result(result):
+    require(result is not None and result.get('returncode') == 0,
+            'Direct bridge did not execute successfully')
+    output = json.loads(result['stdout'])
+    require(isinstance(output.get('accepted'), bool), 'Missing bridge acceptance decision')
+    return output['accepted']
+
+
+def exercise_direct_transport_authorization(ha, config, parent, child, parent_id, child_id):
+    require(ws_result(child, 'auth/current_user')['id'] == child_id,
+            'Direct transport test requires the original child identity')
+    require(ws_result(parent, 'auth/current_user')['id'] == parent_id,
+            'Direct transport test requires the original parent identity')
+    cfg = json.loads((config / 'medication_tools' / 'ci_one.local.json').read_text())
+    require(cfg['synthetic_only'] is True, 'Refusing non-synthetic configuration')
+
+    def prepare(user, caregivers):
+        before = wait_for('current eligible parent occurrence',
+                          lambda: status(ha, 'ci_one', 'due'))
+        require(before['history']['available'], 'Parent history unavailable')
+        selection = [item for item in before['dashboard_actions']['morning']
+                     if item['action'] == 'acknowledge' and item['due'] == before['morning']['due']]
+        require(len(selection) == 1, 'Need one current eligible synthetic occurrence')
+        durable = parent_durable_state(ha)
+        require(durable['snapshot']['revision'] == before['revision'],
+                'Published and durable parent revisions differ before test')
+        payload = dict(action=None, user=user, periods=cfg['periods'],
+                       early_minutes=cfg['early_minutes'], member_ids=[parent_id],
+                       caregiver_ids=caregivers, dashboard_selection=selection[0])
+        data = {'profile': 'ci_one', 'payload': base64.b64encode(
+            json.dumps(payload).encode('utf-8')).decode('ascii')}
+        return before, durable, data
+
+    def restore_due():
+        wait_for('direct acknowledgment published', lambda: status(ha, 'ci_one', 'taken'))
+        dashboard_command(parent, 'ci_one', 'undo').raise_for_status()
+        wait_for('authorized undo restores due', lambda: status(ha, 'ci_one', 'due'))
+
+    failures = []
+    for transport in ('REST', 'WebSocket'):
+        # The onboarding owner is a setup-only positive control for the
+        # underlying service; it is not evidence of non-admin authorization.
+        before, durable, data = prepare(parent_id, [])
+        require(direct_bridge_result(direct_call(ha, transport, data)) is True,
+                transport + ' positive control did not accept eligible command')
+        require(parent_durable_state(ha) != durable,
+                transport + ' positive control did not mutate durable state')
+        restore_due()
+        print('PASS:', transport, 'owner positive control', flush=True)
+
+        for label, user, caregivers in (
+            ('unmodified child identity', child_id, []),
+            ('forged caller identity', parent_id, []),
+            ('forged caregiver mapping', child_id, [child_id]),
+        ):
+            case = transport + ' / ' + label
+            before, durable, data = prepare(user, caregivers)
+            try:
+                result = direct_call(child, transport, data)
+                require(parent_durable_state(ha) == durable,
+                        'SECURITY FAIL: unauthorized direct command changed durable records')
+                if result is not None:
+                    require(direct_bridge_result(result) is False,
+                            'SECURITY FAIL: unauthorized direct command accepted')
+                cutoff = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+                fresh = wait_for('fresh unchanged parent state: ' + case,
+                                 lambda: (a if (a := status(ha, 'ci_one', 'due'))
+                                          and a['published_at'] >= cutoff else False), timeout=100)
+                require(fresh['revision'] == before['revision'] and fresh['history'] == before['history']
+                        and parent_durable_state(ha) == durable,
+                        'SECURITY FAIL: state changed after unauthorized request')
+                print('PASS:', case, flush=True)
+            except Exception as exc:
+                failures.append(case + ': ' + type(exc).__name__)
+                print('FAIL:', case, type(exc).__name__, flush=True)
+                # Never run the next case against a contaminated occurrence.
+                # Preserve the failure even if an authorized undo succeeds.
+                if parent_durable_state(ha) != durable:
+                    restore_due()
+    require(not failures, 'Direct authorization failures: ' + '; '.join(failures))
+
+
+def exercise(ha, artifacts, config):
     wait_for('onboarded user has a native person mapping',
              lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
     parent, parent_id = create_family_user(ha, 'ci_parent')
@@ -460,6 +582,7 @@ def exercise(ha, artifacts):
             {'profile': 'ci_one', 'period': 'morning', 'operation': 'undo', 'day': 'today'})
     wait_for('undo restores due state', lambda: status(ha, 'ci_one', 'due'))
     exercise_ios_skip(ha, child)
+    exercise_direct_transport_authorization(ha, config, parent, child, parent_id, child_id)
     print('PASS: all live checks', flush=True)
 
 
@@ -486,7 +609,7 @@ def run(artifacts):
                     (artifacts / 'check-config.log').write_bytes(result.output)
                     require(result.exit_code == 0 and not re.search(rb'\bERROR\b', result.output),
                             'HA configuration validation reported errors; see check-config.log')
-                    exercise(ha, artifacts)
+                    exercise(ha, artifacts, config)
                 except BaseException:
                     (artifacts / 'home-assistant.log').write_bytes(
                         ha.get_wrapped_container().logs())
