@@ -20,6 +20,16 @@ The configuration fixture is staged automatically. Screenshots show the actual i
 4. Review the resulting Markdown and image diff, then commit the reviewed images and manifest with the documentation. The static documentation builder includes only the approved, manifest-listed images. Do not embed expiring artifact URLs in published documentation.
 5. For future changes to UI or instructions, capture again on the relevant revision, review, and replace the corresponding approved set. Retain the earlier images with their version-specific release docs and Git history. If an image is stale, remove or replace it rather than asserting the old screenshot is current.
 
-No reviewed screenshots are present until the first successful capture and promotion. Do not substitute fabricated screenshots.
+## First capture review — 2026-12-06
+
+[Run 47680377474](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47680377474), commit `6d354ad52d440e04814be2b9131a1935ce2c27b9`, Core 2026.10.4, produced 11 PNGs. All file hashes match the manifest. The original artifact was retained for reference; it is not approved for publication as a complete set.
+
+- 03 and 04 were byte-identical; the morning schedule was incompletely framed.
+- 05 and 06 did not show all required notification and acknowledgment controls.
+- 11 showed card titles and buttons before the asynchronous status templates rendered.
+- 01, 02, 03, 07, 08 and 09 showed the intended views. 10 showed the Other dates view with some lower controls clipped.
+- The fixture uses enabled synthetic automations, accelerated schedules and two fictional profiles. These screenshots must not be interpreted as recommended defaults or actual HAOS installation steps.
+
+The capture logic now requires key rendered content within the viewport, centers configuration fields, and rejects duplicate screenshot hashes. Repeat the live capture and visually review the new set before promotion. Do not substitute fabricated screenshots.
 
 Original project documentation: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt). Home Assistant UI imagery depicts third-party software; its original elements retain applicable upstream rights.
