@@ -1,5 +1,13 @@
 # Changelog
 
+## Proposed v0.1.0-rc.1 — synthetic software candidate (unreleased)
+
+- Native dashboard and synthetic Companion reminder actions with durable state, recovery and private history.
+- Live Core integration covers non-admin parent and child identities, REST/WebSocket direct-call detection, caregiver notification capture, and restart persistence.
+- Known direct service authorization limitation remains: detection and attribution, not prevention. Four unauthorized durable mutations were observed and alerted in the synthetic fixture.
+- Dependency and secret scanning, exact-commit source packaging, checksum verification and candidate deployment documentation.
+- Actual HAOS, device-level iOS delivery and backup/restore acceptance remain outstanding. No real medication use; ESPHome and hardware deferred.
+
 ## 0.0.1-dev — Unreleased
 
 - Record ten approved functional decisions, update acceptance tests and set the inert blueprint escalation default to 30 minutes.

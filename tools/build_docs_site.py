@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from urllib.parse import quote, unquote, urlsplit
 from validate_docs import prose_lines
+from promote_ha_docs import reviewed_assets
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / '.docs-build'
@@ -33,7 +34,8 @@ DIAGRAM = re.compile(r'(?m)^\x60{3}mermaid\s*\n([\s\S]*?)^\x60{3}\s*$')
 def stage(*, chrome):
     tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0'))
     rev = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    allowed = set(PAGES + LICENSES)
+    screenshots = reviewed_assets(ROOT)
+    allowed = set(PAGES + LICENSES + screenshots)
     if not allowed <= tracked:
         raise ValueError('Documentation allowlist contains untracked files')
     if BUILD.is_symlink() or SOURCE.is_symlink():
@@ -45,7 +47,7 @@ def stage(*, chrome):
     diagrams.mkdir(exist_ok=True)
     config = BUILD / 'puppeteer.json'
     config.write_text(json.dumps({'executablePath': chrome, 'args': ['--no-sandbox']}))
-    for name in LICENSES:
+    for name in LICENSES + screenshots:
         target = SOURCE / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)

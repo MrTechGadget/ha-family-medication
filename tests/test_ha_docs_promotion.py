@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from promote_ha_docs import EXPECTED, GROUPS, promote, reviewed_assets
+
+
+class DocumentationScreenshotTests(unittest.TestCase):
+    def fixture(self, root):
+        source = root / 'artifact'
+        source.mkdir()
+        # Minimal signature bytes are test fixtures only, never published imagery.
+        data = b'\x89PNG\r\n\x1a\n' + b'test fixture'
+        entries = []
+        for name in sorted(EXPECTED):
+            (source / name).write_bytes(data)
+            entries.append(dict(file=name, sha256=hashlib.sha256(data).hexdigest(),
+                                caption='Synthetic test fixture', route='/config/fixture'))
+        manifest = dict(schema_version=1, synthetic_only=True, review_required=True,
+                        source_commit='a' * 40, core_version='2026.10.4',
+                        workflow_run_id='123', workflow_run_attempt='1', screenshots=entries)
+        (source / 'manifest.json').write_text(json.dumps(manifest))
+        for filename, groups in GROUPS.items():
+            path = root / filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('\n'.join('<!-- ha-screenshots:' + group + ':start -->\n'
+                                      '<!-- ha-screenshots:' + group + ':end -->'
+                                      for group in groups))
+        return source
+
+    def test_reviewed_set_promoted_and_linked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = self.fixture(root)
+            self.assertEqual(reviewed_assets(root), ())
+            with self.assertRaises(ValueError):
+                promote(source, reviewed=False, root=root)
+            promote(source, reviewed=True, root=root)
+            self.assertEqual(len(reviewed_assets(root)), len(EXPECTED) + 1)
+            for filename, groups in GROUPS.items():
+                body = (root / filename).read_text()
+                for names in groups.values():
+                    for name in names:
+                        self.assertIn('](screenshots/' + name + ')', body)
+            # Re-promote without multiplying the image references.
+            promote(source, reviewed=True, root=root)
+            for filename, groups in GROUPS.items():
+                for names in groups.values():
+                    for name in names:
+                        self.assertEqual((root / filename).read_text().count('](screenshots/' + name + ')'), 1)
+
+    def test_modified_artifact_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = self.fixture(root)
+            (source / sorted(EXPECTED)[0]).write_bytes(b'not a PNG')
+            with self.assertRaises(ValueError):
+                promote(source, reviewed=True, root=root)
+            self.assertEqual(reviewed_assets(root), ())

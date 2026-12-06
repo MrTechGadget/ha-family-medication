@@ -14,6 +14,7 @@ This guide is for eventual fictional-data HAOS testing, not a validated live dep
 | Dashboard action rejected or status unchanged | Check the displayed local date, matching canonical sensor ID, fresh lease, selected period/day/action, mapped native user, and undo expiry. Verify the updated status and trace; a tap alone does not prove acceptance. |
 | Snooze/arrival not resumed | Correct person and destination state, unique zone names, timeout, next-occurrence rollover and heartbeat |
 | Parent alert missing | Escalation enabled, delay override, recipient list, prior issuance marker and notification error |
+| Security alert | Verify status independently, identify the HA account in the persistent notification and private security audit, review native traces and caregiver routing; do not automatically undo medication status. |
 | Schedule change rejected | Expected fail-closed behavior; use the explicit offline cutover procedure |
 | Long downtime rejected | Initial checkpoint limit seven days; initialized known schedule limit 90 days; uncertain history requires review |
 

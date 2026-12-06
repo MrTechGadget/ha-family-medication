@@ -59,6 +59,11 @@ jobs:
           npm --prefix "$audit_dir" audit --audit-level=low
       - run: python -m pip install -r tools/requirements-ci.txt
       - run: python tools/validate_repository.py
+      - name: Verify candidate source packaging
+        run: |
+          rc_dir=$(mktemp -d)
+          python tools/build_release_candidate.py "$rc_dir/candidate" --version v0.1.0-rc.1 --commit "$(git rev-parse HEAD)"
+          (cd "$rc_dir/candidate" && sha256sum -c SHA256SUMS)
       - run: python -m pip install -r tools/requirements-docs.txt
       - run: python -m unittest discover -s tests -p test_dashboard_native_templates.py -v
       - run: npm install -g @mermaid-js/mermaid-cli@12.2.0

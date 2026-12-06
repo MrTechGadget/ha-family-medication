@@ -7,6 +7,7 @@ Use opaque local profile IDs, not real names, in examples and filenames. Medicat
 | Schedule and recipients | HA configuration | Owner-controlled; included in backups |
 | Active state, checkpoint, actors, notice markers | Private profile files | Active state only; backup policy separate |
 | Acknowledgment events | Private JSONL | 90-day recorded-time retention target |
+| Security audit metadata (account ID, role, profile, time, context) | Private security JSONL | 90 days, pruned on subsequent audit writes; no raw command or medication labels |
 | Status and relevant timestamps | Read-only HA sensor | Recorder policy unchanged; accessible to permitted HA users |
 | Native history events | HA event bus and optional Recorder sensor | May contain actor/source; existing HA retention applies |
 | Notification content | Companion app / phone | Generic by default; device and provider retention outside project control |
