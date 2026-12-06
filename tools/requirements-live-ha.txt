@@ -1,0 +1,2 @@
+# Test-only; pinned upstream revision (ha-testcontainer 2.13.0).
+ha-testcontainer[visual] @ git+https://github.com/Lint-Free-Technology/ha-testcontainer.git@0a95cccb9d98744e9734d47ea0ea3b0e3a681e7d
