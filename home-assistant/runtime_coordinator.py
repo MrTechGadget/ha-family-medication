@@ -192,9 +192,19 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         projection['engine'] = engine.dumps()
         if schedule_identity is not None:
             projection['schedule_identity'] = schedule_identity
-        target = dict(version=1, profile=profile, revision=current['revision'] + 1, projection=projection)
-        public_view(target)
-        if projection != current['projection']:
+        # The durable checkpoint is a recovery cursor, not a heartbeat timestamp.
+        # Compare every other persisted field (including the private engine and
+        # notification flags) and commit immediately on any real change or event.
+        # A successful no-op reconciliation renews only the public freshness lease.
+        previous = current['projection']
+        changed_state = (
+            not current['revision'] or bool(incoming)
+            or {k: v for k, v in projection.items() if k != 'checkpoint'}
+            != {k: v for k, v in previous.items() if k != 'checkpoint'}
+        )
+        if changed_state:
+            target = dict(version=1, profile=profile, revision=current['revision'] + 1, projection=projection)
+            public_view(target)
             store.journal.prepare(target, incoming)
             store._recover()
         committed = store._snapshot()
