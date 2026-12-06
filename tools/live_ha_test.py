@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Run native Family Medication preview in a disposable HA container."""
+import argparse
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from zoneinfo import ZoneInfo
+
+from ha_testcontainer import HATestContainer
+from ha_testcontainer.visual import inject_ha_token
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
+from build_preview_bundle import build, BLUEPRINT
+
+VERSION = '2026.10.4'
+PROFILES = ('ci_one', 'ci_two')
+
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def wait_for(label, predicate, timeout=150):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = predicate()
+        if value:
+            print('PASS:', label, flush=True)
+            return value
+        time.sleep(2)
+    raise AssertionError('Timed out: ' + label)
+
+
+def fixture(folder):
+    now = datetime.now(timezone.utc)
+    zone = 'UTC' if 2 <= now.hour < 22 else 'Pacific/Honolulu'
+    local = now.astimezone(ZoneInfo(zone))
+    due = (local - timedelta(minutes=2)).strftime('%H:%M')
+    bundle = build(folder / 'bundle', PROFILES, zone,
+                   (now - timedelta(minutes=10)).isoformat(), now=now)
+    config = bundle / 'config'
+    automations = []
+    for profile in PROFILES:
+        path = config / 'medication_tools' / (profile + '.local.json')
+        data = json.loads(path.read_text())
+        data['periods'] = {'morning': [due, due]}
+        path.write_text(json.dumps(data), encoding='utf-8')
+        automations.append({
+            'id': 'live_' + profile,
+            'alias': 'Live ' + profile,
+            'use_blueprint': {'path': str(BLUEPRINT.relative_to('blueprints/automation')),
+                              'input': {
+                                  'profile_name': profile,
+                                  'profile_id': profile,
+                                  'profile_enabled': True,
+                                  'person_entity': 'person.test_admin',
+                                  'notify_action': 'notify.mobile_app_ci_test',
+                                  'morning_weekday_time': due + ':00',
+                                  'morning_weekend_time': due + ':00',
+                                  'afternoon_enabled': False,
+                                  'evening_enabled': False,
+                                  'critical_alerts': False,
+                                  'repeat_minutes': 0,
+                              }},
+        })
+    # Generated only in the disposable config directory. The group has no
+    # recipients: no real mobile app, notifications, or household data.
+    (config / 'configuration.yaml').write_text(
+        'homeassistant:\n'
+        '  name: Synthetic CI\n'
+        '  latitude: 0\n  longitude: 0\n  elevation: 0\n'
+        '  unit_system: metric\n  time_zone: ' + zone + '\n'
+        '  packages: !include_dir_named packages\n'
+        'frontend:\napi:\nconfig:\nperson:\nzone:\n'
+        'automation: !include automations.yaml\n'
+        'notify:\n  - platform: group\n    name: mobile_app_ci_test\n'
+        '    services: []\n'
+        'lovelace:\n  dashboards:\n    medication-test:\n'
+        '      mode: yaml\n      title: Synthetic medication\n'
+        '      filename: dashboard.yaml\n      show_in_sidebar: true\n',
+        encoding='utf-8')
+    (config / 'automations.yaml').write_text(json.dumps(automations), encoding='utf-8')
+    (config / 'dashboard.yaml').write_bytes((bundle / 'dashboard.yaml').read_bytes())
+    return config
+
+
+def get(ha, path):
+    response = ha.api('GET', path)
+    if response.status_code in (404, 503):
+        return {}
+    response.raise_for_status()
+    return response.json()
+
+
+def service(ha, name, data):
+    domain, action = name.split('.', 1)
+    response = ha.api('POST', 'services/' + domain + '/' + action, json=data)
+    response.raise_for_status()
+
+
+def sensor(ha, profile):
+    return get(ha, 'states/sensor.medication_' + profile)
+
+
+def status(ha, profile, expected):
+    state = sensor(ha, profile)
+    attrs = state.get('attributes', {})
+    if attrs.get('healthy') is True and attrs.get('morning', {}).get('status') == expected:
+        return attrs
+    return False
+
+
+def dashboard_test(ha, artifacts):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(viewport={'width': 1280, 'height': 900})
+            try:
+                inject_ha_token(page, ha.get_url(), ha.get_token())
+                page.goto(ha.get_url() + '/medication-test/family-status')
+                card = page.locator('hui-vertical-stack-card').filter(
+                    has_text='Test profile ci_one')
+                card.get_by_text('Test profile ci_one', exact=True).wait_for(timeout=60000)
+                card.get_by_text('Due', exact=True).wait_for(timeout=60000)
+                card.get_by_text('Acknowledge morning', exact=True).click()
+                wait_for('dashboard acknowledgment reaches coordinator',
+                         lambda: status(ha, 'ci_one', 'taken'))
+                card.get_by_text('Acknowledged', exact=True).wait_for(timeout=60000)
+                require(status(ha, 'ci_two', 'due'), 'Other profile changed on acknowledgment')
+                # Keep the acknowledged state for duplicate and restart tests.
+                print('PASS: native dashboard renders and acknowledges', flush=True)
+            except BaseException:
+                page.screenshot(path=str(artifacts / 'dashboard-failure.png'))
+                raise
+        finally:
+            browser.close()
+
+
+def exercise(ha, artifacts):
+    wait_for('onboarded user has a native person mapping',
+             lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
+    one = wait_for('first profile due', lambda: status(ha, 'ci_one', 'due'))
+    wait_for('second profile due', lambda: status(ha, 'ci_two', 'due'))
+    issued = datetime.fromisoformat(one['published_at'])
+    expires = datetime.fromisoformat(one['expires_at'])
+    require(expires - issued == timedelta(seconds=90), 'Unexpected freshness lease')
+    wait_for('coordinator republishes within two heartbeat intervals',
+             lambda: (status(ha, 'ci_one', 'due') or {}).get('published_at', '') > one['published_at'],
+             timeout=65)
+    dashboard_test(ha, artifacts)
+    taken = status(ha, 'ci_one', 'taken')
+    history = taken['history']
+    require(history['available'] and any(
+        row['action'] == 'taken' for row in history['rows']), 'Missing acknowledgment history')
+    # An ineligible duplicate must not create an additional history record.
+    response = ha.api('POST', 'services/script/family_medication_dashboard_command',
+                      json={'profile': 'ci_one', 'period': 'morning',
+                            'operation': 'acknowledge', 'day': 'today'})
+    require(response.status_code < 300 or response.status_code in (400, 500),
+            'Unexpected duplicate action response')
+    before = taken['published_at']
+    fresh = wait_for('fresh view after duplicate',
+                     lambda: a if (a := status(ha, 'ci_one', 'taken')) and a['published_at'] > before else False, timeout=65)
+    require(fresh['history']['count'] == history['count'], 'Duplicate history record')
+
+    service(ha, 'automation.turn_off', {'entity_id': 'automation.live_ci_two',
+                                       'stop_actions': True})
+    wait_for('stale second profile expires',
+             lambda: sensor(ha, 'ci_two').get('state') == 'unavailable'
+             and sensor(ha, 'ci_two').get('attributes', {}).get('healthy') is False,
+             timeout=135)
+    require(status(ha, 'ci_one', 'taken'), 'Healthy profile lost state')
+    service(ha, 'automation.turn_on', {'entity_id': 'automation.live_ci_two'})
+    wait_for('second profile requires fresh publication',
+             lambda: status(ha, 'ci_two', 'due'), timeout=65)
+
+    old = status(ha, 'ci_one', 'taken')['published_at']
+    ha.get_wrapped_container().restart(timeout=30)
+    # The existing long-lived token remains valid in the same disposable config.
+    import requests
+
+    def recovered():
+        try:
+            current = status(ha, 'ci_one', 'taken')
+            return current if current and current['published_at'] > old else False
+        except (requests.ConnectionError, requests.Timeout):
+            return False
+
+    restored = wait_for('restart restores acknowledged occurrence with fresh lease', recovered,
+                        timeout=180)
+    require(restored['history']['count'] == history['count'], 'Restart altered history')
+    service(ha, 'script.family_medication_dashboard_command',
+            {'profile': 'ci_one', 'period': 'morning', 'operation': 'undo', 'day': 'today'})
+    wait_for('undo restores due state', lambda: status(ha, 'ci_one', 'due'))
+    print('PASS: all live checks', flush=True)
+
+
+def run(artifacts):
+    artifacts.mkdir(parents=True, exist_ok=True)
+    # Pull before creating time-relative fixtures.
+    subprocess.run(['docker', 'pull', 'ghcr.io/home-assistant/home-assistant:' + VERSION],
+                   check=True, timeout=600)
+    with tempfile.TemporaryDirectory(prefix='family-medication-live-') as temp:
+        config = fixture(Path(temp))
+        ha = HATestContainer(version=VERSION, config_path=config,
+                             password=secrets.token_urlsafe(32))
+        # Testcontainers passes the ports mapping to Docker's SDK. Explicitly
+        # bind the randomly assigned host port to loopback, not all interfaces.
+        ha.ports['8123'] = ('127.0.0.1', None)
+        try:
+            with ha:
+                try:
+                    result = ha.get_wrapped_container().exec_run(
+                        ['python', '-m', 'homeassistant', '--script', 'check_config',
+                         '--config', '/config'])
+                    (artifacts / 'check-config.log').write_bytes(result.output)
+                    require(result.exit_code == 0, 'HA configuration validation failed')
+                    exercise(ha, artifacts)
+                except BaseException:
+                    (artifacts / 'home-assistant.log').write_bytes(
+                        ha.get_wrapped_container().logs())
+                    raise
+        except BaseException:
+            # The library cleans up its container even on onboarding failure.
+            log = config / 'home-assistant.log'
+            if log.is_file() and not (artifacts / 'home-assistant.log').exists():
+                (artifacts / 'home-assistant.log').write_bytes(log.read_bytes())
+            raise
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--artifacts', type=Path, required=True)
+    run(parser.parse_args().artifacts)
