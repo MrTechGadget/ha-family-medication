@@ -15,9 +15,9 @@ class DocumentationScreenshotTests(unittest.TestCase):
         source = root / 'artifact'
         source.mkdir()
         # Minimal signature bytes are test fixtures only, never published imagery.
-        data = b'\x89PNG\r\n\x1a\n' + b'test fixture'
         entries = []
         for name in sorted(EXPECTED):
+            data = b'\x89PNG\r\n\x1a\n' + name.encode('ascii')
             (source / name).write_bytes(data)
             entries.append(dict(file=name, sha256=hashlib.sha256(data).hexdigest(),
                                 caption='Synthetic test fixture', route='/config/fixture'))
@@ -60,5 +60,19 @@ class DocumentationScreenshotTests(unittest.TestCase):
             source = self.fixture(root)
             (source / sorted(EXPECTED)[0]).write_bytes(b'not a PNG')
             with self.assertRaises(ValueError):
+                promote(source, reviewed=True, root=root)
+            self.assertEqual(reviewed_assets(root), ())
+
+    def test_duplicate_content_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = self.fixture(root)
+            manifest_path = source / 'manifest.json'
+            manifest = json.loads(manifest_path.read_text())
+            first, second = manifest['screenshots'][:2]
+            (source / second['file']).write_bytes((source / first['file']).read_bytes())
+            second['sha256'] = first['sha256']
+            manifest_path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, 'Duplicate screenshot content'):
                 promote(source, reviewed=True, root=root)
             self.assertEqual(reviewed_assets(root), ())
