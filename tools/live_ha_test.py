@@ -104,20 +104,22 @@ class FamilyUser:
     _mint_long_lived_token = HATestContainer._mint_long_lived_token
     _ws_call = HATestContainer._ws_call
 
-    def __init__(self, url, username, password):
-        self.url = url
+    def __init__(self, container, username, password):
+        self.container = container
         self._username = username
         self._password = password
         self.token = self._password_login()
 
     def get_url(self):
-        return self.url
+        # Docker can allocate a different published port after restart.
+        # Resolve it for every REST, WebSocket and password-login request.
+        return self.container.get_url()
 
     def get_token(self):
         return self.token
 
     def api(self, method, path, **kwargs):
-        return requests.request(method, self.url + '/api/' + path.lstrip('/'),
+        return requests.request(method, self.get_url() + '/api/' + path.lstrip('/'),
                                 headers={'Authorization': 'Bearer ' + self.token},
                                 timeout=15, **kwargs)
 
@@ -139,7 +141,7 @@ def create_family_user(ha, name):
     ws_result(ha, 'config/auth_provider/homeassistant/create',
               user_id=user_id, username=name, password=password)
     ws_result(ha, 'person/create', name=name, user_id=user_id)
-    client = FamilyUser(ha.get_url(), name, password)
+    client = FamilyUser(ha, name, password)
     require(ws_result(client, 'auth/current_user')['id'] == user_id,
             'Authenticated user differs from configured person')
     wait_for(name + ' has a real person mapping',
@@ -279,8 +281,8 @@ def exercise(ha, artifacts):
 
     old = status(ha, 'ci_one', 'taken')['published_at']
     ha.get_wrapped_container().restart(timeout=30)
-    # The existing long-lived token remains valid in the same disposable config.
-    import requests
+    # The same tokens remain valid in the disposable configuration; the
+    # published Docker endpoint may have changed.
 
     def recovered():
         try:
@@ -292,6 +294,12 @@ def exercise(ha, artifacts):
     restored = wait_for('restart restores acknowledged occurrence with fresh lease', recovered,
                         timeout=180)
     require(restored['history']['count'] == history['count'], 'Restart altered history')
+    for client, expected_id, label in ((parent, parent_id, 'parent'), (child, child_id, 'child')):
+        require(ws_result(client, 'auth/current_user')['id'] == expected_id,
+                label + ' identity changed after restart')
+        require(get(client, 'states/person.ci_' + label).get('attributes', {}).get('user_id') == expected_id,
+                label + ' REST access or person mapping changed after restart')
+        print('PASS:', label + ' original token works through the current endpoint after restart', flush=True)
     service(parent, 'script.family_medication_dashboard_command',
             {'profile': 'ci_one', 'period': 'morning', 'operation': 'undo', 'day': 'today'})
     wait_for('undo restores due state', lambda: status(ha, 'ci_one', 'due'))
