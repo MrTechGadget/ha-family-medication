@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from ha_testcontainer import HATestContainer
 from ha_testcontainer.visual import inject_ha_token
 from playwright.sync_api import sync_playwright
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
 from build_preview_bundle import build, BLUEPRINT
@@ -63,7 +64,8 @@ def fixture(folder):
                                   'profile_name': profile,
                                   'profile_id': profile,
                                   'profile_enabled': True,
-                                  'person_entity': 'person.test_admin',
+                                  'person_entity': 'person.ci_parent' if profile == 'ci_one' else 'person.ci_child',
+                                  'caregiver_people': ['person.ci_parent'] if profile == 'ci_two' else [],
                                   'notify_action': 'notify.mobile_app_ci_test',
                                   'morning_weekday_time': due + ':00',
                                   'morning_weekend_time': due + ':00',
@@ -94,6 +96,57 @@ def fixture(folder):
     return config
 
 
+class FamilyUser:
+    """A distinct, non-admin HA identity in the disposable test container."""
+    # Reuse the same password-login/WebSocket implementation as the pinned
+    # testcontainer dependency's non-admin fixture; never reuse the owner token.
+    _password_login = HATestContainer._password_login
+    _mint_long_lived_token = HATestContainer._mint_long_lived_token
+    _ws_call = HATestContainer._ws_call
+
+    def __init__(self, url, username, password):
+        self.url = url
+        self._username = username
+        self._password = password
+        self.token = self._password_login()
+
+    def get_url(self):
+        return self.url
+
+    def get_token(self):
+        return self.token
+
+    def api(self, method, path, **kwargs):
+        return requests.request(method, self.url + '/api/' + path.lstrip('/'),
+                                headers={'Authorization': 'Bearer ' + self.token},
+                                timeout=15, **kwargs)
+
+
+def ws_result(client, kind, **fields):
+    result = client._ws_call(dict(id=1, type=kind, **fields))
+    # Never include auth response payloads (or credentials) in diagnostics.
+    require(result.get('success') is True, 'HA WebSocket command failed: ' + kind)
+    return result['result']
+
+
+def create_family_user(ha, name):
+    password = secrets.token_urlsafe(32)
+    user = ws_result(ha, 'config/auth/create', name=name,
+                     group_ids=['system-users'])['user']
+    user_id = user['id']
+    require('system-admin' not in user['group_ids'] and not user['is_owner'],
+            'Family user unexpectedly has administrative privileges')
+    ws_result(ha, 'config/auth_provider/homeassistant/create',
+              user_id=user_id, username=name, password=password)
+    ws_result(ha, 'person/create', name=name, user_id=user_id)
+    client = FamilyUser(ha.get_url(), name, password)
+    require(ws_result(client, 'auth/current_user')['id'] == user_id,
+            'Authenticated user differs from configured person')
+    wait_for(name + ' has a real person mapping',
+             lambda: get(ha, 'states/person.' + name).get('attributes', {}).get('user_id') == user_id)
+    return client, user_id
+
+
 def get(ha, path):
     response = ha.api('GET', path)
     if response.status_code in (404, 503):
@@ -120,13 +173,13 @@ def status(ha, profile, expected):
     return False
 
 
-def dashboard_test(ha, artifacts):
+def dashboard_test(ha, artifacts, parent):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
             page = browser.new_page(viewport={'width': 1280, 'height': 900})
             try:
-                inject_ha_token(page, ha.get_url(), ha.get_token())
+                inject_ha_token(page, parent.get_url(), parent.get_token())
                 page.goto(ha.get_url() + '/medication-test/family-status')
                 card = page.locator('hui-vertical-stack-card').filter(
                     has_text='Test profile ci_one')
@@ -146,9 +199,46 @@ def dashboard_test(ha, artifacts):
             browser.close()
 
 
+def dashboard_command(client, profile, operation):
+    return client.api('POST', 'services/script/family_medication_dashboard_command',
+                      json={'profile': profile, 'period': 'morning',
+                            'operation': operation, 'day': 'today'})
+
+
+def exercise_family_authorization(ha, parent, child):
+    # Both profiles start due; a child may not acknowledge the parent's dose.
+    before = status(ha, 'ci_one', 'due')
+    require(before, 'Parent must be due before negative authorization test')
+    # Use the child's real HA token, never an injected/fabricated context.
+    response = dashboard_command(child, 'ci_one', 'acknowledge')
+    require(response.status_code < 300 or response.status_code in (400, 403, 500),
+            'Unexpected unauthorized dashboard response')
+    # Allow asynchronous event processing plus a full heartbeat. Require an
+    # independently refreshed view and unchanged durable history, not just HTTP success.
+    cutoff = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+    fresh = wait_for('child cannot acknowledge parent medication',
+                     lambda: a if (a := status(ha, 'ci_one', 'due')) and a['published_at'] >= cutoff else False,
+                     timeout=100)
+    require(fresh['history']['count'] == before['history']['count'],
+            'Unauthorized action changed parent history')
+
+    for client, label in ((child, 'child self-action'), (parent, 'parent caregiver action')):
+        require(status(ha, 'ci_two', 'due'), 'Child must be due before authorization test')
+        dashboard_command(client, 'ci_two', 'acknowledge').raise_for_status()
+        wait_for(label + ' acknowledges child medication',
+                 lambda: status(ha, 'ci_two', 'taken'))
+        require(status(ha, 'ci_one', 'due'), 'Child action changed parent medication')
+        dashboard_command(client, 'ci_two', 'undo').raise_for_status()
+        wait_for(label + ' undoes child medication',
+                 lambda: status(ha, 'ci_two', 'due'))
+
+
 def exercise(ha, artifacts):
     wait_for('onboarded user has a native person mapping',
              lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
+    parent, parent_id = create_family_user(ha, 'ci_parent')
+    child, child_id = create_family_user(ha, 'ci_child')
+    require(parent_id != child_id, 'Family accounts must have distinct identities')
     wait_for('dashboard action script loaded',
              lambda: get(ha, 'states/script.family_medication_dashboard_command').get('state') in ('on', 'off'))
     one = wait_for('first profile due', lambda: status(ha, 'ci_one', 'due'))
@@ -159,13 +249,14 @@ def exercise(ha, artifacts):
     wait_for('coordinator republishes within two heartbeat intervals',
              lambda: (status(ha, 'ci_one', 'due') or {}).get('published_at', '') > one['published_at'],
              timeout=65)
-    dashboard_test(ha, artifacts)
+    exercise_family_authorization(ha, parent, child)
+    dashboard_test(ha, artifacts, parent)
     taken = status(ha, 'ci_one', 'taken')
     history = taken['history']
     require(history['available'] and any(
         row['action'] == 'taken' for row in history['rows']), 'Missing acknowledgment history')
     # An ineligible duplicate must not create an additional history record.
-    response = ha.api('POST', 'services/script/family_medication_dashboard_command',
+    response = parent.api('POST', 'services/script/family_medication_dashboard_command',
                       json={'profile': 'ci_one', 'period': 'morning',
                             'operation': 'acknowledge', 'day': 'today'})
     require(response.status_code < 300 or response.status_code in (400, 500),
@@ -201,7 +292,7 @@ def exercise(ha, artifacts):
     restored = wait_for('restart restores acknowledged occurrence with fresh lease', recovered,
                         timeout=180)
     require(restored['history']['count'] == history['count'], 'Restart altered history')
-    service(ha, 'script.family_medication_dashboard_command',
+    service(parent, 'script.family_medication_dashboard_command',
             {'profile': 'ci_one', 'period': 'morning', 'operation': 'undo', 'day': 'today'})
     wait_for('undo restores due state', lambda: status(ha, 'ci_one', 'due'))
     print('PASS: all live checks', flush=True)
