@@ -40,6 +40,8 @@ def validated(directory, *, approved=False):
     entries = {row['file']: row for row in rows}
     if set(entries) != EXPECTED or len(rows) != len(EXPECTED):
         raise ValueError('Incomplete or unexpected screenshot set')
+    if len({row.get('sha256') for row in rows}) != len(rows):
+        raise ValueError('Duplicate screenshot content; capture a distinct image for every required view')
     for name, row in entries.items():
         file = directory / name
         if file.is_symlink() or not file.is_file():
