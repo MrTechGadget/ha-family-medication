@@ -35,6 +35,9 @@ If packages already use another include convention, adapt the package placement 
 
 In Settings → Automations & scenes → Blueprints, select Family Medication — SYNTHETIC TEST ONLY and create one automation for each profile. Keep the profile_enabled input false until the test sequence calls for enabling it. Match each profile ID to its generated sensor and local JSON file.
 
+<!-- ha-screenshots:blueprint:start -->
+<!-- ha-screenshots:blueprint:end -->
+
 | Setting | Example / default |
 | --- | --- |
 | Display name | Test Person 1 |
@@ -55,6 +58,9 @@ In Settings → Automations & scenes → Blueprints, select Family Medication �
 | Fictional medication labels | Hidden by default |
 
 Set weekday/weekend times independently; do not choose overlapping scheduled times. Choose home, optional work/school and custom zone entities; keep friendly names unique. Configure caregiver person entities and parent notification actions separately, with one action per line. Set Security alert notification actions to trusted test caregiver targets on every profile (blank falls back to parent notification actions). Verify a synthetic security alert reaches the intended recipient; if both lists are blank only the HA alert and audit record are produced. Verify the notification targets with a generic test message. Actual HA entity IDs may differ from examples. Local JSON supplies the timezone, explicit synthetic opt-in and initial checkpoint; blueprint inputs override the periods and early window. After initialization, do not change the timetable or early window without the explicit [schedule change procedure](backup-recovery.md).
+
+<!-- ha-screenshots:configuration:start -->
+<!-- ha-screenshots:configuration:end -->
 
 ## 5. Install the dashboard
 
