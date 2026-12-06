@@ -33,7 +33,7 @@
 - [x] Native read-only five-profile dashboard preview.
 - [x] Native dashboard acknowledgment and undo using explicit occurrence selection.
 - [x] Native history presentation: ten recent relevant events per profile, 90-day archive retained.
-- [x] Streamlined period review buttons with exact phone confirmation and advanced dashboard-only fallback.
+- [x] Direct native dashboard acknowledgment and undo buttons; no separate phone confirmation or JSON entry. Earlier and tomorrow selections use a secondary view.
 - [x] Offline software-only bundle generator for up to five profiles.
 - [x] Guarded offline synthetic schedule migration and longer known-schedule recovery.
 - [x] Software regression coverage for concurrent profiles, replay, overlapping windows and interrupted acknowledgment persistence.

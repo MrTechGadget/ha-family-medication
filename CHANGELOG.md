@@ -126,3 +126,6 @@ Documentation license: [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt).
 
 ### Local-day dashboard correction
 - Project today's local calendar day independently of the private durable slots, show earlier unresolved occurrences separately, and reject previous-day dashboard publications. Show future schedules outside the early window without creating action eligibility or fabricating past history. Expose every eligible exact occurrence grouped by period, including same-period overlaps, and request separately dated phone confirmations. Update runtime, blueprint, sensor package and dashboard together; no private state migration. HAOS rendering remains unverified.
+
+### Direct dashboard acknowledgment and undo
+- Replace the separate phone review and manual JSON workflow with native one-tap Acknowledge and Undo buttons. Keep rare earlier/tomorrow choices in Other dates; select one exact fresh descriptor at invocation and revalidate authorization, generation and eligibility in the existing coordinator. No new helpers or custom frontend; HAOS execution and feedback remain unverified.

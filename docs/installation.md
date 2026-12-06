@@ -58,7 +58,7 @@ Set weekday/weekend times independently; do not choose overlapping scheduled tim
 
 ## 5. Install the dashboard
 
-Create a dedicated dashboard in Settings → Dashboards. Open its raw configuration editor and paste the generated dashboard.yaml contents. JSON is valid YAML. Do not replace another dashboard. Compare the actual sensor IDs in Developer Tools → States to sensor.medication_p1 through sensor.medication_p5 and adjust dashboard references if necessary. The dashboard has Family status, History and Review views. Keep access limited to trusted household users; dashboard visibility is not a privacy boundary.
+Create a dedicated dashboard in Settings → Dashboards. Open its raw configuration editor and paste the generated dashboard.yaml contents. JSON is valid YAML. Do not replace another dashboard. Verify the actual sensor IDs in Developer Tools → States match sensor.medication_p1 through sensor.medication_p5 (or the corresponding configured profile IDs). Direct dashboard actions derive the sensor ID from the profile ID. If HA assigned a different ID, resolve the conflict and rename the project sensor to its expected ID; do not rename an unrelated sensor. The dashboard has Family status, History and Other dates views. Install the matching generated package, blueprint and dashboard together; remove the obsolete dashboard review script if upgrading an older synthetic preview. Keep access limited to trusted household users; dashboard visibility is not a privacy boundary.
 
 ## 6. Verify before enabling
 

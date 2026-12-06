@@ -420,29 +420,28 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(result['history'], dict(available=False, count=0, rows=[]))
         self.assertEqual(result['reminder']['period'], 'morning')
 
-    def test_review_confirmation_does_not_mutate_and_is_exact(self):
+    def test_direct_dashboard_descriptor_does_not_retarget_after_undo(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
         first = run('p1', now=self.now, **args)
-        choice = first['dashboard_confirmations']['morning'][0]
+        choice = first['dashboard_actions']['morning'][0]
         self.assertIsNone(first['accepted'])
-        self.assertEqual(first['view']['periods']['morning']['status'], 'due')
-        self.assertEqual(choice['command'], first['reminder']['action'])
-        accepted = run('p1', now=self.now, request=choice['command'], user='a'*32, **args)
+        accepted = run('p1', now=self.now, dashboard_selection=choice, user='a'*32, **args)
         self.assertTrue(accepted['accepted'])
-        self.assertFalse(run('p1', now=self.now, request=choice['command'], user='a'*32, **args)['accepted'])
-        undo = accepted['dashboard_confirmations']['morning'][0]
-        self.assertEqual(undo['command'], accepted['correction']['action'])
-        self.assertTrue(run('p1', now=self.now+timedelta(minutes=1), request=undo['command'], user='a'*32, **args)['accepted'])
-        self.assertFalse(run('p1', now=self.now+timedelta(minutes=1), request=choice['command'], user='a'*32, **args)['accepted'])
+        self.assertEqual(accepted['history']['rows'][0]['source'], 'dashboard')
+        undo = accepted['dashboard_actions']['morning'][0]
+        self.assertTrue(run('p1', now=self.now+timedelta(minutes=1), dashboard_selection=undo, user='a'*32, **args)['accepted'])
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now+timedelta(minutes=1), dashboard_selection=choice, user='a'*32, **args)
 
-    def test_review_confirmation_cannot_retarget_next_day(self):
+    def test_direct_dashboard_descriptor_cannot_retarget_next_day(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True, member_ids=['a'*32])
         first = run('p1', now=self.now, **args)
-        choice = first['dashboard_confirmations']['morning'][0]
-        later = run('p1', now=self.now+timedelta(days=1), request=choice['command'], user='a'*32, **args)
-        self.assertFalse(later['accepted'])
+        choice = first['dashboard_actions']['morning'][0]
+        with self.assertRaises(ValueError):
+            run('p1', now=self.now+timedelta(days=1), dashboard_selection=choice, user='a'*32, **args)
+        later = run('p1', now=self.now+timedelta(days=1), **args)
         self.assertEqual(later['view']['periods']['morning']['status'], 'due')
-        self.assertNotEqual(later['dashboard_confirmations']['morning'][0]['command'], choice['command'])
+        self.assertNotEqual(later['dashboard_actions']['morning'][0]['due'], choice['due'])
 
     def test_explicit_schedule_cutover_preserves_history_and_rejects_old_action(self):
         args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True)

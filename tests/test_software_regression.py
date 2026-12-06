@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
 from reconcile_bridge import run
 from profile_store import ProfileStore
+from command_policy import action_id
 
 
 class SoftwareRegressionTests(unittest.TestCase):
@@ -74,9 +75,12 @@ class SoftwareRegressionTests(unittest.TestCase):
         choices = first['dashboard_actions']
         self.assertEqual(set(choices), {'morning', 'afternoon'})
         self.invoke('p2')
+        choice = choices['afternoon'][0]
+        occurrence = json.dumps(['p1', choice['period'], choice['due']], separators=(',', ':'))
+        command = action_id('acknowledge', occurrence, choice['generation'])
         with self.assertRaises(ValueError):
-            self.invoke('p2', request=first['dashboard_confirmations']['afternoon'][0]['command'], user='2'*32)
-        accepted = self.invoke(dashboard_selection=choices['afternoon'][0], user='1'*32)
+            self.invoke('p2', request=command, user='2'*32)
+        accepted = self.invoke(dashboard_selection=choice, user='1'*32)
         self.assertTrue(accepted['accepted'])
         self.assertEqual(accepted['view']['periods']['morning']['status'], 'due')
         self.assertEqual(accepted['view']['periods']['afternoon']['status'], 'taken')
@@ -135,7 +139,6 @@ class SoftwareRegressionTests(unittest.TestCase):
         self.assertEqual(result['view']['state'], 'due')
         choices = result['dashboard_actions']['morning']
         self.assertEqual([c['due'] for c in choices], [old_due, new_due])
-        self.assertEqual(len(result['dashboard_confirmations']['morning']), 2)
         accepted = self.invoke(now=next_day, dashboard_selection=choices[1], user='1'*32)
         self.assertTrue(accepted['accepted'])
         self.assertEqual(accepted['view']['periods']['morning']['status'], 'taken')

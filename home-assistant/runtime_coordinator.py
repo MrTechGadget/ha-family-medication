@@ -200,7 +200,6 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         committed = store._snapshot()
         view = daily_view(envelope(committed, now), engine, profile, now, periods, zone)
         dashboard_actions = {}
-        dashboard_confirmations = {}
         eligible = set(engine.eligible(profile, now, early_minutes))
         # Every eligible occurrence is independently selectable, even when two
         # occurrences of the same period overlap across local midnight.
@@ -213,8 +212,6 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 choice = dict(period=period, due=dose.due, generation=generation(dose),
                               action='undo' if dose.status == 'taken' else 'acknowledge')
                 dashboard_actions.setdefault(period, []).append(choice)
-                dashboard_confirmations.setdefault(period, []).append(dict(choice,
-                    command=action_id(choice['action'], dose.id, generation(dose))))
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
         if command is None and not include_actions and not escalation_delays:
@@ -244,4 +241,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'dashboard_confirmations': dashboard_confirmations, 'command': command if accepted else None}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}

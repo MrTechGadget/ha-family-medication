@@ -88,19 +88,24 @@ class PackageTests(unittest.TestCase):
         from dashboard_preview import dashboard
         config = dashboard(['p1', 'p2', 'p3', 'p4', 'p5'])
         cards = config['views'][0]['cards']
-        self.assertEqual(len(cards), 7)
-        self.assertTrue(all(c['type'] == 'markdown' for c in cards[:-1]))
-        for i, card in enumerate(cards[1:-1], 1):
+        self.assertEqual(len(cards), 6)
+        for i, stack in enumerate(cards[1:], 1):
+            self.assertEqual(stack['type'], 'vertical-stack')
+            card, acknowledge, undo = stack['cards']
             self.assertEqual(card['entity_id'], [f'sensor.medication_p{i}'])
             self.assertIn('Unavailable — status not verified', card['content'])
             self.assertIn('expiry <= as_timestamp(now())', card['content'])
-            self.assertIn("'morning', 'afternoon', 'evening'", card['content'])
             self.assertIn("'taken': 'Acknowledged'", card['content'])
-            self.assertIn('choice | to_json', card['content'])
+            self.assertNotIn('to_json', card['content'])
             self.assertIn("state_attr(e, 'local_date') != now().date().isoformat()", card['content'])
             self.assertIn('Earlier unresolved occurrence', card['content'])
             self.assertIn('for choice in options', card['content'])
-        self.assertEqual(cards[-1]['tap_action'], {'action': 'more-info'})
+            for row, operation in [(acknowledge, 'acknowledge'), (undo, 'undo')]:
+                for button, period in zip(row['cards'], ('morning', 'afternoon', 'evening')):
+                    action = button['tap_action']
+                    self.assertEqual(action['perform_action'], 'script.family_medication_dashboard_command')
+                    self.assertEqual(action['data'], dict(profile=f'p{i}', period=period, operation=operation, day='today'))
+                    self.assertNotIn('confirmation', action)
 
     def test_dashboard_invalid_profiles(self):
         from dashboard_preview import dashboard
@@ -123,19 +128,24 @@ class PackageTests(unittest.TestCase):
         attr = package('p1')['template'][0]['sensor'][0]['attributes']['history']
         self.assertIn('if valid else {}', attr)
 
-    def test_native_period_review_buttons_request_only(self):
+    def test_other_day_buttons_and_single_exact_action_script(self):
         from dashboard_preview import dashboard
         from reconcile_package import native_shell_package
         view = dashboard(['p1', 'p2'])['views'][2]
-        self.assertEqual(view['path'], 'review')
-        stacks = [c for c in view['cards'] if c['type'] == 'horizontal-stack']
-        self.assertEqual(len(stacks), 2)
-        for i, stack in enumerate(stacks, 1):
-            for button, period in zip(stack['cards'], ('morning', 'afternoon', 'evening')):
-                action = button['tap_action']
-                self.assertEqual(action['perform_action'], 'script.family_medication_dashboard_review')
-                self.assertEqual(action['data'], dict(profile=f'p{i}', period=period))
-                self.assertIn('No acknowledgment', action['confirmation']['text'])
-        script = native_shell_package()['script']['family_medication_dashboard_review']
-        self.assertEqual(len(script['sequence']), 1)
-        self.assertEqual(script['sequence'][0]['event'], 'family_medication_dashboard_review')
+        self.assertEqual(view['path'], 'other-dates')
+        for i, stack in enumerate(view['cards'][1:], 1):
+            rows = [c for c in stack['cards'] if c['type'] == 'horizontal-stack']
+            self.assertEqual(len(rows), 4)
+            for row, (day, operation) in zip(rows, [('earlier', 'acknowledge'), ('earlier', 'undo'), ('tomorrow', 'acknowledge'), ('tomorrow', 'undo')]):
+                for button, period in zip(row['cards'], ('morning', 'afternoon', 'evening')):
+                    action = button['tap_action']
+                    self.assertEqual(action['perform_action'], 'script.family_medication_dashboard_command')
+                    self.assertEqual(action['data'], dict(profile=f'p{i}', period=period, operation=operation, day=day))
+                    self.assertNotIn('confirmation', action)
+        scripts = native_shell_package()['script']
+        self.assertEqual(set(scripts), {'family_medication_dashboard_command'})
+        script = scripts['family_medication_dashboard_command']
+        self.assertEqual(set(script['fields']), {'profile', 'period', 'operation', 'day'})
+        self.assertEqual(script['sequence'][-1]['event'], 'family_medication_dashboard_command')
+        self.assertEqual(script['sequence'][-1]['event_data']['selection'], '{{ matches[0] }}')
+        self.assertTrue(any('matches | length != 1' in str(step) for step in script['sequence']))
