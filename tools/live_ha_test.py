@@ -564,6 +564,7 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
             case = transport + ' / ' + label
             before, durable, data = prepare(user, caregivers)
             previous = set(security_alerts(ha))
+            restored = False
             try:
                 # A successful alert is required independently of whether HA
                 # or the bridge permits the request. This is a detective control.
@@ -579,6 +580,7 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
                 if changed:
                     print('OBSERVED: unauthorized durable mutation:', case, flush=True)
                     restore_due()
+                    restored = True
                 else:
                     cutoff = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
                     fresh = wait_for('fresh parent state: ' + case,
@@ -595,7 +597,7 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
                 print('FAIL: detection:', case, type(exc).__name__, flush=True)
                 # Preserve each failure and restore the synthetic occurrence
                 # before exercising another case.
-                if parent_durable_state(ha) != durable:
+                if not restored and parent_durable_state(ha) != durable:
                     restore_due()
 
     require(not failures, 'Direct security detection failures: ' + '; '.join(failures))
