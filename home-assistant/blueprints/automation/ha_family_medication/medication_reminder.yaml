@@ -590,6 +590,13 @@ max: 10
             {% if security_actor == state_attr(person, 'user_id') %}profile member
             {% elif security_actor in (caregiver_people | map('state_attr', 'user_id') | reject('none') | list) %}configured caregiver
             {% else %}not assigned to profile{% endif %}
+      - variables:
+          security_audit_result: {}
+      - action: shell_command.family_medication_security_audit
+        data:
+          event: "{{ dict(profile=profile, actor=security_actor, context_id=trigger.event.context.id | lower, recorded_at=trigger.event.time_fired.isoformat(), role=security_role | trim) | to_json | base64_encode }}"
+        response_variable: security_audit_result
+        continue_on_error: true
       - action: persistent_notification.create
         data:
           notification_id: "{{ security_id }}"
@@ -600,6 +607,7 @@ max: 10
             (HA user ID: {{ security_actor }}; role: {{ security_role }}).
             Verify medication status independently. This alert records an attempt,
             not proof that a medication record changed.
+            {{ 'Security audit write failed; investigate.' if security_audit_result.returncode | default(-1) != 0 else 'Security audit recorded.' }}
       - repeat:
           for_each: "{{ security_recipients }}"
           sequence:
