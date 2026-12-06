@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from ha_testcontainer import HATestContainer
 from ha_testcontainer.visual import inject_ha_token
 from playwright.sync_api import sync_playwright
+from capture_ha_docs import DocumentationScreenshots
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'home-assistant'))
@@ -220,7 +221,7 @@ def status(ha, profile, expected):
     return False
 
 
-def dashboard_test(ha, artifacts, parent):
+def dashboard_test(ha, artifacts, parent, screenshots=None):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
@@ -232,6 +233,9 @@ def dashboard_test(ha, artifacts, parent):
                     has_text='Test profile ci_one')
                 card.get_by_text('Test profile ci_one', exact=True).wait_for(timeout=60000)
                 card.get_by_role('row').filter(has=page.get_by_role('cell', name='Morning', exact=True)).get_by_role('cell', name='Due', exact=True).wait_for(timeout=60000)
+                if screenshots:
+                    screenshots.capture(page, '07-family-status-due.png',
+                                        card.get_by_role('cell', name='Due', exact=True).first)
                 card.get_by_text('Acknowledge morning', exact=True).click()
                 wait_for('dashboard acknowledgment reaches coordinator',
                          lambda: status(ha, 'ci_one', 'taken'))
@@ -239,6 +243,10 @@ def dashboard_test(ha, artifacts, parent):
                 require(status(ha, 'ci_two', 'due'), 'Other profile changed on acknowledgment')
                 # Keep the acknowledged state for duplicate and restart tests.
                 print('PASS: native dashboard renders and acknowledges', flush=True)
+                if screenshots:
+                    screenshots.capture(page, '08-family-status-acknowledged.png',
+                                        card.get_by_role('cell', name='Acknowledged', exact=True).first)
+                    screenshots.dashboard_views(page, parent)
             except BaseException:
                 page.screenshot(path=str(artifacts / 'dashboard-failure.png'))
                 raise
@@ -621,7 +629,7 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
     print('PASS: security audit retained across restart', flush=True)
 
 
-def exercise(ha, artifacts, config):
+def exercise(ha, artifacts, config, screenshots=None):
     wait_for('onboarded user has a native person mapping',
              lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
     parent, parent_id = create_family_user(ha, 'ci_parent')
@@ -639,7 +647,7 @@ def exercise(ha, artifacts, config):
              timeout=65)
     exercise_ios(ha, parent, child)
     exercise_family_authorization(ha, parent, child)
-    dashboard_test(ha, artifacts, parent)
+    dashboard_test(ha, artifacts, parent, screenshots)
     taken = status(ha, 'ci_one', 'taken')
     history = taken['history']
     require(history['available'] and any(
@@ -693,10 +701,15 @@ def exercise(ha, artifacts, config):
     exercise_ios_skip(ha, child)
     exercise_direct_transport_authorization(ha, config, parent, child, parent_id, child_id)
     print('PASS: all live checks', flush=True)
+    if screenshots:
+        screenshots.configuration(ha)
+        screenshots.finish()
+        print('PASS: documentation screenshot coverage complete', flush=True)
 
 
-def run(artifacts):
+def run(artifacts, documentation=None):
     artifacts.mkdir(parents=True, exist_ok=True)
+    screenshots = DocumentationScreenshots(documentation, VERSION) if documentation else None
     # Pull before creating time-relative fixtures.
     subprocess.run(['docker', 'pull', 'ghcr.io/home-assistant/home-assistant:' + VERSION],
                    check=True, timeout=600)
@@ -718,7 +731,7 @@ def run(artifacts):
                     (artifacts / 'check-config.log').write_bytes(result.output)
                     require(result.exit_code == 0 and not re.search(rb'\bERROR\b', result.output),
                             'HA configuration validation reported errors; see check-config.log')
-                    exercise(ha, artifacts, config)
+                    exercise(ha, artifacts, config, screenshots)
                 except BaseException:
                     (artifacts / 'home-assistant.log').write_bytes(
                         ha.get_wrapped_container().logs())
@@ -751,4 +764,7 @@ def run(artifacts):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--artifacts', type=Path, required=True)
-    run(parser.parse_args().artifacts)
+    parser.add_argument('--documentation-screenshots', type=Path,
+                        help='New directory for reviewed synthetic UI screenshot candidates')
+    args = parser.parse_args()
+    run(args.artifacts, args.documentation_screenshots)
