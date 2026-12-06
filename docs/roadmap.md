@@ -43,13 +43,19 @@
 - [ ] Phase two (deferred): ESPHome station firmware and hardware.
 - [ ] Phase two (deferred): schematic, PCB, enclosure, BOM and assembly.
 
+## Software candidate evidence
+- [x] Manual live Home Assistant Core integration tests, including authenticated REST/WebSocket direct-service detection and audit persistence (PR #43).
+- [x] Automated dependency vulnerability and secret scanning in standard CI.
+- [ ] Build and verify immutable source candidate with checksums; run CI and live tests on the exact candidate commit.
+- [ ] Owner approves fictional-data HAOS test window; actual iOS delivery and backup/restore remain unverified.
+
 ## Documentation and release
 - [x] Consolidated software installation/configuration and user documentation drafted.
 - [ ] Review documentation against candidate and verify with a fresh installer.
 - [ ] Execute [release gates](release-checklist.md) and [HAOS validation](../tests/haos-validation.md).
 - [x] D26: configure MkDocs Material, strict build, source revision label and CI-gated automatic Pages deployment.
 - [ ] Verify Pages deployment and retain version-specific documentation with release artifacts.
-- [ ] Expand CI with Markdown lint, diagram validation, secret scanning and release checks.
+- [ ] Complete Markdown lint and release checks; diagram validation and secret scanning are implemented.
 - [ ] Publish initial tested release.
 
 See [traceability](../tests/traceability.md) for decision-level maturity.
