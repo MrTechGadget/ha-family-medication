@@ -45,9 +45,38 @@ class CoordinatorTests(unittest.TestCase):
         before = store.archive.read_text()
         same = self.run_at(self.now)
         self.assertEqual(first, same)
-        next_view = self.run_at(self.now + timedelta(seconds=30))
-        self.assertGreater(next_view['revision'], first['revision'])
+        snapshot = store.read()
+        # Simulate successive fresh coordinator processes during an idle window.
+        with patch('transition_journal.Journal.prepare') as prepare, \
+                patch('profile_store.locked_update') as archive, \
+                patch('profile_store.ProfileStore._persist') as persist:
+            for index in range(1, 21):
+                tick = self.now + timedelta(seconds=30 * index)
+                next_view = self.run_at(tick)
+                self.assertEqual(next_view['revision'], first['revision'])
+                self.assertEqual(next_view['published_at'], tick.isoformat())
+                self.assertTrue(fresh(next_view, 'p1', tick))
+                self.assertFalse(fresh(first, 'p1', tick + timedelta(seconds=90)))
+            prepare.assert_not_called()
+            archive.assert_not_called()
+            persist.assert_not_called()
+        self.assertEqual(store.read(), snapshot)
         self.assertEqual(store.archive.read_text(), before)
+
+    def test_transition_after_idle_heartbeats_commits_once(self):
+        first = self.run_at(self.now, trusted_start=self.start)
+        store = ProfileStore(self.root, 'p1')
+        self.run_at(self.now + timedelta(hours=1))
+        self.assertEqual(store.read()['revision'], first['revision'])
+        # Next morning rolls the previous unresolved dose over and creates a new one.
+        tomorrow = self.now + timedelta(days=1, hours=-7)
+        view = self.run_at(tomorrow)
+        self.assertEqual(view['revision'], first['revision'] + 1)
+        self.assertEqual(view['periods']['morning']['status'], 'due')
+        self.assertEqual(store.read()['projection']['checkpoint'], tomorrow.isoformat())
+        rows = [json.loads(line) for line in store.archive.read_text().splitlines()]
+        self.assertEqual(sum(r['action'] == 'missed' and r['period'] == 'afternoon' for r in rows), 1)
+        self.assertEqual(self.run_at(tomorrow + timedelta(seconds=30))['revision'], view['revision'])
 
     def test_failed_archive_no_publication(self):
         with patch('profile_store.locked_update', side_effect=OSError('synthetic failure')):
