@@ -22,13 +22,14 @@ On Linux install Chromium system dependencies with `python -m playwright install
 
 - HA configuration check and real blueprint execution for two synthetic profiles.
 - Freshness lease and heartbeat publication; independent profiles.
-- Native Lovelace status and direct acknowledgment via Chromium.
+- Native Lovelace status and direct acknowledgment via Chromium using a non-admin parent identity.
+- Two separately authenticated non-admin users with native person mappings: a parent owns the first profile and is explicitly configured as caregiver of the second (child). Verify child self-acknowledgment/undo, parent caregiver acknowledgment/undo, and rejection of child acknowledgment of the parent with no durable history change.
 - Duplicate acknowledgment history protection; expiry when heartbeat stops and fresh publication after resuming.
 - Durable acknowledgment after container restart and undo.
 - Failure diagnostics: configuration check output, container logs when available, and a dashboard screenshot on browser failure. No configuration directory, credentials, token, or history files are uploaded.
 
-The fixture uses a temporary directory, a randomly generated admin password, loopback port binding and a notification group with no recipients. No personal data or external HA URL is accepted. The test container is destroyed at the end of the run. Both profiles use the same synthetic admin for this initial test; this is not a multi-user authorization test.
+The fixture uses a temporary directory, a randomly generated admin password, loopback port binding and a notification group with no recipients. No personal data or external HA URL is accepted. The test container is destroyed at the end of the run. The onboarding owner is used for test setup and observation only. Parent and child receive separate random passwords and tokens; no family role grants HA administrator rights. All accounts are destroyed with the disposable configuration. The test checks application-level authorization through native dashboard commands; it does not yet establish that lower-level shell-command or other service entry points cannot bypass authorization. Treat that as an outstanding security release gate.
 
-The live test does not replace [HAOS validation](haos-validation.md) or the [acceptance plan](acceptance.md). Real iOS delivery, caregiver authorization, firmware, Wi-Fi recovery and hardware behavior remain separate. This is a first implementation, not evidence of a successful run until the workflow passes.
+The live test does not replace [HAOS validation](haos-validation.md) or the [acceptance plan](acceptance.md). Real iOS delivery and caregiver notification actions, direct transport bypass testing, firmware, Wi-Fi recovery and hardware behavior remain separate. This is a first implementation, not evidence of a successful run until the workflow passes.
 
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
