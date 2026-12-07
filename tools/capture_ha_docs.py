@@ -40,6 +40,16 @@ FRAME_TOP = 100
 FRAME_BOTTOM = 120
 
 
+def fields_fit(boxes, viewport):
+    """Require complete field bounds; decorative margins are not a gate."""
+    return bool(boxes) and all(
+        box is not None and box['width'] > 0 and box['height'] > 0
+        and box['x'] >= 0 and box['y'] >= 0
+        and box['x'] + box['width'] <= viewport['width']
+        and box['y'] + box['height'] <= viewport['height']
+        for box in boxes)
+
+
 def frame_plan(boxes, height):
     """Return a target height and anchor index for the measured field group."""
     if not boxes or any(box is None for box in boxes):
@@ -74,7 +84,7 @@ def frame_fields(page, elements):
         boxes = [element.bounding_box() for element in elements]
         height = page.viewport_size['height']
         needed, anchor, fits = frame_plan(boxes, height)
-        if fits:
+        if fits and fields_fit(boxes, page.viewport_size):
             return boxes
         # Center the field nearest the group's midpoint in the native nested
         # scroll panel. Centering an arbitrary field caused the previous failure.
@@ -83,7 +93,11 @@ def frame_fields(page, elements):
         settle_layout(page)
         boxes = [element.bounding_box() for element in elements]
         needed, _, fits = frame_plan(boxes, height)
-        if fits:
+        if fits and fields_fit(boxes, page.viewport_size):
+            return boxes
+        # If only preferred margins remain, the current image is acceptable.
+        # Try centering first, then avoid repeated growth at the scroll limit.
+        if fields_fit(boxes, page.viewport_size):
             return boxes
         if needed > height:
             page.set_viewport_size({'width': VIEWPORT['width'], 'height': needed})
@@ -91,7 +105,10 @@ def frame_fields(page, elements):
         else:
             break
     boxes = [element.bounding_box() for element in elements]
-    if frame_plan(boxes, page.viewport_size['height'])[2]:
+    # At the end of a nested scroll container, resizing can move the
+    # fields with the viewport and leave the preferred margin unattainable.
+    # Accept the real visible group, not an arbitrary decorative margin.
+    if fields_fit(boxes, page.viewport_size):
         return boxes
     raise ValueError(f'Cannot fit required field group: bounds={boxes}; viewport={page.viewport_size}')
 
@@ -118,10 +135,10 @@ class DocumentationScreenshots:
                 raise ValueError(f'{name}: {exc}') from exc
         # Wait for fonts, not arbitrary delays or network-idle (HA uses WebSockets).
         settle_layout(page)
-        for element in (marker, *required):
+        for element in elements:
             bounds = element.bounding_box()
             viewport = page.viewport_size
-            if not bounds or bounds['y'] < 0 or bounds['y'] + bounds['height'] > viewport['height']:
+            if not fields_fit([bounds], viewport):
                 # Include only the known UI field label and geometry, not field values.
                 label = element.inner_text(timeout=3000)
                 raise ValueError(f'Required screenshot content outside viewport: {name}; '
