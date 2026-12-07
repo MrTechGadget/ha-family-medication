@@ -16,7 +16,8 @@ EXPECTED = {
     '02-automation-list.png': ('installation', 'Configured synthetic profile automations'),
     '03-profile-configuration.png': ('installation', 'Native blueprint family member configuration'),
     '04-morning-schedule.png': ('installation', 'Morning schedule settings'),
-    '05-notifications-escalation.png': ('installation', 'Notification, caregiver, and escalation settings'),
+    '05a-notifications-escalation.png': ('installation', 'Reminder frequency, critical alerts and parent escalation settings'),
+    '05b-caregiver-security.png': ('installation', 'Caregiver mapping and parent and security notification targets'),
     '06-acknowledgment-settings.png': ('installation', 'Early acknowledgment and undo settings'),
     '07-family-status-due.png': ('user-guide', 'Family status with two fictional profiles before acknowledgment'),
     '08-family-status-acknowledged.png': ('user-guide', 'Acknowledged morning occurrence and dashboard action buttons'),
@@ -57,7 +58,10 @@ class DocumentationScreenshots:
             bounds = element.bounding_box()
             viewport = page.viewport_size
             if not bounds or bounds['y'] < 0 or bounds['y'] + bounds['height'] > viewport['height']:
-                raise ValueError('Required screenshot content outside viewport: ' + name)
+                # Include only the known UI field label and geometry, not field values.
+                label = element.inner_text(timeout=3000)
+                raise ValueError(f'Required screenshot content outside viewport: {name}; '
+                                 f'label={label!r}; bounds={bounds}; viewport={viewport}')
         path = self.directory / name
         page.screenshot(path=str(path), animations='disabled', caret='hide', scale='css')
         guide, caption = EXPECTED[name]
@@ -103,9 +107,13 @@ class DocumentationScreenshots:
                 # Show the child's configured caregiver rather than empty parent fields.
                 self.navigate(page, ha, '/config/automation/edit/live_ci_two')
                 for name, heading, field, required_labels in (
-                    ('05-notifications-escalation.png', 'Notifications and escalation',
-                     'Parent or caregiver person entities (linked to HA users)',
-                     ('Parent escalation', 'Parent notification actions, one per line',
+                    ('05a-notifications-escalation.png', 'Notifications and escalation',
+                     'Repeat interval (0 disables)',
+                     ('Critical alerts', 'Parent escalation',
+                      'Default parent escalation delay (one notification per dose)')),
+                    ('05b-caregiver-security.png', 'Notifications and escalation',
+                     'Parent notification actions, one per line',
+                     ('Parent or caregiver person entities (linked to HA users)',
                       'Security alert notification actions, one per line')),
                     ('06-acknowledgment-settings.png', 'Acknowledgment', 'Undo window',
                      ('Early acknowledgment window',)),
