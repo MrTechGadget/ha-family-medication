@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "synthetic_only": true,
+  "core_version": "2026.10.4",
+  "source_commit": "2c492a18a6fac96e3c71b0bcc493f2df8189b29f",
+  "workflow_run_id": "47731862083",
+  "workflow_run_attempt": "1",
+  "review_required": false,
+  "screenshots": [
+    {
+      "file": "01-blueprints.png",
+      "guide": "installation",
+      "caption": "Imported Family Medication blueprint in the native blueprint list",
+      "route": "/config/blueprint/dashboard",
+      "viewport": {
+        "width": 1440,
+        "height": 1350
+      },
+      "sha256": "77bb33945637bac2afa187f2126a7cb38a3718e9213d25d6a582698d86cf6189"
+    },
+    {
+      "file": "02-automation-list.png",
+      "guide": "installation",
+      "caption": "Configured synthetic profile automations",
+      "route": "/config/automation/dashboard",
+      "viewport": {
+        "width": 1440,
+        "height": 1350
+      },
+      "sha256": "0ca38f462bb89c3a0e1c71f734372d6ba4db08d91bcb19acf13a4bea2da600b3"
+    },
+    {
+      "file": "03-profile-configuration.png",
+      "guide": "installation",
+      "caption": "Native blueprint family member configuration",
+      "route": "/config/automation/edit/live_ci_one",
+      "viewport": {
+        "width": 1440,
+        "height": 1350
+      },
+      "sha256": "87291040527e6d0f2904bf7924fe748b60e35137d0d480865f7e5fc15482caf8"
+    },
+    {
+      "file": "04-morning-schedule.png",
+      "guide": "installation",
+      "caption": "Morning schedule settings",
+      "route": "/config/automation/edit/live_ci_one",
+      "viewport": {
+        "width": 1440,
+        "height": 1350
+      },
+      "sha256": "01223d6de517b18419b6a614fb8a36563bc072223aeefaa43b073c6dd7179584",
+      "clip": {
+        "x": 0,
+        "y": 870,
+        "width": 1440,
+        "height": 409
+      }
+    },
+    {
+      "file": "05a-notifications-escalation.png",
+      "guide": "installation",
+      "caption": "Reminder frequency, critical alerts and parent escalation settings",
+      "route": "/config/automation/edit/live_ci_two",
+      "viewport": {
+        "width": 1440,
+        "height": 1350
+      },
+      "sha256": "c59997c322e2842d7b4de3d37b344b0ad4035680f73b8afef094b2de77d96af6",
+      "clip": {
+        "x": 0,
+        "y": 510,
+        "width": 1440,
+        "height": 510
+      }
+    },
+    {
+      "file": "05b-caregiver-security.png",
+      "guide": "installation",
+      "caption": "Caregiver mapping and parent and security notification targets",
+      "route": "/config/automation/edit/live_ci_two",
+      "viewport": {
+        "width": 1440,
+        "height": 1350
+      },
+      "sha256": "b94630ef0b6863133a40757dab76f72e0d24ad07b777b4b5e0085d4d92c66014",
+      "clip": {
+        "x": 0,
+        "y": 494,
+        "width": 1440,
+        "height": 500
+      }
+    },
+    {
+      "file": "06-acknowledgment-settings.png",
+      "guide": "installation",
+      "caption": "Early acknowledgment and undo settings",
+      "route": "/config/automation/edit/live_ci_two",
+      "viewport": {
+        "width": 1440,
+        "height": 1350
+      },
+      "sha256": "8120fe5c7f37a1e5fa21bd64dfae5ec93fe282da1f3858ed40da185d03a63fc8",
+      "clip": {
+        "x": 0,
+        "y": 1134,
+        "width": 1440,
+        "height": 216
+      }
+    },
+    {
+      "file": "07-family-status-due.png",
+      "guide": "user-guide",
+      "caption": "Family status with two fictional profiles before acknowledgment",
+      "route": "/medication-test/family-status",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sha256": "d14b94d3126696c85e682cf494332204778a1f2b4245b3ecd64de10e349cb4c9"
+    },
+    {
+      "file": "08-family-status-acknowledged.png",
+      "guide": "user-guide",
+      "caption": "Acknowledged morning occurrence and dashboard action buttons",
+      "route": "/medication-test/family-status",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sha256": "27ee688df98d61a57e3221788c9d54b035a25357064856460072b9005dea8d33"
+    },
+    {
+      "file": "09-history.png",
+      "guide": "user-guide",
+      "caption": "Native history view with recorded synthetic events",
+      "route": "/medication-test/history",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sha256": "24df351b1eef1c267ac4d7c09192b9c851ed95e7f1212acb611bee224ce9d37d"
+    },
+    {
+      "file": "10-other-dates.png",
+      "guide": "user-guide",
+      "caption": "Explicit earlier and tomorrow action choices",
+      "route": "/medication-test/other-dates",
+      "viewport": {
+        "width": 1280,
+        "height": 1200
+      },
+      "sha256": "dff71a5fd3c322ec11f665a64540e1442b46d0986ce9b9f88051f3a615bd5cf1"
+    },
+    {
+      "file": "11-family-status-mobile.png",
+      "guide": "user-guide",
+      "caption": "Narrow viewport of the native family status dashboard",
+      "route": "/medication-test/family-status",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "sha256": "edb23952d5f3758daf649845359d96a71283c4bacd237ef957028b9debf7e7c2"
+    }
+  ]
+}
