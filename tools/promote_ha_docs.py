@@ -12,7 +12,8 @@ GROUPS = {
     'docs/installation.md': {
         'blueprint': ('01-blueprints.png', '02-automation-list.png'),
         'configuration': ('03-profile-configuration.png', '04-morning-schedule.png',
-                          '05-notifications-escalation.png', '06-acknowledgment-settings.png'),
+                          '05a-notifications-escalation.png', '05b-caregiver-security.png',
+                          '06-acknowledgment-settings.png'),
     },
     'docs/user-guide.md': {
         'family-status': ('07-family-status-due.png', '11-family-status-mobile.png'),
