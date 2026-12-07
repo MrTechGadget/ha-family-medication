@@ -36,6 +36,11 @@ If packages already use another include convention, adapt the package placement 
 In Settings → Automations & scenes → Blueprints, select Family Medication — SYNTHETIC TEST ONLY and create one automation for each profile. Keep the profile_enabled input false until the test sequence calls for enabling it. Match each profile ID to its generated sensor and local JSON file.
 
 <!-- ha-screenshots:blueprint:start -->
+
+![Imported Family Medication blueprint in the native blueprint list](screenshots/01-blueprints.png)
+
+![Configured synthetic profile automations](screenshots/02-automation-list.png)
+
 <!-- ha-screenshots:blueprint:end -->
 
 | Setting | Example / default |
@@ -60,6 +65,17 @@ In Settings → Automations & scenes → Blueprints, select Family Medication �
 Set weekday/weekend times independently; do not choose overlapping scheduled times. Choose home, optional work/school and custom zone entities; keep friendly names unique. Configure caregiver person entities and parent notification actions separately, with one action per line. Set Security alert notification actions to trusted test caregiver targets on every profile (blank falls back to parent notification actions). Verify a synthetic security alert reaches the intended recipient; if both lists are blank only the HA alert and audit record are produced. Verify the notification targets with a generic test message. Actual HA entity IDs may differ from examples. Local JSON supplies the timezone, explicit synthetic opt-in and initial checkpoint; blueprint inputs override the periods and early window. After initialization, do not change the timetable or early window without the explicit [schedule change procedure](backup-recovery.md).
 
 <!-- ha-screenshots:configuration:start -->
+
+![Native blueprint family member configuration](screenshots/03-profile-configuration.png)
+
+![Morning schedule settings](screenshots/04-morning-schedule.png)
+
+![Reminder frequency, critical alerts and parent escalation settings](screenshots/05a-notifications-escalation.png)
+
+![Caregiver mapping and parent and security notification targets](screenshots/05b-caregiver-security.png)
+
+![Early acknowledgment and undo settings](screenshots/06-acknowledgment-settings.png)
+
 <!-- ha-screenshots:configuration:end -->
 
 ## 5. Install the dashboard

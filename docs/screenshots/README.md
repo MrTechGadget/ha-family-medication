@@ -7,7 +7,7 @@ Capture from the disposable Home Assistant Core CI instance, not a personal inst
 | Guide | Files |
 | --- | --- |
 | Installation | 01-blueprints.png, 02-automation-list.png |
-| Configuration | 03-profile-configuration.png, 04-morning-schedule.png, 05-notifications-escalation.png, 06-acknowledgment-settings.png |
+| Configuration | 03-profile-configuration.png, 04-morning-schedule.png, 05a-notifications-escalation.png, 05b-caregiver-security.png, 06-acknowledgment-settings.png |
 | User guide | 07-family-status-due.png, 08-family-status-acknowledged.png, 09-history.png, 10-other-dates.png, 11-family-status-mobile.png |
 
 The configuration fixture is staged automatically. Screenshots show the actual imported blueprint and configured automation UI, not an interactive HAOS installation or file-copy wizard. The mobile screenshot is a narrow Chromium viewport, not an iOS Companion notification. Never represent these images as real iOS delivery or Supervisor acceptance evidence.
@@ -20,6 +20,16 @@ The configuration fixture is staged automatically. Screenshots show the actual i
 4. Review the resulting Markdown and image diff, then commit the reviewed images and manifest with the documentation. The static documentation builder includes only the approved, manifest-listed images. Do not embed expiring artifact URLs in published documentation.
 5. For future changes to UI or instructions, capture again on the relevant revision, review, and replace the corresponding approved set. Retain the earlier images with their version-specific release docs and Git history. If an image is stale, remove or replace it rather than asserting the old screenshot is current.
 
-No reviewed screenshots are present until the first successful capture and promotion. Do not substitute fabricated screenshots.
+## First capture review — 2026-12-06
+
+[Run 47680377474](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47680377474), commit `6d354ad52d440e04814be2b9131a1935ce2c27b9`, Core 2026.10.4, produced 11 PNGs. All file hashes match the manifest. The original artifact was retained for reference; it is not approved for publication as a complete set.
+
+- 03 and 04 were byte-identical; the morning schedule was incompletely framed.
+- 05 and 06 did not show all required notification and acknowledgment controls.
+- 11 showed card titles and buttons before the asynchronous status templates rendered.
+- 01, 02, 03, 07, 08 and 09 showed the intended views. 10 showed the Other dates view with some lower controls clipped.
+- The fixture uses enabled synthetic automations, accelerated schedules and two fictional profiles. These screenshots must not be interpreted as recommended defaults or actual HAOS installation steps.
+
+The second live run, [47719474593](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47719474593), passed all application checks but failed screenshot framing for the combined notifications/escalation view. The capture plan now requires 12 images, with separate reminder/escalation and caregiver/security views. The capture logic still requires key rendered content within the viewport, centers configuration fields, and rejects duplicate screenshot hashes. Framing errors report the affected label and geometry. A further run, [47722299214](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47722299214), passed all application checks but the escalation-delay label ended at y=1398.77 in a 1350-pixel viewport. Configuration framing now measures the required field group, centers its midpoint, grows the viewport as needed up to 3000 pixels, and rechecks after layout. Focused captures crop the actual rendered view and record the crop rectangle in the manifest. The next run, [47724563733](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47724563733), passed all functional checks and both notification captures but failed acknowledgment framing because the preferred bottom margin was approximately six pixels short, even though both labels were fully inside the viewport. Preferred margins are now best-effort: the measured required field bounds must fit on all four edges, but the capture may proceed with reduced padding. If a required field cannot fit, the capture still fails; duplicate and integrity checks remain mandatory. Repeat the live capture and visually review the new set before promotion. Do not substitute fabricated screenshots.
 
 Original project documentation: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt). Home Assistant UI imagery depicts third-party software; its original elements retain applicable upstream rights.
