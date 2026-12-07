@@ -111,7 +111,7 @@ class DocumentationScreenshotTests(unittest.TestCase):
         nodes = [node for node in tree.body
                  if (isinstance(node, ast.Assign)
                      and any(isinstance(t, ast.Name) and t.id in names for t in node.targets))
-                 or (isinstance(node, ast.FunctionDef) and node.name == 'frame_plan')
+                 or (isinstance(node, ast.FunctionDef) and node.name in ('frame_plan', 'fields_fit'))
                  or (isinstance(node, ast.Import) and any(n.name == 'math' for n in node.names))]
         namespace = {}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(script), 'exec'), namespace)
@@ -131,3 +131,18 @@ class DocumentationScreenshotTests(unittest.TestCase):
         self.assertFalse(plan([{'y': 100, 'height': 5000}], 3000)[2])
         with self.assertRaisesRegex(ValueError, 'missing screenshot fields'):
             plan([None], 1350)
+
+        # Reproduce the acknowledgment screenshot at the scroll limit.
+        # All content fits, despite a six-pixel shortfall in preferred padding.
+        visible = namespace['fields_fit']
+        viewport = {'width': 1440, 'height': 1434}
+        ack = [{'x': 362, 'y': 1297.375, 'width': 478, 'height': 22.390625},
+               {'x': 362, 'y': 1200.375, 'width': 478, 'height': 22.390625}]
+        self.assertFalse(plan(ack, viewport['height'])[2])
+        self.assertTrue(visible(ack, viewport))
+        # Actual clipping in any direction remains a hard failure.
+        for changes in ({'y': -1}, {'y': 1420}, {'x': -1}, {'x': 1000},
+                        {'height': 0}, {'width': 0}):
+            self.assertFalse(visible([dict(ack[0], **changes), ack[1]], viewport))
+        self.assertFalse(visible([None], viewport))
+        self.assertFalse(visible([], viewport))
