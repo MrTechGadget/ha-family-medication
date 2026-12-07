@@ -7,7 +7,7 @@ Capture from the disposable Home Assistant Core CI instance, not a personal inst
 | Guide | Files |
 | --- | --- |
 | Installation | 01-blueprints.png, 02-automation-list.png |
-| Configuration | 03-profile-configuration.png, 04-morning-schedule.png, 05-notifications-escalation.png, 06-acknowledgment-settings.png |
+| Configuration | 03-profile-configuration.png, 04-morning-schedule.png, 05a-notifications-escalation.png, 05b-caregiver-security.png, 06-acknowledgment-settings.png |
 | User guide | 07-family-status-due.png, 08-family-status-acknowledged.png, 09-history.png, 10-other-dates.png, 11-family-status-mobile.png |
 
 The configuration fixture is staged automatically. Screenshots show the actual imported blueprint and configured automation UI, not an interactive HAOS installation or file-copy wizard. The mobile screenshot is a narrow Chromium viewport, not an iOS Companion notification. Never represent these images as real iOS delivery or Supervisor acceptance evidence.
@@ -30,6 +30,6 @@ The configuration fixture is staged automatically. Screenshots show the actual i
 - 01, 02, 03, 07, 08 and 09 showed the intended views. 10 showed the Other dates view with some lower controls clipped.
 - The fixture uses enabled synthetic automations, accelerated schedules and two fictional profiles. These screenshots must not be interpreted as recommended defaults or actual HAOS installation steps.
 
-The capture logic now requires key rendered content within the viewport, centers configuration fields, and rejects duplicate screenshot hashes. Repeat the live capture and visually review the new set before promotion. Do not substitute fabricated screenshots.
+The second live run, [47719474593](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47719474593), passed all application checks but failed screenshot framing for the combined notifications/escalation view. The capture plan now requires 12 images, with separate reminder/escalation and caregiver/security views. The capture logic still requires key rendered content within the viewport, centers configuration fields, and rejects duplicate screenshot hashes. Framing errors report the affected label and geometry. Repeat the live capture and visually review the new set before promotion. Do not substitute fabricated screenshots.
 
 Original project documentation: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt). Home Assistant UI imagery depicts third-party software; its original elements retain applicable upstream rights.
