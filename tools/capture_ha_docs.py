@@ -2,6 +2,7 @@
 """Capture verified documentation screenshots from the disposable Core UI only."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -33,6 +34,68 @@ def assert_loopback(url):
         raise ValueError('Documentation captures must use the disposable loopback fixture')
 
 
+# Bound growth so a broken UI cannot allocate an enormous screenshot.
+MAX_FRAME_HEIGHT = 3000
+FRAME_TOP = 100
+FRAME_BOTTOM = 120
+
+
+def frame_plan(boxes, height):
+    """Return a target height and anchor index for the measured field group."""
+    if not boxes or any(box is None for box in boxes):
+        raise ValueError('Cannot frame missing screenshot fields')
+    top = min(box['y'] for box in boxes)
+    bottom = max(box['y'] + box['height'] for box in boxes)
+    midpoint = (top + bottom) / 2
+    anchor = min(range(len(boxes)),
+                 key=lambda i: abs(boxes[i]['y'] + boxes[i]['height'] / 2 - midpoint))
+    if top >= FRAME_TOP and bottom <= height - FRAME_BOTTOM:
+        return height, anchor, True
+    # Allow for the entire group, including controls beneath their labels.
+    # Grow based on measured overflow, rather than a fixed guessed viewport.
+    needed = math.ceil(max(height, bottom - top + FRAME_TOP + FRAME_BOTTOM,
+                           height + max(0, bottom + FRAME_BOTTOM - height),
+                           height + max(0, FRAME_TOP - top)))
+    return min(MAX_FRAME_HEIGHT, needed), anchor, False
+
+
+def settle_layout(page):
+    page.evaluate('document.fonts.ready.then(() => true)')
+    page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+
+
+def frame_fields(page, elements):
+    """Fit a group inside the actual HA scroll panel; remeasure after layout."""
+    # Reset for each view, so a preceding tall capture cannot hide a framing
+    # problem or force two sections into the same screenshot.
+    page.set_viewport_size(dict(VIEWPORT))
+    settle_layout(page)
+    for _ in range(6):
+        boxes = [element.bounding_box() for element in elements]
+        height = page.viewport_size['height']
+        needed, anchor, fits = frame_plan(boxes, height)
+        if fits:
+            return boxes
+        # Center the field nearest the group's midpoint in the native nested
+        # scroll panel. Centering an arbitrary field caused the previous failure.
+        elements[anchor].evaluate(
+            "(el) => el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})")
+        settle_layout(page)
+        boxes = [element.bounding_box() for element in elements]
+        needed, _, fits = frame_plan(boxes, height)
+        if fits:
+            return boxes
+        if needed > height:
+            page.set_viewport_size({'width': VIEWPORT['width'], 'height': needed})
+            settle_layout(page)
+        else:
+            break
+    boxes = [element.bounding_box() for element in elements]
+    if frame_plan(boxes, page.viewport_size['height'])[2]:
+        return boxes
+    raise ValueError(f'Cannot fit required field group: bounds={boxes}; viewport={page.viewport_size}')
+
+
 class DocumentationScreenshots:
     def __init__(self, directory, version):
         self.directory = Path(directory)
@@ -47,13 +110,14 @@ class DocumentationScreenshots:
         marker.wait_for(state='visible', timeout=30000)
         for element in required:
             element.wait_for(state='visible', timeout=30000)
+        elements = (marker, *required)
         if center:
-            # HA configuration scrolls inside a nested shadow-DOM panel.
-            # Playwright visibility alone also matches off-screen elements.
-            marker.evaluate("(el) => el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})")
+            try:
+                frame_fields(page, elements)
+            except ValueError as exc:
+                raise ValueError(f'{name}: {exc}') from exc
         # Wait for fonts, not arbitrary delays or network-idle (HA uses WebSockets).
-        page.evaluate('document.fonts.ready.then(() => true)')
-        page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        settle_layout(page)
         for element in (marker, *required):
             bounds = element.bounding_box()
             viewport = page.viewport_size
@@ -63,11 +127,24 @@ class DocumentationScreenshots:
                 raise ValueError(f'Required screenshot content outside viewport: {name}; '
                                  f'label={label!r}; bounds={bounds}; viewport={viewport}')
         path = self.directory / name
-        page.screenshot(path=str(path), animations='disabled', caret='hide', scale='css')
+        options = {}
+        if center:
+            # Crop the actual rendered view to the measured section, preserving
+            # the full horizontal context and space around the controls.
+            # This also keeps separate sections distinct if scroll reaches its end.
+            boxes = [element.bounding_box() for element in elements]
+            top = max(0, math.floor(min(box['y'] for box in boxes) - 88))
+            bottom = min(page.viewport_size['height'],
+                         math.ceil(max(box['y'] + box['height'] for box in boxes) + FRAME_BOTTOM))
+            options['clip'] = dict(x=0, y=top, width=page.viewport_size['width'], height=bottom-top)
+        page.screenshot(path=str(path), animations='disabled', caret='hide', scale='css', **options)
         guide, caption = EXPECTED[name]
         self.entries[name] = dict(file=name, guide=guide, caption=caption,
                                   route=urlsplit(page.url).path, viewport=page.viewport_size,
                                   sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        if center:
+            self.entries[name]['clip'] = options['clip']
+        print(f'PASS: captured {name}; viewport={page.viewport_size}', flush=True)
 
     def navigate(self, page, client, path):
         base = client.get_url()
