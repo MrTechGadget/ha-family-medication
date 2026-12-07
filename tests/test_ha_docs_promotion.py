@@ -101,3 +101,33 @@ class DocumentationScreenshotTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Incomplete or unexpected screenshot set'):
                 promote(source, reviewed=True, root=root)
             self.assertEqual(reviewed_assets(root), ())
+
+
+    def test_adaptive_framing(self):
+        # Load the pure geometry helper without importing browser-only packages.
+        script = Path(__file__).resolve().parents[1] / 'tools/capture_ha_docs.py'
+        tree = ast.parse(script.read_text(encoding='utf-8'))
+        names = {'MAX_FRAME_HEIGHT', 'FRAME_TOP', 'FRAME_BOTTOM'}
+        nodes = [node for node in tree.body
+                 if (isinstance(node, ast.Assign)
+                     and any(isinstance(t, ast.Name) and t.id in names for t in node.targets))
+                 or (isinstance(node, ast.FunctionDef) and node.name == 'frame_plan')
+                 or (isinstance(node, ast.Import) and any(n.name == 'math' for n in node.names))]
+        namespace = {}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(script), 'exec'), namespace)
+        plan = namespace['frame_plan']
+        # Reproduce the actual CI failure: last label ends below 1350px.
+        boxes = [{'y': 350, 'height': 22}, {'y': 675, 'height': 22},
+                 {'y': 1040, 'height': 22}, {'y': 1376.375, 'height': 22.390625}]
+        height, anchor, fits = plan(boxes, 1350)
+        self.assertFalse(fits)
+        self.assertGreaterEqual(height, 1519)
+        self.assertIn(anchor, (1, 2))
+        self.assertTrue(plan(boxes, height)[2])
+        self.assertEqual(plan(boxes, 1800)[0], 1800)
+        # Negative top and oversized field groups remain bounded and fail closed.
+        self.assertGreater(plan([{'y': -50, 'height': 22}], 1350)[0], 1350)
+        self.assertEqual(plan([{'y': 100, 'height': 5000}], 1350)[0], 3000)
+        self.assertFalse(plan([{'y': 100, 'height': 5000}], 3000)[2])
+        with self.assertRaisesRegex(ValueError, 'missing screenshot fields'):
+            plan([None], 1350)
