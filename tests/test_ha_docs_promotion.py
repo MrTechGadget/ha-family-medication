@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -74,5 +75,29 @@ class DocumentationScreenshotTests(unittest.TestCase):
             second['sha256'] = first['sha256']
             manifest_path.write_text(json.dumps(manifest))
             with self.assertRaisesRegex(ValueError, 'Duplicate screenshot content'):
+                promote(source, reviewed=True, root=root)
+            self.assertEqual(reviewed_assets(root), ())
+
+    def test_capture_and_promotion_names_match(self):
+        script = Path(__file__).resolve().parents[1] / 'tools/capture_ha_docs.py'
+        tree = ast.parse(script.read_text(encoding='utf-8'))
+        capture_names = next(ast.literal_eval(node.value) for node in tree.body
+                             if isinstance(node, ast.Assign)
+                             and any(isinstance(target, ast.Name) and target.id == 'EXPECTED'
+                                     for target in node.targets))
+        self.assertEqual(set(capture_names), EXPECTED)
+        self.assertIn('05a-notifications-escalation.png', EXPECTED)
+        self.assertIn('05b-caregiver-security.png', EXPECTED)
+
+    def test_missing_split_configuration_image_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = self.fixture(root)
+            manifest_path = source / 'manifest.json'
+            manifest = json.loads(manifest_path.read_text())
+            manifest['screenshots'] = [row for row in manifest['screenshots']
+                                       if row['file'] != '05b-caregiver-security.png']
+            manifest_path.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, 'Incomplete or unexpected screenshot set'):
                 promote(source, reviewed=True, root=root)
             self.assertEqual(reviewed_assets(root), ())
