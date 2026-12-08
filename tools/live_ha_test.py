@@ -26,7 +26,8 @@ from build_preview_bundle import build, BLUEPRINT
 
 VERSION = '2026.10.4'
 PROFILES = ('ci_one', 'ci_two')
-IOS_SERVICES = {'ci_one': 'mobile_app_ci_parent', 'ci_two': 'mobile_app_ci_child'}
+IOS_SERVICES = {'ci_one': 'mobile_app_ci_parent', 'ci_two': 'mobile_app_ci_child',
+                'ci_extra': 'mobile_app_ci_caregiver_extra'}
 IOS_PREFIX = 'CI payload: '
 
 
@@ -70,9 +71,10 @@ def fixture(folder):
                                   'profile_enabled': True,
                                   'person_entity': 'person.ci_parent' if profile == 'ci_one' else 'person.ci_child',
                                   'caregiver_people': ['person.ci_parent'] if profile == 'ci_two' else [],
-                                  'notify_action': 'notify.' + IOS_SERVICES[profile],
-                                  'parent_notify_actions': 'notify.' + IOS_SERVICES['ci_one'] if profile == 'ci_two' else '',
-                                  'security_notify_actions': 'notify.' + IOS_SERVICES['ci_one'],
+                                  # Filled with real synthetic registry IDs after onboarding.
+                                  'notify_device': '',
+                                  'parent_notify_devices': [],
+                                  'security_notify_devices': [],
                                   'escalation_enabled': profile == 'ci_two',
                                   'escalation_minutes': 4,
                                   'morning_medication_names': 'Fictional private label',
@@ -94,9 +96,9 @@ def fixture(folder):
         'triggers': [{'trigger': 'event', 'event_type': 'call_service',
                       'event_data': {'domain': 'notify'}}],
         'conditions': [{'condition': 'template', 'value_template':
-                        "{{ trigger.event.data.service in ['mobile_app_ci_parent', 'mobile_app_ci_child'] }}"}],
+                        "{{ trigger.event.data.service in ['mobile_app_ci_parent', 'mobile_app_ci_child', 'mobile_app_ci_caregiver_extra'] }}"}],
         'actions': [
-            {'variables': {'payload': '{{ trigger.event.data.service_data }}',
+            {'variables': {'payload': "{{ dict(trigger.event.data.service_data.items() | rejectattr('0', 'eq', 'target')) }}",
                            'kind': ("{{ 'clear' if payload.message | default('') == 'clear_notification' "
                                     "else {'Synthetic medication test': 'reminder', "
                                     "'Synthetic acknowledgment recorded': 'correction', "
@@ -119,8 +121,8 @@ def fixture(folder):
                                     'sequence': [{'event': 'mobile_app_notification_action',
                                                   'event_data': {'action': '{{ action_id }}'}}]}}
     }), encoding='utf-8')
-    # Generated only in disposable config. Empty notification groups have no
-    # recipients, and nothing can contact a real mobile app.
+    # Register synthetic mobile_app devices after onboarding. Local push only,
+    # with no external push URL or token, so no actual phone can be contacted.
     (config / 'configuration.yaml').write_text(
         'homeassistant:\n'
         '  name: Synthetic CI\n'
@@ -129,10 +131,7 @@ def fixture(folder):
         '  packages: !include_dir_named packages\n'
         'frontend:\napi:\nconfig:\nperson:\nzone:\npersistent_notification:\n'
         'automation: !include automations.yaml\n'
-        'notify:\n  - platform: group\n    name: mobile_app_ci_parent\n'
-        '    services: []\n'
-        '  - platform: group\n    name: mobile_app_ci_child\n'
-        '    services: []\n'
+
         'lovelace:\n  dashboards:\n    medication-test:\n'
         '      mode: yaml\n      title: Synthetic medication\n'
         '      filename: dashboard.yaml\n      show_in_sidebar: true\n',
@@ -629,12 +628,61 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
     print('PASS: security audit retained across restart', flush=True)
 
 
+def register_notification_devices(ha, config):
+    """Exercise real mobile_app registration and native service routing."""
+    devices = {}
+    for profile, service_name in IOS_SERVICES.items():
+        name = service_name.removeprefix('mobile_app_')
+        response = ha.api('POST', 'mobile_app/registrations', json={
+            'app_id': 'io.synthetic.family.medication',
+            'app_name': 'Synthetic Family Medication CI',
+            'app_version': '1.0', 'device_name': name,
+            'device_id': 'synthetic-' + name,
+            'manufacturer': 'Apple', 'model': 'Synthetic iPhone',
+            'os_name': 'iOS', 'os_version': '26.0',
+            'supports_encryption': False,
+            'app_data': {'push_websocket_channel': True},
+        })
+        require(response.status_code == 201, 'Synthetic Companion registration failed')
+
+        def lookup():
+            return next((entry['id'] for entry in ws_result(ha, 'config/device_registry/list')
+                         if entry.get('name') == name and any(
+                             pair[0] == 'mobile_app' for pair in entry.get('identifiers', []))), None)
+
+        devices[profile] = wait_for(name + ' registered device', lookup)
+        wait_for(name + ' registered notification action',
+                 lambda: any(service_name in domain['services']
+                             for domain in get(ha, 'services') if domain['domain'] == 'notify'))
+    require(len(set(devices.values())) == len(devices), 'Duplicate synthetic device identity')
+    path = config / 'automations.yaml'
+    automations = json.loads(path.read_text())
+    for entry in automations:
+        if 'use_blueprint' not in entry:
+            continue
+        inputs = entry['use_blueprint']['input']
+        profile = inputs['profile_id']
+        inputs['notify_device'] = devices[profile]
+        # Child security alerts fall back to both configured caregiver devices;
+        # parent profile explicitly selects a security recipient.
+        inputs['parent_notify_devices'] = (
+            [devices['ci_one'], devices['ci_extra']] if profile == 'ci_two' else [])
+        inputs['security_notify_devices'] = (
+            [devices['ci_one']] if profile == 'ci_one' else [])
+    path.write_text(json.dumps(automations), encoding='utf-8')
+    service(ha, 'automation.reload', {})
+
+
 def exercise(ha, artifacts, config, screenshots=None):
     wait_for('onboarded user has a native person mapping',
              lambda: get(ha, 'states/person.test_admin').get('attributes', {}).get('user_id'))
     parent, parent_id = create_family_user(ha, 'ci_parent')
     child, child_id = create_family_user(ha, 'ci_child')
     require(parent_id != child_id, 'Family accounts must have distinct identities')
+    register_notification_devices(ha, config)
+    response = child.api('POST', 'services/family_medication_notify/send',
+                         json={'device_id': '0' * 32, 'message': 'Synthetic forbidden direct call'})
+    require(response.status_code >= 400, 'Direct notification adapter call was accepted')
     wait_for('dashboard action script loaded',
              lambda: get(ha, 'states/script.family_medication_dashboard_command').get('state') in ('on', 'off'))
     one = wait_for('first profile due', lambda: status(ha, 'ci_one', 'due'))
