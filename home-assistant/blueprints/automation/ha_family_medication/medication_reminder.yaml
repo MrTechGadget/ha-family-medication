@@ -474,7 +474,7 @@ actions:
   - action: shell_command.family_medication_native_preview
     data:
       profile: "{{ profile }}"
-      payload: "{{ dict(action=request or none, user=user or none, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0), skip_notice_enabled=(skip_notice_enabled and parents | length > 0), undo_minutes=undo_window | int, member_ids=member_ids, caregiver_ids=caregiver_ids, dashboard_selection=dashboard_selection) | to_json | base64_encode }}"
+      payload: "{{ dict(action=request or none, user=user or none, ha_timezone=now().tzinfo | string, periods=periods, early_minutes=early | int, destinations=destinations, present_zones=present_zones, location_minutes=fallback | int, escalation_delays=escalation_delays, resolution_enabled=(resolution_enabled and parents | length > 0), skip_notice_enabled=(skip_notice_enabled and parents | length > 0), undo_minutes=undo_window | int, member_ids=member_ids, caregiver_ids=caregiver_ids, dashboard_selection=dashboard_selection) | to_json | base64_encode }}"
     response_variable: result
     continue_on_error: true
   - variables:
