@@ -73,7 +73,7 @@ def fixture(folder):
             ci_time.sleep(70)
             raise SystemExit(8)
         if mode == 'delay':
-            ci_time.sleep(20)
+            ci_time.sleep(35)
 """
     marker = '    raise SystemExit(main())'
     require(source.count(marker) == 1, 'Bridge fixture injection point changed')
@@ -788,9 +788,10 @@ def exercise_resilience(ha, config, parent, child, devices):
     def missing_device(entries):
         entry = next(e for e in entries if e.get('id') == 'live_ci_one')
         entry['use_blueprint']['input']['notify_device'] = '0' * 32
+    previous_clears = {name: captured(ha, name, 'clear') for name in IOS_SERVICES}
     original = edit_automations(ha, config, missing_device)
     try:
-        stamp = status(ha, 'ci_one', 'due')['published_at']
+        stamp = wait_for('missing target fixture loaded', lambda: status(ha, 'ci_one', 'due'))['published_at']
         wait_for('unregistered device does not stop reconciliation',
                  lambda: fresh_after(stamp), timeout=65)
         dashboard_command(parent, 'ci_one', 'acknowledge').raise_for_status()
@@ -801,6 +802,8 @@ def exercise_resilience(ha, config, parent, child, devices):
         state = wait_for('undo survives missing notification device',
                          lambda: status(ha, 'ci_one', 'due'), timeout=65)
         history_count = state['history']['count']
+        require(all(captured(ha, name, 'clear') == payload for name, payload in previous_clears.items()),
+                'Missing device notification routed to an unintended recipient')
     finally:
         restore_automations(ha, config, original)
 
@@ -810,11 +813,11 @@ def exercise_resilience(ha, config, parent, child, devices):
         fault.write_text(mode)
         try:
             wait_for(mode + ' injected into real shell bridge', lambda: not fault.exists(), timeout=65)
-            wait_for(mode + ' invalidates publication',
+            invalidated = wait_for(mode + ' invalidates publication',
                      lambda: (m if (m := invalidation_marker(ha)) and m != marker else False),
                      timeout=100)
             wait_for(mode + ' recovers through fresh heartbeat',
-                     lambda: fresh_after(stamp), timeout=100)
+                     lambda: fresh_after(max(stamp, invalidated)), timeout=100)
             unchanged()
         finally:
             fault.unlink(missing_ok=True)
