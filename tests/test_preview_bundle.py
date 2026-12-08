@@ -19,7 +19,10 @@ class PreviewBundleTests(unittest.TestCase):
             build(out, profiles, 'America/New_York', now.isoformat(), now=now)
             config = out / 'config'
             package = json.loads((config / 'packages/family_medication_preview.yaml').read_text())
-            self.assertEqual(set(package), {'shell_command', 'script', 'template'})
+            self.assertEqual(set(package), {'shell_command', 'script', 'template', 'family_medication_notify'})
+            self.assertEqual(package['family_medication_notify'], {})
+            for filename in ('__init__.py', 'manifest.json', 'services.yaml'):
+                self.assertTrue((config / 'custom_components' / 'family_medication_notify' / filename).is_file())
             self.assertEqual(len(package['template']), 5)
             self.assertEqual(set(package['shell_command']), {'family_medication_native_preview', 'family_medication_security_audit'})
             self.assertNotIn('automation', package)

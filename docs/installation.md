@@ -7,7 +7,7 @@
 - Obtain the exact candidate source ZIP and manifest from the approved prerelease, verify SHA256SUMS using the trusted release channel, extract to a new staging directory, and record its full SHA. Do not use a moving development branch for a test deployment.
 - Have Python 3.10 or newer and the IANA timezone database on the staging computer. Use an isolated HAOS test environment if available.
 - Make a full Home Assistant backup and save it outside the HA host. Record existing package configuration, automations, dashboard and any existing preview state. See [backup and recovery](backup-recovery.md).
-- Choose one to five opaque profile IDs (for example p1 through p5). Create fictional test labels and identify the corresponding HA person entities and Companion App notification actions. Link each member and caregiver person to the appropriate HA user. Use test recipients, not unattended real medication reminders.
+- Choose one to five opaque profile IDs (for example p1 through p5). Create fictional test labels and identify the corresponding HA person entities and registered Companion App notification devices. Link each member and caregiver person to the appropriate HA user. Use test recipients, not unattended real medication reminders.
 
 ## 2. Generate the bundle
 
@@ -33,6 +33,10 @@ If packages already use another include convention, adapt the package placement 
 
 ## 4. Configure disabled blueprint instances
 
+The bundle includes a small `custom_components/family_medication_notify` notification transport adapter, enabled by the generated package. It resolves selected HA device IDs using the same mobile_app registration lookup as native device actions, preserving structured Companion notification payloads and supporting multiple recipients. It does not access medication state or change authorization. Restart Core after installing the component; do not install a blueprint alone. Older synthetic automations used text action names (`notify_action`, `parent_notify_actions`, `security_notify_actions`); before upgrading disable the automations, back up, and replace those inputs by selecting the intended devices in the new fields (`notify_device`, `parent_notify_devices`, `security_notify_devices`). Do not copy service names into the new inputs. Recreate the disabled automation if the editor retains obsolete keys; preserve profile ID and schedule. Verify each recipient using fictional messages before enabling testing.
+
+Previously captured configuration screenshots show the old text fields until refreshed by live CI.
+
 In Settings → Automations & scenes → Blueprints, select Family Medication — SYNTHETIC TEST ONLY and create one automation for each profile. Keep the profile_enabled input false until the test sequence calls for enabling it. Match each profile ID to its generated sensor and local JSON file.
 
 <!-- ha-screenshots:blueprint:start -->
@@ -47,7 +51,7 @@ In Settings → Automations & scenes → Blueprints, select Family Medication �
 | --- | --- |
 | Display name | Test Person 1 |
 | Person | person.example |
-| Notification action | notify.mobile_app_example |
+| Family member notification device | Select the fictional test phone from the mobile_app device picker |
 | Profile ID | p1 |
 | Morning | Enabled, 08:00 weekday and weekend |
 | Afternoon | Disabled; 13:00 if enabled |
@@ -62,7 +66,7 @@ In Settings → Automations & scenes → Blueprints, select Family Medication �
 | Parent skip and resolution notices | On by default |
 | Fictional medication labels | Hidden by default |
 
-Set weekday/weekend times independently; do not choose overlapping scheduled times. Choose home, optional work/school and custom zone entities; keep friendly names unique. Configure caregiver person entities and parent notification actions separately, with one action per line. Set Security alert notification actions to trusted test caregiver targets on every profile (blank falls back to parent notification actions). Verify a synthetic security alert reaches the intended recipient; if both lists are blank only the HA alert and audit record are produced. Verify the notification targets with a generic test message. Actual HA entity IDs may differ from examples. Local JSON supplies the timezone, explicit synthetic opt-in and initial checkpoint; blueprint inputs override the periods and early window. After initialization, do not change the timetable or early window without the explicit [schedule change procedure](backup-recovery.md).
+Set weekday/weekend times independently; do not choose overlapping scheduled times. Choose home, optional work/school and custom zone entities; keep friendly names unique. Configure caregiver person entities and parent notification devices separately using the native mobile_app device selectors. Set Security alert notification devices to trusted test caregiver devices on every profile (empty falls back to parent notification devices). Verify a synthetic security alert reaches the intended recipient; if both lists are blank only the HA alert and audit record are produced. Verify the notification targets with a generic test message. Actual HA entity IDs may differ from examples. Local JSON supplies the timezone, explicit synthetic opt-in and initial checkpoint; blueprint inputs override the periods and early window. After initialization, do not change the timetable or early window without the explicit [schedule change procedure](backup-recovery.md).
 
 <!-- ha-screenshots:configuration:start -->
 

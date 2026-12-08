@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+send:
+  name: Send synthetic Companion notification
+  description: Internal coordinator action. Direct user calls are rejected.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: mobile_app
+    message:
+      required: true
+      selector:
+        text:
+    title:
+      selector:
+        text:
+    data:
+      selector:
+        object:

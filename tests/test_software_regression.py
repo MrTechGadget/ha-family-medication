@@ -122,7 +122,7 @@ class SoftwareRegressionTests(unittest.TestCase):
     def test_all_native_notification_actions_continue_on_error(self):
         blueprint = Path(__file__).resolve().parents[1] / 'home-assistant/blueprints/automation/ha_family_medication/medication_reminder.yaml'
         lines = blueprint.read_text().splitlines()
-        actions = [i for i, line in enumerate(lines) if '- action: "{{ notification_action }}"' in line or '- action: "{{ repeat.item }}"' in line]
+        actions = [i for i, line in enumerate(lines) if '- action: family_medication_notify.send' in line]
         self.assertTrue(actions)
         for i in actions:
             self.assertEqual(lines[i+1].strip(), 'continue_on_error: true')

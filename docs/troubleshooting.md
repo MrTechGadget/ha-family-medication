@@ -9,7 +9,7 @@ This guide is for eventual fictional-data HAOS testing, not a validated live dep
 | Sensor unavailable | Profile enabled only during test, shell command response, synthetic opt-in, trusted checkpoint, matching schedule identity and clock |
 | View stops refreshing | 30-second heartbeat, original 90-second lease and 30-second expiry polling; check automation errors and queue pressure |
 | History unavailable | Archive readability, healthy sensor lease and matching runtime root; do not infer an empty archive |
-| Phone notification missing | Configured mobile action, Companion registration, device permissions, Focus, network and HA automation trace |
+| Phone notification missing | Selected Companion device, notification adapter loaded, Companion registration, device permissions, Focus, network and HA automation trace |
 | Phone action rejected | Linked HA user, authorized member/caregiver, exact occurrence and generation, eligibility or undo expiry |
 | Dashboard action rejected or status unchanged | Check the displayed local date, matching canonical sensor ID, fresh lease, selected period/day/action, mapped native user, and undo expiry. Verify the updated status and trace; a tap alone does not prove acceptance. |
 | Snooze/arrival not resumed | Correct person and destination state, unique zone names, timeout, next-occurrence rollover and heartbeat |
