@@ -52,6 +52,24 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(60 % EXPIRY_POLL_SECONDS, 0)
         self.assertGreaterEqual(LEASE_SECONDS, 3 * HEARTBEAT_SECONDS)
 
+    def test_native_mobile_notification_selectors(self):
+        root = Path(__file__).resolve().parents[1] / 'home-assistant'
+        blueprint = (root / 'blueprints' / 'automation' / 'ha_family_medication' /
+                     'medication_reminder.yaml').read_text()
+        for key, multiple in (('notify_device', 'false'), ('parent_notify_devices', 'true'),
+                              ('security_notify_devices', 'true')):
+            # Match the complete indented selector rather than a service-name text field.
+            self.assertIn(f'              integration: mobile_app\n              multiple: {multiple}',
+                          blueprint.split(f'        {key}:', 1)[1].split('          selector:', 1)[1])
+            self.assertIn(f'!input {key}', blueprint)
+        self.assertNotIn('!input notify_action', blueprint)
+        self.assertNotIn('!input parent_notify_actions', blueprint)
+        self.assertNotIn('!input security_notify_actions', blueprint)
+        self.assertIn('security_targets if security_targets | length else parent_targets', blueprint)
+        self.assertIn('action: family_medication_notify.send', blueprint)
+        self.assertNotIn('action: "{{ notification_action }}"', blueprint)
+        self.assertNotIn('action: "{{ repeat.item }}"', blueprint)
+
     def test_native_critical_alert_contract(self):
         blueprint = (Path(__file__).resolve().parents[1] / 'home-assistant' / 'blueprints' /
                      'automation' / 'ha_family_medication' / 'medication_reminder.yaml').read_text()
