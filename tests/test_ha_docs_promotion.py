@@ -140,6 +140,16 @@ class DocumentationScreenshotTests(unittest.TestCase):
                {'x': 362, 'y': 1200.375, 'width': 478, 'height': 22.390625}]
         self.assertFalse(plan(ack, viewport['height'])[2])
         self.assertTrue(visible(ack, viewport))
+        # The latest CI failure was a late layout shift after initial framing.
+        # Require a fresh measured plan, rather than reusing the old clip.
+        shifted = [{'x': 362, 'y': 1351.375, 'width': 478, 'height': 22.390625},
+                   {'x': 362, 'y': 1254.375, 'width': 478, 'height': 22.390625}]
+        small_viewport = {'width': 1440, 'height': 1350}
+        self.assertFalse(visible(shifted, small_viewport))
+        new_height, _, fits = plan(shifted, small_viewport['height'])
+        self.assertFalse(fits)
+        self.assertGreaterEqual(new_height, 1494)
+        self.assertTrue(visible(shifted, dict(small_viewport, height=new_height)))
         # Actual clipping in any direction remains a hard failure.
         for changes in ({'y': -1}, {'y': 1420}, {'x': -1}, {'x': 1000},
                         {'height': 0}, {'width': 0}):
