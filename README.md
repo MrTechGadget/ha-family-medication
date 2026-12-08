@@ -2,60 +2,91 @@
 
 [![CI](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/ci.yml)
 
-Open-source project for family medication reminders using Home Assistant, actionable iOS notifications and an ESPHome five-button station.
+**A shared medication reminder and acknowledgment system for families, built on Home Assistant.**
 
-**Status:** development / pre-alpha. Reference engine and synthetic native reminder/dashboard implementation exist; disposable Core integration and security detection tests passed on the baseline, but actual HAOS and iOS validation are pending. Software-only candidate preparation is in progress. ESPHome firmware and hardware are deferred. This is an acknowledgment aid, not a medical device or proof of ingestion. Follow prescribed schedules; never infer that a missed dose should be taken or doubled.
+HA Family Medication brings personal reminders, caregiver notifications and a shared household dashboard together in one open-source, self-hosted solution. Each family member can have their own schedule, while caregivers can see recorded acknowledgments and receive alerts when a scheduled dose has not been acknowledged.
 
-## Goals
-- Five independently configurable family profiles; morning and evening, optional afternoon.
-- Adjustable weekday/weekend schedules, repeat intervals and critical alerts.
-- iOS acknowledgment, 15/30/60-minute snooze, and arrival at home, work, school or custom zones.
-- Parent notifications for unacknowledged child doses.
-- Central station: one RGB indicator and momentary switch per person.
-- Persistent state, separate dose identities and synchronized dashboard, phone and station.
+[Read the documentation website](https://mrtechgadget.github.io/ha-family-medication/) · [Installation guide](docs/installation.md) · [Family user guide](docs/user-guide.md)
 
-## Software preview documentation
+**Development preview — fictional data only.** The software is being prepared for release-candidate testing. Automated tests against a disposable Home Assistant Core instance have passed; installation on Home Assistant OS and physical iPhone notification delivery still require validation. Do not rely on this preview for real medication reminders or health decisions.
+
+## The problem
+
+Medication routines can be difficult to coordinate when several people in a household have different schedules. Morning routines change on weekends, children leave for school, adults go to work, and a reminder may arrive when someone is away from their medication. A parent or caregiver may not know whether a reminder was acted on, and family members may have to interrupt one another to find out.
+
+Independent phone alarms are useful, but they usually do not give the whole household a shared record of acknowledgments or a way to coordinate follow-up. Repeated reminders alone also do not distinguish a recorded acknowledgment from a skipped or unacknowledged occurrence.
+
+## How this project helps
+
+The project uses the Home Assistant instance a household already manages to coordinate reminders and recorded actions across up to five independently configured family members.
+
+- **Personal schedules:** Morning, optional afternoon and evening reminders, with separate weekday and weekend times and configurable repeat intervals.
+- **Actionable iPhone notifications:** Record an acknowledgment, mark an occurrence skipped, snooze for 15, 30 or 60 minutes, or defer a reminder until arrival at a configured location, with a time-based fallback.
+- **Caregiver follow-up:** Configured parents or caregivers can receive an alert when a scheduled occurrence remains unacknowledged, and can record an authorized acknowledgment when appropriate.
+- **Shared family dashboard:** See current status and recent history, acknowledge a specific occurrence and undo an eligible acknowledgment without switching to a phone notification.
+- **Local records:** The coordinator keeps persistent state and a local history archive, so it can reconcile known schedules after a restart without silently inventing unknown history. Medication labels are hidden in notifications by default.
+
+The goal is to reduce repetitive reminders and make follow-up easier, not to replace supervision or clinical judgment. An acknowledgment is a record of a reported action, **not proof that medication was taken**. The project does not prescribe medication, calculate doses or recommend what to do after a missed dose.
+
+![Family status dashboard with fictional profiles in the Home Assistant test environment](docs/screenshots/07-family-status-due.png)
+
+*Actual Home Assistant Core screenshot from the project's synthetic CI fixture.*
+
+## What is included?
+
+| Component | Purpose | Status |
+| --- | --- | --- |
+| Home Assistant software | Per-person automation blueprint, notification transport, state and history coordinator, and read-only profile sensors | Synthetic preview; Core CI tested |
+| Family dashboard | Shared status, acknowledgment, undo and recent history | Synthetic preview; Core CI tested |
+| iOS Companion App notifications | Personal reminders and caregiver follow-up with actionable controls | Synthetic notification tests passed; physical iOS validation pending |
+| ESPHome station | Planned shared physical reminder station with one indicator and button per person | Phase two; firmware and hardware deferred |
+
+The software preview does not require the planned physical station. Home Assistant hosts the coordinator and local records; mobile push notifications use the Companion App's notification transport. See [privacy](docs/privacy.md) and [architecture](docs/architecture.md) for details and limitations.
+
+## Getting started
+
+Begin with the [installation and configuration guide](docs/installation.md). For the approved fictional-data test, use a matching source bundle, Python 3.10 or newer on the staging computer, Home Assistant OS with Core 2026.10.4 or newer within the candidate's supported test scope, and registered iOS Companion App test devices.
 
 [![Import blueprint into My Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMrTechGadget%2Fha-family-medication%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Fha_family_medication%2Fmedication_reminder.yaml)
 
-**Synthetic preview only.** Read the [installation and configuration guide](docs/installation.md) and stage the matching support files before enabling an imported blueprint. The repository badge points to development `main`; the published documentation badge is pinned to its source revision.
+The button opens the native blueprint importer. It does **not** install the supporting runtime, packages, notification component or dashboard. Stage the matching support files first and keep profile automations disabled until the approved test procedure calls for enabling them. The repository badge points to development `main`; the published documentation badge is pinned to its source revision.
 
-- [Installation and configuration](docs/installation.md)
-- [Family user guide](docs/user-guide.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Backup and recovery](docs/backup-recovery.md)
+## Documentation
 
-The software-only candidate must be completed before any live HAOS testing. ESPHome and physical station development are phase two.
+The [documentation website](https://mrtechgadget.github.io/ha-family-medication/) is the main guide for families and Home Assistant administrators.
 
-## Project layout
-- [Documentation index](docs/README.md)
-- [Security policy](SECURITY.md)
-- [Requirements](docs/requirements.md)
-- [Approved functional decisions](docs/decisions.md)
-- [Architecture and state model](docs/architecture.md)
-- [Roadmap](docs/roadmap.md)
-- [Hardware concept](hardware/README.md)
-- [Home Assistant](home-assistant/README.md)
-- [ESPHome](esphome/README.md)
-- [Acceptance tests](tests/acceptance.md)
+| Guide | What you will find |
+| --- | --- |
+| [Installation and configuration](docs/installation.md) | Prerequisites, installation steps and configuration screenshots |
+| [Family user guide](docs/user-guide.md) | Reminders, dashboard controls, acknowledgments and caregiver follow-up |
+| [Troubleshooting](docs/troubleshooting.md) | Common configuration and runtime issues |
+| [Backup and recovery](docs/backup-recovery.md) | Protecting state, restoring backups and schedule changes |
+| [Privacy](docs/privacy.md) | Information stored, displayed and sent through notifications |
+| [Documentation index](docs/README.md) | Full technical documentation and development resources |
 
-## Licensing
+## Repository layout
 
-This project uses strong copyleft licenses by component:
+| Path | Contents |
+| --- | --- |
+| [`home-assistant/`](home-assistant/README.md) | Blueprint, runtime Python modules, notification adapter, package and dashboard generators, and offline bundle generator |
+| [`docs/`](docs/README.md) | Installation and user guides, reviewed UI screenshots, requirements, architecture and design decisions |
+| [`tests/`](tests/acceptance.md) | Automated regression tests, acceptance criteria, decision traceability and validation procedures |
+| [`tools/`](tools/) | Repository validation, CI fixtures, release packaging, screenshot capture and documentation build tools |
+| [`esphome/`](esphome/README.md) | Planned physical station firmware and ESPHome design notes |
+| [`hardware/`](hardware/README.md) | Planned station hardware and enclosure design |
+| [`.github/workflows/`](.github/workflows/) | Automated testing, security scanning, live Core tests and documentation deployment |
+| [`LICENSES/`](LICENSES/README.md) | Full component license texts |
+
+For development, see the [architecture](docs/architecture.md), [approved decisions](docs/decisions.md), [roadmap](docs/roadmap.md), [release checklist](docs/release-checklist.md), [changelog](CHANGELOG.md) and [security reporting policy](SECURITY.md).
+
+## Open-source licenses
+
+Original project contributions use strong copyleft licenses by component:
 
 | Component | License |
-|---|---|
-| [Hardware design sources](hardware/README.md) | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) |
-| [Home Assistant](home-assistant/README.md) and [ESPHome](esphome/README.md) software, configurations and executable tests | [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt) |
-| [Standalone documentation](docs/README.md), including this README and prose test plans | [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt) |
+| --- | --- |
+| Home Assistant and ESPHome software, configurations, scripts and executable tests | [GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSES/GPL-3.0-or-later.txt) |
+| Hardware design sources, schematics, PCB and enclosure designs | [CERN Open Hardware Licence v2 — Strongly Reciprocal (CERN-OHL-S-2.0)](LICENSES/CERN-OHL-S-2.0.txt) |
+| Standalone prose documentation, including this README and prose test plans | [Creative Commons Attribution-ShareAlike 4.0 (CC-BY-SA-4.0)](LICENSES/CC-BY-SA-4.0.txt) |
 
-Each component directory documents its applicable licenses. Third-party material retains its own license. See [LICENSING.md](LICENSING.md) for scope and [LICENSES/](LICENSES/README.md) for full license texts.
-
-## Blueprint distribution
-
-See the [software installation guide](docs/installation.md) and [Home Assistant development notes](home-assistant/README.md) and [changelog](CHANGELOG.md). The current blueprint is a disabled-by-default synthetic reminder preview, not a validated medication reminder. An offline bundle generator stages the software, profile packages and dashboard without modifying an existing HA configuration. The My Home Assistant badge opens the native blueprint import dialog; it does not install the support files or dashboard.
-
-
-History architecture approved: durable local state, one read-only sensor per profile (D25), structured events and Recorder plus JSONL, with 90-day retention target. See [history design](docs/history.md).
-
-Documentation website: [MkDocs build and publishing](docs/site-publishing.md) (D26). See the [release gates](docs/release-checklist.md) for candidate preparation and verification.
+Embedded code and hardware designs follow their respective component licenses. Third-party material retains its own license. See [LICENSING.md](LICENSING.md) for the full licensing policy and attribution requirements.
