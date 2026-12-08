@@ -55,6 +55,29 @@ def fixture(folder):
     bundle = build(folder / 'bundle', PROFILES, zone,
                    (now - timedelta(minutes=10)).isoformat(), now=now)
     config = bundle / 'config'
+    # One-shot failure injection in the disposable copy only. The actual
+    # Home Assistant shell_command invokes this bridge (including its real timeout).
+    bridge = config / 'medication_tools' / 'reconcile_bridge.py'
+    source = bridge.read_text()
+    hook = """    import time as ci_time
+    fault = Path('/config/medication_tools/ci_fault')
+    if len(sys.argv) > 1 and sys.argv[1] == 'ci_one' and fault.is_file():
+        mode = fault.read_text().strip()
+        fault.unlink()
+        if mode == 'nonzero':
+            raise SystemExit(7)
+        if mode == 'bad_json':
+            print('not JSON')
+            raise SystemExit(0)
+        if mode == 'timeout':
+            ci_time.sleep(70)
+            raise SystemExit(8)
+        if mode == 'delay':
+            ci_time.sleep(20)
+"""
+    marker = '    raise SystemExit(main())'
+    require(source.count(marker) == 1, 'Bridge fixture injection point changed')
+    bridge.write_text(source.replace(marker, hook + marker))
     automations = []
     for profile in PROFILES:
         path = config / 'medication_tools' / (profile + '.local.json')
@@ -110,6 +133,16 @@ def fixture(folder):
                       'title': 'Synthetic iOS payload',
                       'message': IOS_PREFIX + '{{ payload | to_json }}'}},
         ],
+    })
+    # Persist invalidation observations, even if a queued heartbeat repairs
+    # the view before the polling client can observe an unavailable sensor.
+    automations.append({
+        'id': 'ci_invalidation_capture', 'alias': 'CI invalidation capture',
+        'triggers': [{'trigger': 'event', 'event_type': 'family_medication_profile_invalidated',
+                      'event_data': {'profile': 'ci_one'}}],
+        'actions': [{'action': 'persistent_notification.create', 'data': {
+            'notification_id': 'ci_invalidated_ci_one', 'title': 'Synthetic invalidation',
+            'message': '{{ trigger.event.time_fired.isoformat() }}'}}],
     })
     # A non-admin cannot directly POST arbitrary HA events. Use a fixture-only
     # native script so the real caller context propagates, as in the dashboard.
@@ -675,6 +708,171 @@ def register_notification_devices(ha, config):
             [devices['ci_one'], devices['ci_extra']] if profile == 'ci_two' else [])
     path.write_text(json.dumps(automations), encoding='utf-8')
     service(ha, 'automation.reload', {})
+    return devices
+
+
+def invalidation_marker(ha):
+    return next((n['message'] for n in ws_result(ha, 'persistent_notification/get')
+                 if n['notification_id'] == 'ci_invalidated_ci_one'), None)
+
+
+def edit_automations(ha, config, transform):
+    path = config / 'automations.yaml'
+    original = path.read_text()
+    entries = json.loads(original)
+    transform(entries)
+    path.write_text(json.dumps(entries), encoding='utf-8')
+    try:
+        service(ha, 'automation.reload', {})
+    except BaseException:
+        path.write_text(original, encoding='utf-8')
+        service(ha, 'automation.reload', {})
+        raise
+    return original
+
+
+def restore_automations(ha, config, original):
+    (config / 'automations.yaml').write_text(original, encoding='utf-8')
+    service(ha, 'automation.reload', {})
+
+
+def exercise_resilience(ha, config, parent, child, devices):
+    """Use only fictional profiles; do not claim delivery or queue loss prevention."""
+    before = wait_for('resilience baseline due', lambda: status(ha, 'ci_one', 'due'))
+    history_count = before['history']['count']
+    other = sensor(ha, 'ci_two')['attributes']['history']['count']
+    fault = config / 'medication_tools' / 'ci_fault'
+
+    def fresh_after(stamp):
+        state = status(ha, 'ci_one', 'due')
+        return state if state and state['published_at'] > stamp else False
+
+    def unchanged():
+        state = status(ha, 'ci_one', 'due')
+        require(state and state['history']['count'] == history_count,
+                'Fault changed or falsely acknowledged medication history')
+        require(sensor(ha, 'ci_two')['attributes']['history']['count'] == other,
+                'Fault changed independent profile history')
+
+    # Real syntactically valid registration IDs: rejection cannot merely
+    # be explained by a missing device or invalid schema.
+    for caller in (ha, parent, child):
+        response = caller.api('POST', 'services/family_medication_notify/send',
+                              json={'device_id': devices['ci_one'],
+                                    'message': 'Synthetic forbidden direct call'})
+        require(response.status_code >= 400, 'Direct valid-device adapter invocation accepted')
+    print('PASS: adapter rejects direct authenticated calls with an existing device', flush=True)
+
+    valid = next(x for x in before['dashboard_actions']['morning'] if x['action'] == 'acknowledge')
+    occurrence = json.dumps(['ci_one', 'morning', valid['due']], separators=(',', ':'))
+    stale = 'FM:acknowledge:1000000000:' + occurrence
+    for event, data in [
+        ('mobile_app_notification_action', {}),
+        ('mobile_app_notification_action', {'action': 17}),
+        ('mobile_app_notification_action', {'action': 'FM:acknowledge:'}),
+        ('mobile_app_notification_action', {'action': 'FM:acknowledge:0:null'}),
+        ('mobile_app_notification_action', {'action': 'FM:acknowledge:0:{"0":"ci_one"}'}),
+        ('mobile_app_notification_action', {'action': 'FM:acknowledge:0:["ci_one"]'}),
+        ('family_medication_dashboard_command', {'profile': 'ci_one'}),
+        ('family_medication_dashboard_command', {'profile': 'ci_one', 'selection': []}),
+    ]:
+        ha.api('POST', 'events/' + event, json=data).raise_for_status()
+    service(ha, 'automation.trigger', {'entity_id': 'automation.live_ci_one', 'skip_condition': True})
+    wait_for('malformed events and manual trigger leave coordinator healthy',
+             lambda: fresh_after(before['published_at']), timeout=65)
+    unchanged()
+
+    # A deleted/unregistered target must not be guessed from a name or route
+    # to another device. The profile must continue publishing and accepting
+    # authorized dashboard commands. Restore the fixture even on failure.
+    def missing_device(entries):
+        entry = next(e for e in entries if e.get('id') == 'live_ci_one')
+        entry['use_blueprint']['input']['notify_device'] = '0' * 32
+    original = edit_automations(ha, config, missing_device)
+    try:
+        stamp = status(ha, 'ci_one', 'due')['published_at']
+        wait_for('unregistered device does not stop reconciliation',
+                 lambda: fresh_after(stamp), timeout=65)
+        dashboard_command(parent, 'ci_one', 'acknowledge').raise_for_status()
+        taken = wait_for('dashboard acknowledgment survives missing notification device',
+                         lambda: status(ha, 'ci_one', 'taken'), timeout=65)
+        require(taken['history']['count'] == history_count + 1, 'Unexpected acknowledgment count')
+        dashboard_command(parent, 'ci_one', 'undo').raise_for_status()
+        state = wait_for('undo survives missing notification device',
+                         lambda: status(ha, 'ci_one', 'due'), timeout=65)
+        history_count = state['history']['count']
+    finally:
+        restore_automations(ha, config, original)
+
+    for mode in ('nonzero', 'bad_json', 'timeout'):
+        marker = invalidation_marker(ha)
+        stamp = wait_for('ready for ' + mode, lambda: status(ha, 'ci_one', 'due'))['published_at']
+        fault.write_text(mode)
+        try:
+            wait_for(mode + ' injected into real shell bridge', lambda: not fault.exists(), timeout=65)
+            wait_for(mode + ' invalidates publication',
+                     lambda: (m if (m := invalidation_marker(ha)) and m != marker else False),
+                     timeout=100)
+            wait_for(mode + ' recovers through fresh heartbeat',
+                     lambda: fresh_after(stamp), timeout=100)
+            unchanged()
+        finally:
+            fault.unlink(missing_ok=True)
+
+    # Delay the first bridge invocation and fill the actual automation queue
+    # with ineligible stale commands; then verify that a fresh authorized
+    # action is accepted after it drains. Queue-full events may be dropped.
+    fault.write_text('delay')
+    try:
+        phone_action(parent, stale)
+        wait_for('queue delay injected', lambda: not fault.exists(), timeout=65)
+        for _ in range(16):
+            phone_action(parent, stale)
+        def saturated():
+            attrs = get(ha, 'states/automation.live_ci_one').get('attributes', {})
+            return attrs.get('current', 0) == attrs.get('max', 10) == 10
+        wait_for('coordinator reaches configured queue capacity', saturated, timeout=10)
+        wait_for('coordinator drains saturated queue',
+                 lambda: get(ha, 'states/automation.live_ci_one').get('attributes', {}).get('current') == 0,
+                 timeout=100)
+        unchanged()
+        dashboard_command(parent, 'ci_one', 'acknowledge').raise_for_status()
+        taken = wait_for('fresh authorized acknowledgment after queue drains',
+                         lambda: status(ha, 'ci_one', 'taken'), timeout=65)
+        require(taken['history']['count'] == history_count + 1, 'Queue recovery duplicated acknowledgment')
+        dashboard_command(parent, 'ci_one', 'undo').raise_for_status()
+        state = wait_for('queue recovery undo', lambda: status(ha, 'ci_one', 'due'))
+        history_count = state['history']['count']
+    finally:
+        fault.unlink(missing_ok=True)
+
+    # Characterization, not duplicate-configuration prevention: two enabled
+    # automations can currently reference a single profile. Exercise durable
+    # replay protection with both processing the same exact occurrence.
+    def duplicate(entries):
+        clone = json.loads(json.dumps(next(e for e in entries if e.get('id') == 'live_ci_one')))
+        clone.update(id='ci_duplicate_profile', alias='CI duplicate profile')
+        entries.append(clone)
+    original = edit_automations(ha, config, duplicate)
+    try:
+        wait_for('duplicate fixture automation is active',
+                 lambda: get(ha, 'states/automation.ci_duplicate_profile').get('state') == 'on')
+        print('KNOWN LIMITATION: HA accepts duplicate profile instances; this is not conflict prevention', flush=True)
+        dashboard_command(parent, 'ci_one', 'acknowledge').raise_for_status()
+        taken = wait_for('duplicate instances acknowledge once',
+                         lambda: status(ha, 'ci_one', 'taken'), timeout=65)
+        final = wait_for('duplicate coordinator runs finish',
+                         lambda: all(get(ha, 'states/' + entity).get('attributes', {}).get('current') == 0
+                                     for entity in ('automation.live_ci_one', 'automation.ci_duplicate_profile')),
+                         timeout=65)
+        require(final and status(ha, 'ci_one', 'taken')['history']['count'] == history_count + 1,
+                'Competing duplicate instances wrote multiple acknowledgment records')
+    finally:
+        restore_automations(ha, config, original)
+    dashboard_command(parent, 'ci_one', 'undo').raise_for_status()
+    wait_for('restored original profile after duplicate test', lambda: status(ha, 'ci_one', 'due'))
+    require(sensor(ha, 'ci_two')['attributes']['history']['count'] == other,
+            'Resilience scenarios affected unrelated profile')
 
 
 def exercise(ha, artifacts, config, screenshots=None):
@@ -683,7 +881,7 @@ def exercise(ha, artifacts, config, screenshots=None):
     parent, parent_id = create_family_user(ha, 'ci_parent')
     child, child_id = create_family_user(ha, 'ci_child')
     require(parent_id != child_id, 'Family accounts must have distinct identities')
-    register_notification_devices(ha, config)
+    devices = register_notification_devices(ha, config)
     response = child.api('POST', 'services/family_medication_notify/send',
                          json={'device_id': '0' * 32, 'message': 'Synthetic forbidden direct call'})
     require(response.status_code >= 400, 'Direct notification adapter call was accepted')
@@ -752,6 +950,7 @@ def exercise(ha, artifacts, config, screenshots=None):
     wait_for('undo restores due state', lambda: status(ha, 'ci_one', 'due'))
     exercise_ios_skip(ha, child)
     exercise_direct_transport_authorization(ha, config, parent, child, parent_id, child_id)
+    exercise_resilience(ha, config, parent, child, devices)
     print('PASS: all live checks', flush=True)
     if screenshots:
         screenshots.configuration(ha)
