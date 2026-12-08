@@ -49,10 +49,10 @@ def wait_for(label, predicate, timeout=150):
 
 def fixture(folder):
     now = datetime.now(timezone.utc)
-    zone = 'UTC' if 2 <= now.hour < 22 else 'Pacific/Honolulu'
+    zone = 'America/New_York' if 2 <= now.astimezone(ZoneInfo('America/New_York')).hour < 22 else 'Pacific/Honolulu'
     local = now.astimezone(ZoneInfo(zone))
     due = (local - timedelta(minutes=2)).strftime('%H:%M')
-    bundle = build(folder / 'bundle', PROFILES, zone,
+    bundle = build(folder / 'bundle', PROFILES, None,
                    (now - timedelta(minutes=10)).isoformat(), now=now)
     config = bundle / 'config'
     # One-shot failure injection in the disposable copy only. The actual
@@ -566,7 +566,7 @@ def exercise_direct_transport_authorization(ha, config, parent, child, parent_id
         durable = parent_durable_state(ha)
         require(durable['snapshot']['revision'] == before['revision'],
                 'Published and durable parent revisions differ before test')
-        payload = dict(action=None, user=user, periods=cfg['periods'],
+        payload = dict(action=None, user=user, ha_timezone=get(ha, 'config')['time_zone'], periods=cfg['periods'],
                        early_minutes=cfg['early_minutes'], member_ids=[parent_id],
                        caregiver_ids=caregivers, dashboard_selection=selection[0])
         data = {'profile': 'ci_one', 'payload': base64.b64encode(
