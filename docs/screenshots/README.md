@@ -20,6 +20,10 @@ The configuration fixture is staged automatically. Screenshots show the actual i
 4. Review the resulting Markdown and image diff, then commit the reviewed images and manifest with the documentation. The static documentation builder includes only the approved, manifest-listed images. Do not embed expiring artifact URLs in published documentation.
 5. For future changes to UI or instructions, capture again on the relevant revision, review, and replace the corresponding approved set. Retain the earlier images with their version-specific release docs and Git history. If an image is stale, remove or replace it rather than asserting the old screenshot is current.
 
+## Approved capture — 2026-12-07
+
+The 12-image set from [run 47971391581](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47971391581), source commit `363a7bfa1ffac58e4ee28007396dc0c58af14932`, was visually reviewed. The archive digest and all individual PNG hashes matched. Native device selectors, separate caregiver and security targets, both acknowledgment settings, and the synthetic dashboard views are visible. This is not real iOS delivery or HAOS installation evidence.
+
 ## First capture review — 2026-12-06
 
 [Run 47680377474](https://github.com/MrTechGadget/ha-family-medication/actions/runs/47680377474), commit `6d354ad52d440e04814be2b9131a1935ce2c27b9`, Core 2026.10.4, produced 11 PNGs. All file hashes match the manifest. The original artifact was retained for reference; it is not approved for publication as a complete set.

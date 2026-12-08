@@ -35,7 +35,7 @@ If packages already use another include convention, adapt the package placement 
 
 The bundle includes a small `custom_components/family_medication_notify` notification transport adapter, enabled by the generated package. It resolves selected HA device IDs using the same mobile_app registration lookup as native device actions, preserving structured Companion notification payloads and supporting multiple recipients. It does not access medication state or change authorization. Restart Core after installing the component; do not install a blueprint alone. Older synthetic automations used text action names (`notify_action`, `parent_notify_actions`, `security_notify_actions`); before upgrading disable the automations, back up, and replace those inputs by selecting the intended devices in the new fields (`notify_device`, `parent_notify_devices`, `security_notify_devices`). Do not copy service names into the new inputs. Recreate the disabled automation if the editor retains obsolete keys; preserve profile ID and schedule. Verify each recipient using fictional messages before enabling testing.
 
-Previously captured configuration screenshots show the old text fields until refreshed by live CI.
+The configuration screenshots below were captured from the native device-selector interface in a disposable synthetic CI instance. They are illustrative test settings, not recommended defaults.
 
 In Settings → Automations & scenes → Blueprints, select Family Medication — SYNTHETIC TEST ONLY and create one automation for each profile. Keep the profile_enabled input false until the test sequence calls for enabling it. Match each profile ID to its generated sensor and local JSON file.
 
