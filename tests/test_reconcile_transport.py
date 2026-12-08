@@ -490,3 +490,47 @@ class TransportTests(unittest.TestCase):
         self.assertGreaterEqual(sum(r['action']=='missed' for r in later['history']['rows']), 1)
         with self.assertRaises(ValueError):
             run('p1', now=self.now+timedelta(days=101), **args)
+
+
+    def test_automatic_timezone_requires_valid_core_zone(self):
+        self.data['timezone'] = None
+        self.write()
+        for zone in (None, '', '../UTC', 'Not/A_Real_Zone', 123):
+            with self.subTest(zone=zone), self.assertRaises((ValueError, KeyError)):
+                run('p1', root=self.root, config_dir=self.cfg.parent, now=self.now,
+                    ha_timezone=zone)
+        self.assertEqual(ProfileStore(self.root, 'p1').read()['revision'], 0)
+
+    def test_automatic_timezone_preserves_daylight_saving_and_durable_identity(self):
+        self.data['timezone'] = None
+        self.data['trusted_start'] = '2026-03-07T10:00:00+00:00'
+        self.write()
+        args = dict(root=self.root, config_dir=self.cfg.parent, include_actions=True,
+                    ha_timezone='America/New_York')
+        first = run('p1', now=datetime.fromisoformat('2026-03-07T13:00:00+00:00'), **args)
+        self.assertEqual(first['view']['periods']['morning']['due'], '2026-03-07T12:00:00+00:00')
+        second = run('p1', now=datetime.fromisoformat('2026-03-08T12:00:00+00:00'), **args)
+        self.assertEqual(second['view']['periods']['morning']['due'], '2026-03-08T11:00:00+00:00')
+        store = ProfileStore(self.root, 'p1')
+        snapshot = store.read()
+        identity = json.loads(snapshot['projection']['schedule_identity'])
+        self.assertEqual(identity['timezone'], 'America/New_York')
+        for migration in (False, True):
+            with self.assertRaises(ValueError):
+                run('p1', now=datetime.fromisoformat('2026-03-08T12:01:00+00:00'),
+                    migrate_schedule=migration, **dict(args, ha_timezone='America/Chicago'))
+        self.assertEqual(store.read(), snapshot)
+
+    def test_legacy_explicit_timezone_mismatch_rejected(self):
+        with self.assertRaises(ValueError):
+            configuration(self.cfg, ha_timezone='America/New_York')
+        self.assertEqual(configuration(self.cfg, ha_timezone='UTC')[1].key, 'UTC')
+
+    def test_automatic_timezone_uses_local_calendar_day(self):
+        self.data['timezone'] = None
+        self.data['trusted_start'] = '2026-01-01T00:00:00+00:00'
+        self.write()
+        result = run('p1', root=self.root, config_dir=self.cfg.parent,
+                     now=datetime.fromisoformat('2026-01-02T02:00:00+00:00'),
+                     ha_timezone='America/New_York')
+        self.assertEqual(result['local_date'], '2026-01-01')
