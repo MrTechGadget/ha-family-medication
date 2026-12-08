@@ -18,6 +18,13 @@ TRUSTED_START=$(python3 -c 'from datetime import datetime, timezone; print(datet
 python3 home-assistant/build_preview_bundle.py preview-bundle --profiles p1 p2 p3 p4 p5 --trusted-start "$TRUSTED_START"
 ```
 
+On Windows, use PowerShell instead:
+
+```powershell
+$trustedStart = py -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).isoformat())"
+py home-assistant/build_preview_bundle.py preview-bundle --profiles p1 p2 p3 p4 p5 --trusted-start "$trustedStart"
+```
+
 The schedule timezone is taken automatically from the running Home Assistant instance, not the staging computer. The generator writes the canonical blueprint, runtime Python modules, profile JSON files and a combined native package beneath preview-bundle/config. It also writes dashboard.yaml, manifest.json and INSTALL.txt. It refuses an existing output directory. Review the manifest and generated files; do not commit them. The generated profiles use fictional 08:00 and 20:00 defaults, and no automation is created or enabled.
 
 ## 3. Stage Home Assistant files
