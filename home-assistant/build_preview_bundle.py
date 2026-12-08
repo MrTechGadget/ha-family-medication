@@ -50,7 +50,10 @@ def build(output, profiles, zone, trusted_start, *, now=None):
             shutil.copyfile(SOURCE / name, tools / name)
         (config / BLUEPRINT).parent.mkdir(parents=True)
         shutil.copyfile(SOURCE / BLUEPRINT, config / BLUEPRINT)
+        shutil.copytree(SOURCE / 'custom_components' / 'family_medication_notify',
+                        config / 'custom_components' / 'family_medication_notify')
         shared = native_shell_package()
+        shared['family_medication_notify'] = {}
         shared['template'] = [entry for profile in profiles for entry in package(profile)['template']]
         write_json(config / 'packages' / 'family_medication_preview.yaml', shared)
         for profile in profiles:
