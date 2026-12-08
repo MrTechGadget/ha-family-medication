@@ -206,9 +206,9 @@ class DocumentationScreenshots:
                      ('Critical alerts', 'Parent escalation',
                       'Default parent escalation delay (one notification per dose)')),
                     ('05b-caregiver-security.png', 'Notifications and escalation',
-                     'Parent notification actions, one per line',
+                     'Parent notification devices',
                      ('Parent or caregiver person entities (linked to HA users)',
-                      'Security alert notification actions, one per line')),
+                      'Security alert notification devices')),
                     ('06-acknowledgment-settings.png', 'Acknowledgment', 'Undo window',
                      ('Early acknowledgment window',)),
                 ):
