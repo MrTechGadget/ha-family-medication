@@ -5,7 +5,7 @@
 ## 1. Prepare
 
 - Obtain the exact candidate source ZIP and manifest from the approved prerelease, verify SHA256SUMS using the trusted release channel, extract to a new staging directory, and record its full SHA. Do not use a moving development branch for a test deployment.
-- Have Python 3.10 or newer on the staging computer (Windows, macOS or Linux). No timezone database or additional Python packages are needed for bundle generation. Use an isolated HAOS test environment if available.
+- Requirements: Python 3.10 or newer on the staging computer (Windows, macOS or Linux).
 - Make a full Home Assistant backup and save it outside the HA host. Record existing package configuration, automations, dashboard and any existing preview state. See [backup and recovery](backup-recovery.md).
 - Choose one to five opaque profile IDs (for example p1 through p5). Create fictional test labels and identify the corresponding HA person entities and registered Companion App notification devices. Link each member and caregiver person to the appropriate HA user. Use test recipients, not unattended real medication reminders.
 
