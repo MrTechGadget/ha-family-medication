@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 import shutil
 import tempfile
-from zoneinfo import ZoneInfo
 from dashboard_preview import dashboard
 from reconcile_package import native_shell_package
 from sensor_package import package
@@ -25,13 +24,18 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + '\n', encoding='utf-8')
 
 
-def build(output, profiles, zone, trusted_start, *, now=None):
+def build(output, profiles, zone=None, trusted_start=None, *, now=None):
     profiles = list(profiles)
     if not 1 <= len(profiles) <= 5 or len(set(profiles)) != len(profiles):
         raise ValueError('Provide one to five distinct profile IDs')
     for profile in profiles:
         profile_id(profile)
-    ZoneInfo(zone)
+    # Staging is platform-independent. Core resolves and validates the actual
+    # Home Assistant timezone at runtime; None selects automatic discovery.
+    if zone is not None and (not isinstance(zone, str) or not zone or len(zone) > 128):
+        raise ValueError('Invalid optional legacy timezone')
+    if not isinstance(trusted_start, str):
+        raise ValueError('A trusted initial timestamp is required')
     start = datetime.fromisoformat(trusted_start)
     now = now or datetime.now(timezone.utc)
     if start.utcoffset() is None or now.utcoffset() is None or not timedelta(0) <= now - start <= timedelta(days=7):
@@ -89,7 +93,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output')
     parser.add_argument('--profiles', nargs='+', required=True)
-    parser.add_argument('--timezone', required=True)
+    parser.add_argument('--timezone', help='Optional legacy explicit timezone; default uses Home Assistant automatically')
     parser.add_argument('--trusted-start', required=True)
     args = parser.parse_args()
     build(args.output, args.profiles, args.timezone, args.trusted_start)
