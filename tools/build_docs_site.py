@@ -14,6 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / '.docs-build'
 SOURCE = BUILD / 'source'
 REPO = 'https://github.com/MrTechGadget/ha-family-medication'
+BLUEPRINT_PATH = 'home-assistant/blueprints/automation/ha_family_medication/medication_reminder.yaml'
+MY_IMPORT = 'https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url='
+
+
+def blueprint_import_url(revision):
+    return MY_IMPORT + quote(REPO + '/blob/' + revision + '/' + BLUEPRINT_PATH, safe='')
 PAGES = (
     'README.md', 'CHANGELOG.md', 'LICENSING.md', 'SECURITY.md',
     'docs/README.md', 'docs/installation.md', 'docs/user-guide.md', 'docs/troubleshooting.md',
@@ -34,6 +40,8 @@ DIAGRAM = re.compile(r'(?m)^\x60{3}mermaid\s*\n([\s\S]*?)^\x60{3}\s*$')
 def stage(*, chrome):
     tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0'))
     rev = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    if not re.fullmatch(r'[0-9a-f]{40}', rev) or BLUEPRINT_PATH not in tracked:
+        raise ValueError('Cannot bind blueprint import badge to source revision')
     screenshots = reviewed_assets(ROOT)
     allowed = set(PAGES + LICENSES + screenshots)
     if not allowed <= tracked:
@@ -78,6 +86,16 @@ def stage(*, chrome):
         prose = set(prose_lines(body))
         body = '\n'.join(LINK.sub(rewrite, line) if line in prose else line
                          for line in body.splitlines()) + '\n'
+        # The repository badge deliberately targets main; the website must
+        # import exactly the same version as the documentation source.
+        if name in ('README.md', 'docs/installation.md'):
+            development = blueprint_import_url('main')
+            if body.count(development) != 1:
+                raise ValueError('Missing or ambiguous blueprint import badge in ' + name)
+            body = body.replace(development, blueprint_import_url(rev))
+            body = body.replace('The repository badge points to development `main`; the published documentation badge is pinned to its source revision.',
+                                'This website badge is pinned to the displayed source revision.')
+            body = body.replace('The GitHub Markdown button points to development main and is for synthetic development only. ', '')
         def render(match):
             nonlocal count
             count += 1
