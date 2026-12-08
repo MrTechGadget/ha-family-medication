@@ -12,7 +12,7 @@ PUPPETEER_SKIP_DOWNLOAD=true npm install -g @mermaid-js/mermaid-cli@12.2.0
 python tools/build_docs_site.py --chrome /usr/bin/google-chrome
 ```
 
-Adjust the browser path for the local system. The builder stages only named tracked public Markdown and license texts, resolves other repository links to the exact source revision, renders Mermaid to static SVG (syntax errors fail the build), and invokes strict MkDocs. Output is .docs-build/site. Direct tool versions are pinned; transitive packages are not fully locked. CI runs the same build in the existing repository validation job.
+Adjust the browser path for the local system. The builder stages only named tracked public Markdown and license texts, resolves other repository links to the exact source revision, renders Mermaid to static SVG (syntax errors fail the build), and invokes strict MkDocs. The My Home Assistant blueprint import badges are rewritten to the exact built source commit, so a version-matched bundle can be used without silently importing newer development code. Output is .docs-build/site. Direct tool versions are pinned; transitive packages are not fully locked. CI runs the same build in the existing repository validation job.
 
 ## Live interface screenshots
 
