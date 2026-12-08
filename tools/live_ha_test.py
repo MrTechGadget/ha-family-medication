@@ -347,6 +347,10 @@ def exercise_ios(ha, parent, child):
     escalation = wait_for('parent receives escalation while child snoozed',
                           lambda: (p if (p := captured(ha, 'ci_one', 'escalation'))
                                    and 'parent_ack' in action_ids(p) else False), timeout=240)
+    extra = wait_for('second caregiver receives identical escalation',
+                     lambda: (p if (p := captured(ha, 'ci_extra', 'escalation'))
+                              and p.get('data', {}).get('tag') == escalation['data']['tag'] else False), timeout=65)
+    require(action_ids(extra) == action_ids(escalation), 'Caregiver action payload differs')
     require(status(ha, 'ci_two', 'snoozed'), 'Child no longer snoozed at escalation')
     parent_action = action_ids(escalation)['parent_ack']
     phone_action(parent, parent_action)
@@ -506,7 +510,7 @@ def expect_security_alert(ha, previous, actor_id, actor_name=None):
     if actor_name:
         require(actor_name.lower() in push['message'].lower(),
                 'Caregiver notification did not identify mapped actor')
-    require(not captured(ha, 'ci_two', 'security'),
+    require(not captured(ha, 'ci_two', 'security') and not captured(ha, 'ci_extra', 'security'),
             'Security notification sent to unintended recipient')
     return tag
 
@@ -663,12 +667,12 @@ def register_notification_devices(ha, config):
         inputs = entry['use_blueprint']['input']
         profile = inputs['profile_id']
         inputs['notify_device'] = devices[profile]
-        # Child security alerts fall back to both configured caregiver devices;
-        # parent profile explicitly selects a security recipient.
+        # Direct transport regression targets ci_one: exercise its empty
+        # security selector falling back to the configured parent device.
         inputs['parent_notify_devices'] = (
-            [devices['ci_one'], devices['ci_extra']] if profile == 'ci_two' else [])
+            [devices['ci_one'], devices['ci_extra']] if profile == 'ci_two' else [devices['ci_one']])
         inputs['security_notify_devices'] = (
-            [devices['ci_one']] if profile == 'ci_one' else [])
+            [devices['ci_one'], devices['ci_extra']] if profile == 'ci_two' else [])
     path.write_text(json.dumps(automations), encoding='utf-8')
     service(ha, 'automation.reload', {})
 
