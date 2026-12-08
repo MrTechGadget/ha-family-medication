@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 site_name: HA Family Medication — development preview
-site_description: Software-only synthetic preview; not validated for medication use
+site_description: Shared family medication reminders, caregiver follow-up and household dashboard for Home Assistant. Fictional-data development preview only.
 repo_url: https://github.com/MrTechGadget/ha-family-medication
 repo_name: MrTechGadget/ha-family-medication
 site_url: https://mrtechgadget.github.io/ha-family-medication/
