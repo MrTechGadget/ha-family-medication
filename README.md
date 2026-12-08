@@ -16,6 +16,10 @@ Open-source project for family medication reminders using Home Assistant, action
 
 ## Software preview documentation
 
+[![Import blueprint into My Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMrTechGadget%2Fha-family-medication%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Fha_family_medication%2Fmedication_reminder.yaml)
+
+**Synthetic preview only.** Read the [installation and configuration guide](docs/installation.md) and stage the matching support files before enabling an imported blueprint. The repository badge points to development `main`; the published documentation badge is pinned to its source revision.
+
 - [Installation and configuration](docs/installation.md)
 - [Family user guide](docs/user-guide.md)
 - [Troubleshooting](docs/troubleshooting.md)
@@ -49,7 +53,7 @@ Each component directory documents its applicable licenses. Third-party material
 
 ## Blueprint distribution
 
-See the [software installation guide](docs/installation.md) and [Home Assistant development notes](home-assistant/README.md) and [changelog](CHANGELOG.md). The current blueprint is a disabled-by-default synthetic reminder preview, not a validated medication reminder. An offline bundle generator stages the software, profile packages and dashboard without modifying an existing HA configuration. A public import URL will be added after publication and runtime testing.
+See the [software installation guide](docs/installation.md) and [Home Assistant development notes](home-assistant/README.md) and [changelog](CHANGELOG.md). The current blueprint is a disabled-by-default synthetic reminder preview, not a validated medication reminder. An offline bundle generator stages the software, profile packages and dashboard without modifying an existing HA configuration. The My Home Assistant badge opens the native blueprint import dialog; it does not install the support files or dashboard.
 
 
 History architecture approved: durable local state, one read-only sensor per profile (D25), structured events and Recorder plus JSONL, with 90-day retention target. See [history design](docs/history.md).
