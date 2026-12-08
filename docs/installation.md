@@ -29,7 +29,7 @@ The schedule timezone is taken automatically from the running Home Assistant ins
 
 ## 3. Stage Home Assistant files
 
-During the approved test window only, copy the contents of the staged config directory into HA's /config using your established configuration-file access method. Compare every destination first; do not overwrite unrelated files. The generated package is packages/family_medication_preview.yaml. If packages are not already enabled, add a packages include to the existing homeassistant mapping in configuration.yaml; never create a second homeassistant key or replace the file.
+During the approved test window only, copy the contents of the staged config directory into HA's /config using your established configuration-file access method. If you plan to use the import button in step 4, omit the staged blueprints directory; otherwise copy it as the offline alternative. Compare every destination first; do not overwrite unrelated files. The generated package is packages/family_medication_preview.yaml. If packages are not already enabled, add a packages include to the existing homeassistant mapping in configuration.yaml; never create a second homeassistant key or replace the file.
 
 ```yaml
 homeassistant:
@@ -43,6 +43,14 @@ If packages already use another include convention, adapt the package placement 
 The bundle includes a small `custom_components/family_medication_notify` notification transport adapter, enabled by the generated package. It resolves selected HA device IDs using the same mobile_app registration lookup as native device actions, preserving structured Companion notification payloads and supporting multiple recipients. It does not access medication state or change authorization. Restart Core after installing the component; do not install a blueprint alone. Older synthetic automations used text action names (`notify_action`, `parent_notify_actions`, `security_notify_actions`); before upgrading disable the automations, back up, and replace those inputs by selecting the intended devices in the new fields (`notify_device`, `parent_notify_devices`, `security_notify_devices`). Do not copy service names into the new inputs. Recreate the disabled automation if the editor retains obsolete keys; preserve profile ID and schedule. Verify each recipient using fictional messages before enabling testing.
 
 The configuration screenshots below were captured from the native device-selector interface in a disposable synthetic CI instance. They are illustrative test settings, not recommended defaults.
+
+### Import with My Home Assistant
+
+[![Import blueprint into My Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMrTechGadget%2Fha-family-medication%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Fha_family_medication%2Fmedication_reminder.yaml)
+
+Once the support files from step 3 are installed and Core has restarted, select the button to open your own Home Assistant with the blueprint URL prefilled. Check the instance address, select Open link, then Preview and Import blueprint. The published site pins this button to its displayed source revision. Use it only when that revision matches your approved bundle; otherwise use the blueprint included in the bundle. The GitHub Markdown button points to development main and is for synthetic development only. Do not import a second copy if the matching blueprint is already installed; review any Override blueprint prompt before proceeding.
+
+The button imports only the automation blueprint, not the runtime modules, packages, custom notification component, profile files or dashboard. Complete steps 1–3 first; the offline alternative is to copy the blueprint from your matching staged bundle and reload automations.
 
 In Settings → Automations & scenes → Blueprints, select Family Medication — SYNTHETIC TEST ONLY and create one automation for each profile. Keep the profile_enabled input false until the test sequence calls for enabling it. Match each profile ID to its generated sensor and local JSON file.
 
