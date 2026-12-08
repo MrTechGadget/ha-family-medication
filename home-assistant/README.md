@@ -13,7 +13,7 @@ Third-party material retains its own license. See the [project licensing policy]
 
 ## Offline preview bundle (preferred development setup)
 
-Build the software-only bundle in a new local staging directory with Python 3.10+; no staging timezone database or extra packages are required. Home Assistant supplies the schedule timezone at runtime. Use fictional profiles only and supply an explicit timezone-aware trusted start within seven days of generation. For example, substitute a current trusted timestamp in:
+Build the software-only bundle in a new local staging directory with Python 3.10+. Home Assistant supplies the schedule timezone at runtime. Use fictional profiles only and supply an explicit timezone-aware trusted start within seven days of generation. For example, substitute a current trusted timestamp in:
 
 ```bash
 python home-assistant/build_preview_bundle.py preview-bundle --profiles p1 p2 p3 p4 p5 --trusted-start "$TRUSTED_START"
