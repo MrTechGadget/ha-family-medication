@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import re
+import json
 import sys
 import unittest
 from zoneinfo import ZoneInfo
@@ -112,3 +113,65 @@ class DashboardTemplateTests(unittest.TestCase):
                 self.assertTrue(all(row.startswith('| ') and row.endswith(' |') for row in rows))
         self.assertIn('| Morning | Due |', self.env.from_string(status).render())
         self.assertIn('| Morning | Acknowledged |', self.env.from_string(history).render())
+
+
+@unittest.skipUnless(NativeEnvironment is not None, 'Jinja installed in repository validation job')
+class BlueprintEventGuardTests(unittest.TestCase):
+    """Render the actual blueprint guard, including manual trigger bypass."""
+    def setUp(self):
+        import yaml
+        class Loader(yaml.SafeLoader):
+            pass
+        Loader.add_constructor('!input', lambda loader, node: loader.construct_scalar(node))
+        path = (Path(__file__).resolve().parents[1] / 'home-assistant' / 'blueprints' /
+                'automation' / 'ha_family_medication' / 'medication_reminder.yaml')
+        bp = yaml.load(path.read_text(), Loader=Loader)
+        self.guard = bp['conditions'][0]['value_template']
+        self.assertEqual(bp['actions'][0]['value_template'], self.guard)
+        self.env = NativeEnvironment(undefined=StrictUndefined)
+        self.env.tests['match'] = lambda value, pattern: re.match(pattern, value) is not None
+
+        def from_json(value, fallback):
+            try:
+                return json.loads(value)
+            except (TypeError, ValueError):
+                return fallback
+        self.env.filters['from_json'] = from_json
+        self.base = dict(enabled=True, profile='p1', notification_device='1' * 32)
+
+    def allowed(self, **context):
+        return str(self.env.from_string(self.guard).render(**dict(self.base, **context))).strip() == 'True'
+
+    def event(self, kind, data, actor='2' * 32):
+        return dict(id=kind, event=dict(data=data, context=dict(user_id=actor)))
+
+    def test_normal_triggers_and_manual_invocation(self):
+        for kind in ('startup', 'tick', 'presence'):
+            self.assertTrue(self.allowed(trigger=dict(id=kind)))
+        for trigger in ({}, {'id': None}, {'id': 'manual'}, {'id': 'phone'}, {'id': 'dashboard'}):
+            self.assertFalse(self.allowed(trigger=trigger), trigger)
+        self.assertFalse(self.allowed())
+        self.assertFalse(self.allowed(trigger=dict(id='tick'), enabled=False))
+
+    def test_malformed_phone_events_fail_closed_without_template_error(self):
+        valid = 'FM:acknowledge:0:["p1","morning","2026-01-01T08:00:00+00:00"]'
+        self.assertTrue(self.allowed(trigger=self.event('phone', dict(action=valid))))
+        for data in ({}, {'action': None}, {'action': 7}, {'action': []},
+                     {'action': 'FM:acknowledge:'}, {'action': 'FM:acknowledge:0:broken'},
+                     {'action': 'FM:acknowledge:0:null'}, {'action': 'FM:acknowledge:0:1'},
+                     {'action': 'FM:acknowledge:0:{"0":"p1"}'},
+                     {'action': 'FM:acknowledge:0:"p1"'}, {'action': 'FM:acknowledge:0:[]'},
+                     {'action': 'FM:acknowledge:0:["p1"]'}, {'action': valid.replace('p1', 'p2')},
+                     {'action': valid + ' ' * 513}):
+            with self.subTest(data=data):
+                self.assertFalse(self.allowed(trigger=self.event('phone', data)))
+        self.assertFalse(self.allowed(trigger=self.event('phone', dict(action=valid), None)))
+
+    def test_dashboard_and_security_require_matching_profile_and_context(self):
+        for kind, valid in [('dashboard', {'profile': 'p1', 'selection': {'period': 'morning'}}),
+                            ('security', {'service_data': {'profile': 'p1'}})]:
+            self.assertTrue(self.allowed(trigger=self.event(kind, valid)))
+            self.assertFalse(self.allowed(trigger=self.event(kind, valid, None)))
+            for data in ({}, {'profile': 'p1'}, {'profile': 'p1', 'selection': []},
+                         {'service_data': None}, {'service_data': {'profile': 'p2'}}):
+                self.assertFalse(self.allowed(trigger=self.event(kind, data)))

@@ -128,15 +128,27 @@ class DocumentationScreenshots:
         for element in required:
             element.wait_for(state='visible', timeout=30000)
         elements = (marker, *required)
-        if center:
-            try:
-                frame_fields(page, elements)
-            except ValueError as exc:
-                raise ValueError(f'{name}: {exc}') from exc
-        # Wait for fonts, not arbitrary delays or network-idle (HA uses WebSockets).
-        settle_layout(page)
-        for element in elements:
-            bounds = element.bounding_box()
+        # HA can relayout a newly opened accordion after initial framing.
+        # Retry the framing against the final measured layout, not the earlier
+        # viewport coordinates. Never accept clipped required content.
+        for attempt in range(4 if center else 1):
+            if center:
+                try:
+                    frame_fields(page, elements)
+                except ValueError as exc:
+                    if attempt == 3:
+                        raise ValueError(f'{name}: {exc}') from exc
+                    continue
+            settle_layout(page)
+            boxes = [element.bounding_box() for element in elements]
+            if fields_fit(boxes, page.viewport_size):
+                settle_layout(page)
+                boxes = [element.bounding_box() for element in elements]
+                if fields_fit(boxes, page.viewport_size):
+                    break
+        else:
+            boxes = [element.bounding_box() for element in elements]
+        for element, bounds in zip(elements, boxes):
             viewport = page.viewport_size
             if not fields_fit([bounds], viewport):
                 # Include only the known UI field label and geometry, not field values.
@@ -149,7 +161,6 @@ class DocumentationScreenshots:
             # Crop the actual rendered view to the measured section, preserving
             # the full horizontal context and space around the controls.
             # This also keeps separate sections distinct if scroll reaches its end.
-            boxes = [element.bounding_box() for element in elements]
             top = max(0, math.floor(min(box['y'] for box in boxes) - 88))
             bottom = min(page.viewport_size['height'],
                          math.ceil(max(box['y'] + box['height'] for box in boxes) + FRAME_BOTTOM))
@@ -212,6 +223,11 @@ class DocumentationScreenshots:
                     ('06-acknowledgment-settings.png', 'Acknowledgment', 'Undo window',
                      ('Early acknowledgment window',)),
                 ):
+                    if heading == 'Acknowledgment':
+                        # Start from a fresh editor with the long notification
+                        # accordion collapsed, rather than carrying its scroll
+                        # position and layout transitions into this capture.
+                        self.navigate(page, ha, '/config/automation/edit/live_ci_two')
                     section = page.get_by_text(heading, exact=True).first
                     section.wait_for(timeout=30000)
                     section.scroll_into_view_if_needed()
