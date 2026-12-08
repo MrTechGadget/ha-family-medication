@@ -27,9 +27,9 @@ The bundle contains a `config` tree with the canonical blueprint, required runti
 
 For local UI inspection, copy `blueprints/automation/ha_family_medication/medication_reminder.yaml` into `/config/blueprints/automation/ha_family_medication/medication_reminder.yaml`, then reload automations. Open Settings → Automations & scenes → Blueprints and create a disabled test automation. The blueprint minimum Home Assistant version is 2026.10.4.
 
-### Published installation (future)
+### Native blueprint import
 
-After the repository is published and a tested release exists, import the canonical GitHub file URL using Settings → Automations & scenes → Blueprints → Import Blueprint. Provide a My Home Assistant import badge in the root README at release. Set `blueprint.source_url` to the actual stable canonical file URL at publication; do not use a guessed owner or URL. Keep the public file path stable. The development scaffold must not be advertised as ready to use.
+Use the My Home Assistant badge in the [installation guide](../docs/installation.md) after staging the matching support files. The website pins the import URL to the documentation source revision; the repository badge points to development main. For an approved candidate that differs from the site revision, use its bundled blueprint instead. Do not install duplicate copies. The development scaffold is not a validated reminder.
 
 Create one automation instance per person (five for this family), selecting the person's entity, iPhone notification action, three period schedules, zones and escalation preferences. The previous inert per-period scaffold is incompatible: recreate preview instances only; no production data migration is required. A shared state/acknowledgment interface must coordinate the five physical buttons and all instances. One read-only profile sensor must be provisioned separately; a blueprint import does not create it. No writable helpers are required (D25).
 
