@@ -47,3 +47,19 @@ class DocumentationTests(unittest.TestCase):
         self.matrix.write_text('| D01 | row |\n', encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'traceability'):
             self.check('')
+
+    def test_blueprint_import_badges_point_to_canonical_file(self):
+        from urllib.parse import parse_qs, urlsplit
+        from build_docs_site import blueprint_import_url, BLUEPRINT_PATH, REPO
+        root = Path(__file__).resolve().parents[1]
+        self.assertTrue((root / BLUEPRINT_PATH).is_file())
+        for name in ('README.md', 'docs/installation.md'):
+            content = (root / name).read_text(encoding='utf-8')
+            self.assertEqual(content.count(blueprint_import_url('main')), 1)
+            self.assertIn('https://my.home-assistant.io/badges/blueprint_import.svg', content)
+        revision = 'a' * 40
+        link = urlsplit(blueprint_import_url(revision))
+        self.assertEqual((link.scheme, link.netloc, link.path),
+                         ('https', 'my.home-assistant.io', '/redirect/blueprint_import/'))
+        self.assertEqual(parse_qs(link.query),
+                         {'blueprint_url': [REPO + '/blob/' + revision + '/' + BLUEPRINT_PATH]})
