@@ -48,3 +48,5 @@ This is a limited detective control for the family threat model, not an authoriz
 The manual workflow also captures native Home Assistant UI screenshots with Chromium, using the disposable synthetic fixture. It waits for the expected UI state before capturing and uploads the complete PNG set and provenance manifest only after a successful run. The optional local runner argument is `--documentation-screenshots /path/to/new/output`; omit it for functional tests without screenshot capture. The documentation artifact is separate from failure logs. See [screenshot coverage and review](../docs/screenshots/README.md) for the persistent promotion procedure. These screenshots do not establish interactive HAOS installation or real iOS notification delivery.
 
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+The mobile notification fixture registers synthetic Companion devices and captures the native notify service payloads. No real device or external push destination is used. Device selector migration and the transport adapter must pass the pinned Core live test before HAOS testing.
