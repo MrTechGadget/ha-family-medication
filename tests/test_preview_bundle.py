@@ -62,3 +62,20 @@ class PreviewBundleTests(unittest.TestCase):
                 with self.subTest(profiles=profiles, start=start), self.assertRaises(ValueError):
                     build(out, profiles, 'UTC', start, now=now)
                 self.assertFalse(out.exists())
+
+
+    def test_automatic_timezone_bundle_needs_no_timezone_database(self):
+        from unittest.mock import patch
+        now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / 'preview'
+            with patch('zoneinfo.ZoneInfo', side_effect=AssertionError('Staging must not resolve timezones')):
+                build(out, ['p1'], trusted_start=now.isoformat(), now=now)
+            config = json.loads((out / 'config/medication_tools/p1.local.json').read_text())
+            self.assertIsNone(config['timezone'])
+            self.assertIsNone(json.loads((out / 'manifest.json').read_text())['timezone'])
+            with self.assertRaises(ValueError):
+                configuration(out / 'config/medication_tools/p1.local.json')
+            self.assertEqual(configuration(out / 'config/medication_tools/p1.local.json',
+                                           ha_timezone='America/New_York')[1].key,
+                             'America/New_York')
