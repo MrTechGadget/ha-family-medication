@@ -16,7 +16,7 @@ ROOT = Path('/config/medication_history/transport_preview')
 CONFIG = Path('/config/medication_tools')
 
 
-def configuration(path, *, override=None):
+def configuration(path, *, override=None, ha_timezone=None):
     with Path(path).open(encoding='utf-8') as f:
         raw = f.read(8193)
     if len(raw) > 8192:
@@ -30,7 +30,20 @@ def configuration(path, *, override=None):
         raise ValueError('Invalid configuration fields')
     if type(cfg['schema_version']) is not int or cfg['schema_version'] != 1 or cfg['synthetic_only'] is not True:
         raise ValueError('Synthetic opt-in required')
-    zone = ZoneInfo(cfg['timezone'])
+    # New bundles leave the timezone unspecified. Only the running Core's
+    # configured timezone (or an explicit offline migration argument) can
+    # resolve it. Never infer a zone from a current UTC offset or staging host.
+    configured = cfg['timezone']
+    for name in (configured, ha_timezone):
+        if name is not None and (not isinstance(name, str) or not name or len(name) > 128):
+            raise ValueError('Invalid timezone')
+    if configured is not None and ha_timezone is not None and configured != ha_timezone:
+        raise ValueError('Configured timezone does not match Home Assistant')
+    resolved = ha_timezone if ha_timezone is not None else configured
+    if resolved is None:
+        raise ValueError('Home Assistant timezone required')
+    zone = ZoneInfo(resolved)
+    cfg = dict(cfg, timezone=zone.key)
     early = cfg['early_minutes']
     if type(early) is not int or not 0 <= early <= 240:
         raise ValueError('Invalid early window')
@@ -50,9 +63,9 @@ def configuration(path, *, override=None):
     return periods, zone, start, early, identity
 
 
-def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15, member_ids=None, caregiver_ids=(), dashboard_selection=None, migrate_schedule=False):
+def run(profile, *, root=ROOT, config_dir=CONFIG, now=None, request=None, user=None, include_actions=False, override=None, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, undo_minutes=15, member_ids=None, caregiver_ids=(), dashboard_selection=None, migrate_schedule=False, ha_timezone=None):
     profile_id(profile)
-    periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override)
+    periods, zone, start, early, identity = configuration(Path(config_dir) / (profile + '.local.json'), override=override, ha_timezone=ha_timezone)
     now = now or datetime.now(timezone.utc)
     if (not isinstance(destinations, (list, tuple)) or not isinstance(present_zones, (list, tuple))
             or any(not isinstance(z, str) or not location_action('arrive@' + z) for z in destinations)
@@ -102,18 +115,25 @@ def main(argv=None):
     parser.add_argument('--preview', action='store_true')
     parser.add_argument('--command')
     parser.add_argument('--migrate-schedule', action='store_true', help='Offline explicit schedule cutover; stop profile automation first')
+    parser.add_argument('--timezone', help='Exact Home Assistant timezone for offline schedule cutover')
     args = parser.parse_args(argv)
     try:
         options = {}
+        if args.timezone is not None:
+            if not args.migrate_schedule:
+                raise ValueError('Explicit timezone is for offline migration only')
+            options['ha_timezone'] = args.timezone
         if args.migrate_schedule and (args.command is not None or args.preview):
             raise ValueError('Migration is offline only')
         if args.command is not None:
             if len(args.command) > 8192 or not re.fullmatch(r'[A-Za-z0-9+/=]+', args.command):
                 raise ValueError('Invalid transport')
             payload = json.loads(base64.b64decode(args.command, validate=True))
-            if not isinstance(payload, dict) or set(payload) - {'escalation_delays', 'resolution_enabled', 'skip_notice_enabled', 'undo_minutes', 'member_ids', 'caregiver_ids', 'dashboard_selection'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
+            if not isinstance(payload, dict) or set(payload) - {'escalation_delays', 'resolution_enabled', 'skip_notice_enabled', 'undo_minutes', 'member_ids', 'caregiver_ids', 'dashboard_selection', 'ha_timezone'} not in ({'action', 'user', 'periods', 'early_minutes'}, {'action', 'user', 'periods', 'early_minutes', 'destinations', 'present_zones', 'location_minutes'}):
                 raise ValueError('Invalid command')
-            options = dict(request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']},
+            if 'ha_timezone' in payload and not isinstance(payload['ha_timezone'], str):
+                raise ValueError('Invalid Home Assistant timezone')
+            options = dict(ha_timezone=payload.get('ha_timezone'), request=payload['action'], user=payload['user'], override={'periods': payload['periods'], 'early_minutes': payload['early_minutes']},
                            destinations=payload.get('destinations', []), present_zones=payload.get('present_zones', []),
                            location_minutes=payload.get('location_minutes', 120), escalation_delays=payload.get('escalation_delays'), resolution_enabled=payload.get('resolution_enabled', False),
                            skip_notice_enabled=payload.get('skip_notice_enabled', False), undo_minutes=payload.get('undo_minutes', 15), member_ids=payload.get('member_ids'), caregiver_ids=payload.get('caregiver_ids', []), dashboard_selection=payload.get('dashboard_selection'))
