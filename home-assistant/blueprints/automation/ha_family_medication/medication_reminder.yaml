@@ -6,7 +6,7 @@ blueprint:
     Requires the local preview bridge and sensor package. Other settings are not yet active.
   domain: automation
   homeassistant:
-    min_version: 2024.6.0
+    min_version: 2026.10.4
   input:
     profile:
       name: Family member
