@@ -2,7 +2,7 @@
 
 The [manual workflow](../.github/workflows/home-assistant-live.yml) is independent of the existing automatic CI. It runs only via workflow dispatch; do not configure it as a required PR check. In GitHub, choose **Actions → Home Assistant live tests (manual) → Run workflow**, select the branch, and run. The workflow must first exist on the default branch for GitHub to expose manual dispatch.
 
-The test uses the existing synthetic preview bundle, the native automation blueprint, shell bridge, template sensors, and native dashboard. [ha-testcontainer](https://github.com/Lint-Free-Technology/ha-testcontainer) manages Docker and authentication. The initial target is Core 2026.10.4, matching the 2026.10.x HAOS acceptance target. Its upstream revision and GitHub Actions are pinned; transitive Python dependencies and the image digest are not locked.
+The test generates the synthetic preview bundle without a staging timezone, configures Core with a non-UTC timezone and exercises automatic runtime timezone resolution. The test uses the existing synthetic preview bundle, the native automation blueprint, shell bridge, template sensors, and native dashboard. [ha-testcontainer](https://github.com/Lint-Free-Technology/ha-testcontainer) manages Docker and authentication. The initial target is Core 2026.10.4, matching the 2026.10.x HAOS acceptance target. Its upstream revision and GitHub Actions are pinned; transitive Python dependencies and the image digest are not locked.
 
 ## Run locally
 
