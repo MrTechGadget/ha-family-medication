@@ -1,0 +1,11 @@
+{
+  "domain": "family_medication_notify",
+  "name": "Family Medication Notification Transport",
+  "version": "0.1.0",
+  "documentation": "https://github.com/MrTechGadget/ha-family-medication",
+  "dependencies": [
+    "mobile_app"
+  ],
+  "codeowners": [],
+  "iot_class": "local_push"
+}
