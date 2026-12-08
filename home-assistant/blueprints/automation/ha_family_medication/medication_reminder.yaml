@@ -346,20 +346,33 @@ triggers:
     id: security
 conditions:
   - condition: template
-    value_template: >-
+    value_template: &event_guard >-
+      {% set kind = trigger.id | default('') if trigger is defined else '' %}
+      {% set event = trigger.event | default(none) if trigger is defined else none %}
+      {% set data = event.data | default({}) if event is not none else {} %}
+      {% set actor = event.context.user_id | default(none) if event is not none and event.context is defined else none %}
+      {% set action = data.action | default('') if data is mapping else '' %}
+      {% set fields = action.split(':', 3) if action is string and action | length <= 512 else [] %}
+      {% set occurrence = fields[3] | from_json([]) if fields | length == 4 else [] %}
       {{ enabled and profile is match('^[a-z][a-z0-9_]{0,23}$')
          and notification_device is string
          and notification_device is match('^[a-f0-9]{32}$')
-         and (trigger.id != 'security' or
-           (trigger.event.data.service_data.profile | default('') == profile
-           and trigger.event.context.user_id is not none))
-         and (trigger.id != 'dashboard' or (trigger.event.data.profile | default('') == profile and trigger.event.context.user_id is not none))
-         and (trigger.id != 'phone' or
-           (trigger.event.data.action | default('') is string
-           and trigger.event.data.action | default('') is match('^FM:(acknowledge|parent_ack|skip|undo|snooze15|snooze30|snooze60|arrive@zone[.][a-z0-9_]+):')
-           and (trigger.event.data.action.split(':', 3)[3] | from_json([]))[0] | default('') == profile
-           and trigger.event.context.user_id is not none)) }}
+         and kind in ['startup', 'tick', 'presence', 'phone', 'dashboard', 'security']
+         and (kind != 'security' or
+           (data is mapping and data.service_data is mapping
+           and data.service_data.profile | default('') == profile and actor is not none))
+         and (kind != 'dashboard' or
+           (data is mapping and data.profile | default('') == profile
+           and data.selection is mapping and actor is not none))
+         and (kind != 'phone' or
+           (action is string and action is match('^FM:(acknowledge|parent_ack|skip|undo|snooze15|snooze30|snooze60|arrive@zone[.][a-z0-9_]+):')
+           and occurrence is sequence and occurrence is not string and occurrence is not mapping
+           and occurrence | length == 3 and occurrence[0] == profile and actor is not none)) }}
 actions:
+  # Manual automation.trigger can bypass top-level conditions. Reapply
+  # the event guard before any internal service invocation.
+  - condition: template
+    value_template: *event_guard
   # Direct authenticated calls to the internal service are outside the
   # intended dashboard/phone path. Do not trust or log the command payload.
   # Automation-generated calls normally have no user_id in their own context.
