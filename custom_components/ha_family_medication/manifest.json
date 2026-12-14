@@ -1,0 +1,15 @@
+{
+  "domain": "ha_family_medication",
+  "name": "HA Family Medication",
+  "codeowners": [
+    "@MrTechGadget"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/MrTechGadget/ha-family-medication",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/MrTechGadget/ha-family-medication/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0-dev.0"
+}
