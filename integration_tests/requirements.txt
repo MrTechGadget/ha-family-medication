@@ -1,2 +1,2 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-pytest-homeassistant==2026.12.2.1
+pytest-homeassistant==2026.12.2
