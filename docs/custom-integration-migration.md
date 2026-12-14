@@ -4,7 +4,9 @@ Status: development only; migration branch authorized 2026-12-14. Implementation
 
 ## Objective
 
-Make installation and upgrades accessible to ordinary Home Assistant users: install a custom integration through HACS, restart as required, add Family Medication in Settings > Devices & services, and configure fictional household profiles using native forms. No external Python installation, generated bundle, manually copied YAML packages or shell-command runtime should be necessary. HACS is community distribution, not certification or inclusion in Home Assistant Core.
+Make installation and upgrades accessible to ordinary Home Assistant users: install Family Medication through Settings > Marketplace (built into Home Assistant 2026.11 and later), add it in Settings > Devices & services, and configure fictional household profiles using native forms. Retain HACS-compatible packaging for earlier supported versions; restart only as required by Home Assistant. No external Python installation, generated bundle, manually copied YAML packages or shell-command runtime should be necessary. Marketplace is community distribution, not certification or inclusion in Home Assistant Core.
+
+Owner-approved distribution direction (2026-12-14): Marketplace catalog publication is the primary public release objective. Core inclusion is optional and by Home Assistant invitation under its December 1, 2026 policy. Use applicable Gold-tier integration quality rules as an internal engineering target, not an official tier or certification. Keep existing licensing. Validate minimum supported Core separately from the version required for built-in Marketplace access.
 
 This revises the blueprint-specific implementation choices in D11, D12, D22 and D25 while retaining their functional and durability requirements and the native-first goal in D27. Preserve the existing GPL-3.0-or-later software license and CC-BY-SA-4.0 prose license.
 
@@ -25,11 +27,13 @@ This revises the blueprint-specific implementation choices in D11, D12, D22 and 
 2. Port serialized coordinator, schedule and storage adapters. Run existing state, DST, persistence, concurrency, replay and recovery regression suites against the new runtime. Verify blocking I/O handling and no excessive persistence writes.
 3. Add profile configuration, read-only entities, authorized acknowledgment/undo/skip/snooze and native mobile notifications. Preserve all approved functional defaults, generic lock-screen text and caregiver follow-up. Test denied actors, stale actions, cross-profile access and direct transport manipulation; ensure rejected actions cannot mutate state.
 4. Reconnect dashboards and history, validate reconfiguration, failed delivery, repairs/diagnostics, restart and backup/restore. Update CI to include hassfest, HACS validation and integration lifecycle tests in addition to existing dependency/secret scans and manual disposable live Core workflow.
-5. Document HACS custom-repository installation and upgrade/rollback, then verify a tagged candidate on disposable Core and isolated HAOS with fictional profiles and actual iOS notification actions. Capture new screenshots; retire obsolete bundle/blueprint instructions only when replacement is proven. Consider default HACS listing separately after meeting its requirements.
+5. Document Marketplace custom-repository installation, catalog submission, HACS compatibility where supported and upgrade/rollback, then verify a tagged candidate on disposable Core and isolated HAOS with fictional profiles and actual iOS notification actions. Capture new screenshots; retire obsolete bundle/blueprint instructions only when replacement is proven. Submit for Marketplace catalog inclusion after meeting its current publishing requirements; catalog acceptance is not assumed.
 
 ## References
 
-- [HACS integration repository requirements](https://www.hacs.xyz/docs/publish/integration/)
+- [Marketplace integration publishing guide](https://contributors.home-assistant.io/marketplace/guides/integrations/)
+- [Marketplace developer overview](https://contributors.home-assistant.io/marketplace/)
+- [December 2026 Core integration policy](https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/)
 - [Home Assistant config flow](https://contributors.home-assistant.io/core/integrations/config-flow/)
 - [Integration manifest](https://contributors.home-assistant.io/core/integrations/manifest/)
 - [Integration quality scale](https://contributors.home-assistant.io/core/quality-scale/)
