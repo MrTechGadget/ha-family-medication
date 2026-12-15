@@ -2,6 +2,9 @@
 """Async bridge to the existing transactional runtime; no public transport."""
 import asyncio
 from functools import partial
+from zoneinfo import ZoneInfo
+from homeassistant.util.dt import utcnow
+from .const import CONF_SYNTHETIC_ONLY
 
 from .runtime_coordinator import reconcile
 from .profile_store import ProfileStore
@@ -44,6 +47,35 @@ class Runtime:
             if self._closed:
                 raise RuntimeError("Runtime is closed")
             job = partial(reconcile, self._root, profile, now, periods, zone, **kwargs)
+            self._pending = self._hass.async_add_executor_job(job)
+            try:
+                return await asyncio.shield(self._pending)
+            finally:
+                if self._pending.done():
+                    self._pending = None
+
+    async def async_refresh_profile(self, entry, profile_id):
+        """Reconcile from server time and configuration, never a client checkpoint.
+
+        The first trusted checkpoint is now; subsequent refreshes use the
+        durable checkpoint. This internal lifecycle entry point sends no notices.
+        """
+        async with self._lock:
+            if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
+                raise RuntimeError("Inactive preview required")
+            if self._pending is not None:
+                await asyncio.shield(self._pending)
+            if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
+                raise RuntimeError("Inactive preview required")
+            matches = [p for p in entry.options.get("profiles", [])
+                       if p["profile_id"] == profile_id]
+            if len(matches) != 1:
+                raise ValueError("Expected one configured profile")
+            zone = ZoneInfo(self._hass.config.time_zone)
+            periods, identity = runtime_schedule(matches[0], zone)
+            now = utcnow()
+            job = partial(reconcile, self._root, profile_id, now, periods, zone,
+                          trusted_start=now, schedule_identity=identity, include_actions=True)
             self._pending = self._hass.async_add_executor_job(job)
             try:
                 return await asyncio.shield(self._pending)
