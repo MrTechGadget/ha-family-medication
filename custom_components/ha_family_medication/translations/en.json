@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Family Medication development preview",
-        "description": "This development preview supports authenticated commands for fictional profiles and generic administrator security warnings. It does not send medication reminders or migrate existing blueprint data. Use only fictional test data.",
+        "description": "This development preview can send fictional test reminders and generic administrator security warnings to configured test devices. It does not migrate existing blueprint data. Use only fictional test data; never rely on this preview for medication management.",
         "data": {
           "synthetic_only": "I understand this preview is for fictional data only"
         }
@@ -33,7 +33,7 @@
       },
       "add": {
         "title": "Add fictional profile",
-        "description": "Preview only. Use fictional identifiers and local times in HH:MM format. No reminders will be sent.",
+        "description": "Preview only. Use fictional identifiers and local times in HH:MM format. Test reminders can be sent after mapping a test account and selecting notification devices.",
         "data": {
           "profile_id": "Fictional profile ID",
           "morning": "Morning time",
@@ -91,7 +91,7 @@
       },
       "notification_target": {
         "title": "Select mobile app devices",
-        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. Mapped administrators may receive generic security warnings; medication reminders are not sent.",
+        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. Fictional test reminders (critical alerts) and generic administrator security warnings may be sent. Clear the selection to stop new personal test reminders.",
         "data": {
           "notification_target": "Mobile app devices"
         }

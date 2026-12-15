@@ -74,11 +74,11 @@ def _validate_payload(payload, profile_id, audience):
             raise Denied("Notification action scope mismatch")
 
 
-async def async_dispatch_payload(hass, entry, profile_id, audience, payload):
+async def async_dispatch_payload(hass, entry, profile_id, audience, payload, *, still_current=None):
     """Submit a prepared fictional payload to currently authorized accounts.
 
     Return counts of submitted and failed device attempts, not proof of receipt.
-    This function is intentionally not called by the runtime or a public API.
+    Internal only; the scheduler supplies a final synchronous freshness guard.
     """
     if (entry.state is not ConfigEntryState.LOADED
             or entry.data.get(CONF_SYNTHETIC_ONLY) is not True):
@@ -111,6 +111,8 @@ async def async_dispatch_payload(hass, entry, profile_id, audience, payload):
             if user is None or not user.is_active or user.system_generated:
                 failed += 1
                 continue
+            if still_current is not None and not still_current():
+                return {"submitted": submitted, "failed": failed, "configuration_changed": True}
             try:
                 service, webhook = _resolve(hass, device_id, principal)
                 # No await between the final mapping check and invocation.

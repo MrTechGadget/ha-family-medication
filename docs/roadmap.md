@@ -20,7 +20,8 @@
 - [x] Verify pure Companion payload construction and stable replacement/clear tags (142 native tests passed; PR #56 merged).
 - [x] Verify internal actionable routing with synthetic registry-backed tests (148 native tests passed).
 - [ ] Validate real Companion transport compatibility and physical delivery.
-- [ ] Verify durable reminder attempt claims, including interrupted commit and restart.
+- [x] Verify durable reminder attempt claims, including interrupted commit and restart (155 native tests passed).
+- [ ] Verify timer-driven personal fictional reminder submission, freshness and failure handling.
 - [ ] Implement verified actionable recipient routing, durable reminder cadence, caregiver escalation delivery, location handling and failure recovery.
 - [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
 - [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.

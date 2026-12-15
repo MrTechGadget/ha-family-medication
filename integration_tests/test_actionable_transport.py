@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise registry-backed routing using a fictional native transport object."""
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 import pytest_asyncio
@@ -113,4 +115,68 @@ async def test_actionable_no_caregiver_no_broadcast(hass, household):
         profiles[0], {**profiles[1], "caregiver_profiles": []}]})
     result = await async_dispatch_payload(hass, entry, "child", "caregivers", escalation())
     assert result["submitted"] == result["failed"] == 0
+    transport.async_send_message.assert_not_awaited()
+
+
+async def test_timer_dispatches_only_committed_current_reminders(hass, household):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        # The same batch used by the actual HA 30-second timer.
+        await runtime._async_refresh_profiles(entry)
+        assert transport.async_send_message.await_count == 2
+        for call in transport.async_send_message.await_args_list:
+            assert call.kwargs["title"] == "Synthetic medication test"
+            assert call.kwargs["data"]["actions"]
+            assert len(call.kwargs["target"]) == 1
+        await runtime.async_refresh_profile(entry, "child")
+        await runtime._async_refresh_profiles(entry)
+        assert transport.async_send_message.await_count == 2
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=15)):
+        await runtime._async_refresh_profiles(entry)
+        assert transport.async_send_message.await_count == 4
+
+
+async def test_status_read_never_dispatches(hass, household):
+    entry, _, transport, _ = household
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    with patch("custom_components.ha_family_medication.runtime.utcnow", return_value=now):
+        result = await entry.runtime_data.async_refresh_profile(entry, "child")
+        assert result["reminder"] and not result["reminder_claimed"]
+        transport.async_send_message.assert_not_awaited()
+
+
+async def test_failed_submission_waits_until_next_interval(hass, household):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    transport.async_send_message.side_effect = RuntimeError("fictional failure")
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert transport.async_send_message.await_count == 1
+    transport.async_send_message.side_effect = None
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=15)):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert transport.async_send_message.await_count == 2
+
+
+async def test_expired_claim_is_not_dispatched(hass, household):
+    entry, _, transport, _ = household
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    with patch("custom_components.ha_family_medication.runtime.utcnow",
+               side_effect=[now, now + timedelta(seconds=91)]):
+        result = await entry.runtime_data.async_refresh_profile(entry, "child", dispatch=True)
+        assert result["reminder_claimed"]
+        transport.async_send_message.assert_not_awaited()
+
+
+async def test_final_transport_guard_rejects_stale_claim(hass, household):
+    entry, _, transport, _ = household
+    result = await async_dispatch_payload(hass, entry, "child", "caregivers", escalation(),
+                                         still_current=lambda: False)
+    assert result["configuration_changed"]
     transport.async_send_message.assert_not_awaited()

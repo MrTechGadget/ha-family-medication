@@ -2,15 +2,23 @@
 """Async bridge to the existing transactional runtime; no public transport."""
 import asyncio
 import logging
-from datetime import timedelta
+from copy import deepcopy
+from datetime import datetime, timedelta
+import json
 from functools import partial
 from zoneinfo import ZoneInfo
 from homeassistant.core import callback
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util.dt import utcnow
 from .const import CONF_SYNTHETIC_ONLY
 
 from .runtime_coordinator import reconcile
+from .actionable_transport import async_dispatch_payload
+from .notification_payloads import reminder_payload
+from .freshness import fresh
+from .schedule_reference import schedule
+from .state_engine import instant
 from .profile_store import ProfileStore
 from .sensor_projection import public_view
 from .profile_config import runtime_schedule, validate_profile, recover_committed_schedule
@@ -19,6 +27,7 @@ from pathlib import Path
 
 _LOGGER = logging.getLogger(__name__)
 REFRESH_INTERVAL = timedelta(seconds=30)
+DISPATCH_TIMEOUT_SECONDS = 10
 
 
 def staged_replacement(profile):
@@ -68,7 +77,13 @@ class Runtime:
             if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
                 return
             try:
-                await self.async_refresh_profile(entry, profile["profile_id"])
+                # Profiles without a mapped test device still reconcile, but
+                # must not consume a reminder attempt just for a status poll.
+                target = profile.get("notification_target", {})
+                if profile.get("ha_user_id") and isinstance(target, dict) and target.get("device_id"):
+                    await self.async_refresh_profile(entry, profile["profile_id"], dispatch=True)
+                else:
+                    await self.async_refresh_profile(entry, profile["profile_id"])
             except (ValueError, RuntimeError, OSError, KeyError, TypeError):
                 if not self._closed:
                     _LOGGER.exception("Synthetic medication lifecycle refresh failed")
@@ -95,11 +110,12 @@ class Runtime:
                 if self._pending.done():
                     self._pending = None
 
-    async def async_refresh_profile(self, entry, profile_id, *, before_job=None, initialize=True):
+    async def async_refresh_profile(self, entry, profile_id, *, before_job=None, initialize=True, dispatch=False):
         """Reconcile from server time and configuration, never a client checkpoint.
 
         The first trusted checkpoint is now; subsequent refreshes use the
-        durable checkpoint. This internal lifecycle entry point sends no notices.
+        durable checkpoint. Only the timer opts into fictional reminder dispatch;
+        status reads and other callers never claim or send reminders.
         """
         async with self._lock:
             if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
@@ -112,22 +128,70 @@ class Runtime:
                 await before_job()
             if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
                 raise RuntimeError("Inactive preview required")
-            matches = [p for p in entry.options.get("profiles", [])
-                       if p["profile_id"] == profile_id]
+            if dispatch and (not initialize or before_job is not None):
+                raise ValueError("Dispatch requires internal timer refresh")
+            profiles = deepcopy(entry.options.get("profiles", []))
+            matches = [p for p in profiles if p["profile_id"] == profile_id]
             if len(matches) != 1:
                 raise ValueError("Expected one configured profile")
             zone = ZoneInfo(self._hass.config.time_zone)
             periods, identity = runtime_schedule(matches[0], zone)
             now = utcnow()
+            target = matches[0].get("notification_target", {})
+            claim = bool(dispatch and matches[0].get("ha_user_id")
+                         and isinstance(target, dict) and target.get("device_id"))
             job = partial(reconcile, self._root, profile_id, now, periods, zone,
                           trusted_start=now if initialize else None,
-                          schedule_identity=identity, include_actions=True)
+                          schedule_identity=identity, include_actions=True,
+                          claim_reminder=claim)
             self._pending = self._hass.async_add_executor_job(job)
             try:
-                return await asyncio.shield(self._pending)
+                result = await asyncio.shield(self._pending)
             finally:
                 if self._pending.done():
                     self._pending = None
+            if claim and result["reminder_claimed"]:
+                await self._async_send_claim(entry, profiles, profile_id, periods, zone, result)
+            return result
+
+    async def _async_send_claim(self, entry, profiles, profile_id, periods, zone, result):
+        """Submit the committed attempt while holding the runtime lock.
+
+        Bound time spent in transport so queued acknowledgments are not blocked
+        indefinitely. Already submitted push delivery cannot be recalled.
+        """
+        reminder = result["reminder"]
+        if not reminder:
+            return
+        due = datetime.fromisoformat(json.loads(reminder["action"].split(":", 3)[3])[2])
+        day = due.astimezone(zone).date()
+        later = [instant(t) for d in (day, day + timedelta(days=1))
+                 for _, t in schedule(d, periods, zone) if instant(t) > due]
+        if not later:
+            return
+        next_due = min(later)
+
+        def still_current():
+            clock = utcnow()
+            return (not self._closed and entry.state is ConfigEntryState.LOADED
+                    and entry.runtime_data is self
+                    and entry.data.get(CONF_SYNTHETIC_ONLY) is True
+                    and entry.options.get("profiles", []) == profiles
+                    and self._hass.config.time_zone == zone.key
+                    and fresh(result["view"], profile_id, clock)
+                    and due <= instant(clock) < next_due)
+
+        if not still_current():
+            return
+        try:
+            async with asyncio.timeout(DISPATCH_TIMEOUT_SECONDS):
+                outcome = await async_dispatch_payload(
+                    self._hass, entry, profile_id, "member",
+                    reminder_payload(reminder), still_current=still_current)
+            if outcome["failed"] or not outcome["submitted"]:
+                _LOGGER.warning("Fictional medication reminder not fully submitted")
+        except (TimeoutError, ValueError, RuntimeError, OSError, KeyError, TypeError):
+            _LOGGER.warning("Fictional medication reminder submission unavailable")
 
     async def async_apply_staged_schedule(self, entry, profile_id, now, zone):
         """Explicit internal cutover; retry safely after an interrupted promotion."""
