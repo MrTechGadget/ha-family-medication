@@ -11,6 +11,7 @@
 - Add account-scoped fictional Companion action handling for acknowledgment, undo, skip and timed snooze using durable replay guards; no outbound medication reminders yet.
 - Prepare generic actionable Companion payloads and stable occurrence replacement/clear tags; keep medication dispatch disconnected until routing and durable cadence are verified.
 - Add internal account-scoped Companion actionable routing with explicit private targets; scheduler remains disconnected pending durability and compatibility tests.
+- Add journaled current-generation reminder attempt claims at the 15-minute default interval; no timer or transport hookup yet.
 - Native browser validation, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
 - Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
 

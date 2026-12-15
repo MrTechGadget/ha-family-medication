@@ -27,3 +27,5 @@ Before release, test default payloads, log redaction, backup restore and unautho
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 
 The internal actionable transport keeps the native webhook identifier within the existing Companion notification object rather than passing it through HA service-call events. It has no public send endpoint. Current account and device ownership are checked before submission, but already-submitted notifications cannot be recalled. This adapter is not connected to scheduled delivery.
+
+The private profile projection may contain a bounded current-generation reminder attempt marker (occurrence, generation and attempted timestamp). It is never exposed in dashboard status. It is not evidence of receipt and is removed when that generation is no longer due.

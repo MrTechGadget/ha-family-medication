@@ -11,6 +11,7 @@ from .profile_store import ProfileStore
 from .sensor_projection import public_view
 from .freshness import envelope
 from .command_policy import consume, Denied, action_id, SNOOZE_ACTIONS, generation
+from .reminder_cadence import next_attempt
 
 
 def project(engine, profile, now):
@@ -57,7 +58,7 @@ def daily_view(view, engine, profile, now, periods, zone):
     return dict(view, periods=current, local_date=day.isoformat(), previous_active=older)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None, migrate_schedule=False, initial_max_gap=None):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None, migrate_schedule=False, initial_max_gap=None, claim_reminder=False, reminder_minutes=15):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -65,6 +66,10 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
     submit an occurrence-specific action; the resulting history invalidates old actions.
     """
     now = instant(now)
+    if type(claim_reminder) is not bool or type(reminder_minutes) is not int or not 1 <= reminder_minutes <= 1440:
+        raise ValueError('Invalid reminder cadence')
+    if claim_reminder and (command is not None or dashboard_selection is not None or migrate_schedule):
+        raise ValueError('Reminder claims require a standalone refresh')
     store = ProfileStore(root, profile)
     with store._locked():
         store._recover()
@@ -190,6 +195,14 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 keep.add(future[0].id)
         engine.doses = {k: d for k, d in engine.doses.items() if k in keep}
         projection['engine'] = engine.dumps()
+        # Claim only the current due generation, in the same journal as state.
+        # An ordinary status read preserves the marker but cannot claim delivery.
+        active = engine.current(profile, now)
+        marker, reminder_claimed = next_attempt(
+            current['projection'].get('reminder_attempt'), active, now,
+            claim=claim_reminder, minutes=reminder_minutes)
+        if marker is not None:
+            projection['reminder_attempt'] = marker
         if schedule_identity is not None:
             projection['schedule_identity'] = schedule_identity
         # Record the exact preceding schedule in the same durable transaction.
@@ -230,7 +243,7 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 dashboard_actions.setdefault(period, []).append(choice)
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
-        if command is None and not include_actions and not escalation_delays:
+        if command is None and not include_actions and not escalation_delays and not claim_reminder:
             return view
         try:
             history = recent(store.archive, profile, now)
@@ -257,4 +270,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'reminder_claimed': reminder_claimed, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}
