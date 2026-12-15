@@ -15,7 +15,8 @@
 - [x] Implement synthetic initialization, periodic reconciliation and authenticated dashboard status API (PR #56, tested checkpoint; not yet merged).
 - [x] Verify scoped profile discovery and redacted history API (124 native tests passed).
 - [ ] Verify bundled Lovelace card, registration, browser rendering, mobile layout and screenshots.
-- [ ] Deliver administrator mobile security alerts and actionable personal/caregiver reminders with failure handling.
+- [ ] Verify bounded administrator mobile security alerts in CI and physical delivery.
+- [ ] Implement actionable personal/caregiver reminders with failure handling.
 - [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
 - [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.
 - [ ] Verify fresh native installation, backup, upgrade and rollback; capture native screenshots before retiring blueprint instructions.

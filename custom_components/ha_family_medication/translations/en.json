@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Family Medication development preview",
-        "description": "This development preview supports authenticated commands for initialized fictional profiles only. It does not send reminders or migrate existing blueprint data. Use only fictional test data.",
+        "description": "This development preview supports authenticated commands for fictional profiles and generic administrator security warnings. It does not send medication reminders or migrate existing blueprint data. Use only fictional test data.",
         "data": {
           "synthetic_only": "I understand this preview is for fictional data only"
         }
@@ -91,7 +91,7 @@
       },
       "notification_target": {
         "title": "Select mobile app devices",
-        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. No notifications are sent.",
+        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. Mapped administrators may receive generic security warnings; medication reminders are not sent.",
         "data": {
           "notification_target": "Mobile app devices"
         }
