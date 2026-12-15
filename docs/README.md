@@ -4,10 +4,17 @@ HA Family Medication is a shared reminder and acknowledgment system for househol
 
 **Development preview — fictional data only.** The software has been tested in a disposable Home Assistant Core environment. Actual Home Assistant OS installation and physical iPhone notification delivery remain to be validated. Do not use this preview to manage real medication.
 
+## Choose the correct preview
+
+The original blueprint and its dashboard are retained during the migration to a native Home Assistant integration. The screenshots and family workflows in the existing guides describe that blueprint. The replacement integration already has native profile setup, periodic state reconciliation and scoped acknowledgment, undo and status APIs, but its dashboard and mobile reminders are not complete.
+
+Read the [native integration progress and testing guide](custom-integration-migration.md) before testing the replacement. Marketplace publication and real medication use are not approved.
+
 ## Start here
 
 | I want to… | Guide |
 | --- | --- |
+| Check native integration progress and testing | [Custom integration migration](custom-integration-migration.md) |
 | Understand how the solution works | [Project overview](../README.md) |
 | Set up the software and configure family members | [Installation and configuration](installation.md) |
 | Use reminders, snooze, acknowledgments and the family dashboard | [Family user guide](user-guide.md) |
@@ -23,7 +30,7 @@ The dashboard makes it easier to see the current status and recent recorded acti
 
 ![Shared dashboard displaying fictional family members and recorded acknowledgments](screenshots/08-family-status-acknowledged.png)
 
-*Actual screenshot from the synthetic Home Assistant CI environment.*
+*Original blueprint dashboard screenshot from the synthetic Home Assistant CI environment.*
 
 An acknowledgment does not establish that medication was taken. Follow prescribed instructions and do not use the system to decide what to do about missed doses.
 

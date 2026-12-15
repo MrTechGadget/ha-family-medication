@@ -7,7 +7,25 @@
 - [x] D25 read-only sensor projection and package preview.
 - [x] GitHub CI foundation and branch ruleset (owner configured).
 
-## Next: runtime
+## Native custom integration migration (active)
+
+- [x] Package native runtime and establish synthetic config-entry lifecycle and CI (PR #53).
+- [x] Configure profiles and schedules through native options (PR #54).
+- [x] Implement scoped command authorization, durable schedule staging/recovery and generic Repairs alerts (PR #55).
+- [x] Implement synthetic initialization, periodic reconciliation and authenticated dashboard status API (PR #56, tested checkpoint; not yet merged).
+- [x] Verify scoped profile discovery and redacted history API (124 native tests passed).
+- [ ] Verify bundled Lovelace card, registration, browser rendering, mobile layout and screenshots.
+- [ ] Verify bounded administrator mobile security alerts in CI and physical delivery.
+- [x] Verify fictional mobile action authorization and replay tests (136 native tests passed).
+- [ ] Verify pure Companion payload construction and stable replacement/clear tags.
+- [ ] Implement verified actionable recipient routing, durable reminder cadence, caregiver escalation delivery, location handling and failure recovery.
+- [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
+- [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.
+- [ ] Verify fresh native installation, backup, upgrade and rollback; capture native screenshots before retiring blueprint instructions.
+
+See [native integration migration](custom-integration-migration.md) for current capabilities and release gates.
+
+## Original blueprint and reference runtime
 - [x] Unify reference archive path/lock and retention preview.
 - [ ] Validate archive maintenance on HAOS.
 - [x] Reference freshness lease and native sensor expiry preview.

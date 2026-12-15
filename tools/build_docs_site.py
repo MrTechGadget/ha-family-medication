@@ -23,7 +23,9 @@ def blueprint_import_url(revision):
 PAGES = (
     'README.md', 'CHANGELOG.md', 'LICENSING.md', 'SECURITY.md',
     'docs/README.md', 'docs/installation.md', 'docs/user-guide.md', 'docs/troubleshooting.md',
-    'docs/backup-recovery.md', 'docs/privacy.md', 'docs/requirements.md', 'docs/decisions.md',
+    'docs/backup-recovery.md', 'docs/privacy.md', 'docs/custom-integration-migration.md',
+    'custom_components/ha_family_medication/README.md', 'integration_tests/README.md',
+    'docs/requirements.md', 'docs/decisions.md',
     'docs/architecture.md', 'docs/state-machine.md', 'docs/interfaces.md', 'docs/history.md',
     'docs/profile-store.md', 'docs/transition-protocol.md', 'docs/sensor-projection.md',
     'docs/threat-model.md', 'docs/simplification-review.md', 'docs/roadmap.md',

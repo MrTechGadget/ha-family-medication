@@ -1,7 +1,13 @@
 # HA Family Medication custom integration
 
-Development scaffold for the native Home Assistant integration. It currently supports synthetic-only configuration and lifecycle testing; it does not schedule or acknowledge medication reminders and must not be used for real medication management.
+Synthetic-only native Home Assistant preview. The package includes native profile options, scoped member/caregiver identity mapping, validated Companion device targets, a durable state and schedule recovery engine, a 30-second refresh timer, authenticated acknowledgment/undo service and scoped dashboard profile discovery, status and recent history WebSocket APIs.
+
+A bundled fictional Lovelace card is under development. It requires explicit dashboard resource/card setup; browser validation, administrator security push verification, personal/caregiver notification delivery (fictional mobile action handling under test), public schedule apply control, minimum Core compatibility and live HAOS validation remain outstanding. Generic security warnings can be sent to mapped active administrators' validated Companion devices; medication reminders and automatic legacy data migration remain disabled.
+
+See [native integration migration](../../docs/custom-integration-migration.md) and [native test guide](../../integration_tests/README.md) for implementation status, testing and release gates. Do not use this preview for real medication management.
 
 Source license: [GPL-3.0-or-later](../../LICENSES/GPL-3.0-or-later.txt).
 
 Documentation license: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt).
+
+Pure Companion payload construction is present for fictional reminders and caregiver updates; actionable delivery routing and durable cadence remain unconnected.

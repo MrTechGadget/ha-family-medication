@@ -5,6 +5,28 @@ from homeassistant.helpers import device_registry as dr
 from .command_policy import Denied
 
 
+def mobile_registration(hass, device, principal):
+    """Resolve a single owner-matched registration without deprecated API access.
+
+    Older Core used a set of config entries; ambiguous devices are rejected.
+    """
+    if device is None or device.disabled_by is not None:
+        raise Denied("Unknown or disabled device")
+    if getattr(device, "is_composite_device", False):
+        raise Denied("Ambiguous device registration")
+    if hasattr(device, "config_entry_id"):
+        ids = {device.config_entry_id}
+    else:
+        ids = device.config_entries
+    if len(ids) != 1:
+        raise Denied("Ambiguous device registration")
+    entry = hass.config_entries.async_get_entry(next(iter(ids)))
+    if (entry is None or entry.domain != "mobile_app"
+            or entry.disabled_by is not None or entry.data.get("user_id") != principal):
+        raise Denied("Device is not registered to mapped user")
+    return entry
+
+
 async def async_validate_notification_target(hass, profile, target):
     """Accept only devices registered to the profile's active HA user."""
     if not isinstance(target, dict) or set(target) - {"device_id"}:
@@ -24,10 +46,5 @@ async def async_validate_notification_target(hass, profile, target):
     registry = dr.async_get(hass)
     for device_id in ids:
         device = registry.async_get(device_id)
-        if device is None or device.disabled_by is not None:
-            raise Denied("Unknown or disabled device")
-        entries = [hass.config_entries.async_get_entry(e) for e in device.config_entries]
-        mobile = [e for e in entries if e is not None and e.domain == "mobile_app"]
-        if not mobile or any(e.disabled_by is not None or e.data.get("user_id") != principal for e in mobile):
-            raise Denied("Device is not registered to mapped user")
+        mobile_registration(hass, device, principal)
     return {"device_id": ids}

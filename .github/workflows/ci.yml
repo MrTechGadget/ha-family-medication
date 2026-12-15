@@ -59,6 +59,8 @@ jobs:
           npm --prefix "$audit_dir" audit --audit-level=low
       - run: python -m pip install -r tools/requirements-ci.txt
       - run: python tools/validate_repository.py
+      - name: Test native dashboard card
+        run: node --test tests/test_native_dashboard_card.cjs
       - name: Verify candidate source packaging
         run: |
           rc_dir=$(mktemp -d)

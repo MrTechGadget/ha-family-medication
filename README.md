@@ -10,6 +10,14 @@ HA Family Medication brings personal reminders, caregiver notifications and a sh
 
 **Development preview — fictional data only.** The software is being prepared for release-candidate testing. Automated tests against a disposable Home Assistant Core instance have passed; installation on Home Assistant OS and physical iPhone notification delivery still require validation. Do not rely on this preview for real medication reminders or health decisions.
 
+## Native integration migration
+
+The project is moving from the original blueprint and generated support bundle to a self-contained Home Assistant custom integration. The intended distribution channel is Home Assistant Marketplace, with HACS-compatible packaging. The existing blueprint preview is retained while the replacement is developed and validated.
+
+The native preview currently supports configuration for up to five fictional profiles, weekday/weekend schedules, mapped members and caregivers, durable state and schedule recovery, periodic reconciliation, and authenticated acknowledgment, undo, scoped profile discovery, status and recent history requests. A bundled replacement Lovelace card is under development; browser validation and mobile reminder delivery remain pending. Generic security warnings may be sent to configured devices of mapped active administrators. No real medication deployment or Marketplace listing is approved.
+
+Follow the [native integration progress and testing guide](docs/custom-integration-migration.md). The installation guide, screenshots and import badge below describe the original blueprint preview, not the replacement integration.
+
 ## The problem
 
 Medication routines can be difficult to coordinate when several people in a household have different schedules. Morning routines change on weekends, children leave for school, adults go to work, and a reminder may arrive when someone is away from their medication. A parent or caregiver may not know whether a reminder was acted on, and family members may have to interrupt one another to find out.
@@ -30,13 +38,14 @@ The goal is to reduce repetitive reminders and make follow-up easier, not to rep
 
 ![Family status dashboard with fictional profiles in the Home Assistant test environment](docs/screenshots/07-family-status-due.png)
 
-*Actual Home Assistant Core screenshot from the project's synthetic CI fixture.*
+*Actual screenshot of the original blueprint dashboard from the synthetic Home Assistant Core CI fixture, not the replacement integration.*
 
 ## What is included?
 
 | Component | Purpose | Status |
 | --- | --- | --- |
-| Home Assistant software | Per-person automation blueprint, notification transport, state and history coordinator, and read-only profile sensors | Synthetic preview; Core CI tested |
+| Native custom integration | Native profile configuration, durable runtime and scoped command/status API | Fictional preview; dashboard UI and notification delivery pending |
+| Original Home Assistant blueprint | Per-person automation blueprint, notification transport, state and history coordinator, and read-only profile sensors | Synthetic preview; Core CI tested |
 | Family dashboard | Shared status, acknowledgment, undo and recent history | Synthetic preview; Core CI tested |
 | iOS Companion App notifications | Personal reminders and caregiver follow-up with actionable controls | Synthetic notification tests passed; physical iOS validation pending |
 | ESPHome station | Planned shared physical reminder station with one indicator and button per person | Phase two; firmware and hardware deferred |
@@ -45,7 +54,7 @@ The software preview does not require the planned physical station. Home Assista
 
 ## Getting started
 
-Begin with the [installation and configuration guide](docs/installation.md). For the approved fictional-data test, use a matching source bundle, Python 3.10 or newer on the staging computer, Home Assistant OS with Core 2026.10.4 or newer within the candidate's supported test scope, and registered iOS Companion App test devices.
+For the original blueprint preview, begin with the [installation and configuration guide](docs/installation.md). For the approved fictional-data test, use a matching source bundle, Python 3.10 or newer on the staging computer, Home Assistant OS with Core 2026.10.4 or newer within the candidate's supported test scope, and registered iOS Companion App test devices.
 
 [![Import blueprint into My Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FMrTechGadget%2Fha-family-medication%2Fblob%2Fmain%2Fhome-assistant%2Fblueprints%2Fautomation%2Fha_family_medication%2Fmedication_reminder.yaml)
 
@@ -57,7 +66,8 @@ The [documentation website](https://mrtechgadget.github.io/ha-family-medication/
 
 | Guide | What you will find |
 | --- | --- |
-| [Installation and configuration](docs/installation.md) | Prerequisites, installation steps and configuration screenshots |
+| [Native integration progress](docs/custom-integration-migration.md) | Implemented capabilities, limitations, development testing and migration gates |
+| [Installation and configuration](docs/installation.md) | Original blueprint prerequisites, installation steps and configuration screenshots |
 | [Family user guide](docs/user-guide.md) | Reminders, dashboard controls, acknowledgments and caregiver follow-up |
 | [Troubleshooting](docs/troubleshooting.md) | Common configuration and runtime issues |
 | [Backup and recovery](docs/backup-recovery.md) | Protecting state, restoring backups and schedule changes |
@@ -68,6 +78,8 @@ The [documentation website](https://mrtechgadget.github.io/ha-family-medication/
 
 | Path | Contents |
 | --- | --- |
+| [`custom_components/ha_family_medication/`](custom_components/ha_family_medication/README.md) | Native integration, configuration, authenticated API and durable runtime |
+| [`integration_tests/`](integration_tests/README.md) | Native Home Assistant fixture tests and dependency audit notes |
 | [`home-assistant/`](home-assistant/README.md) | Blueprint, runtime Python modules, notification adapter, package and dashboard generators, and offline bundle generator |
 | [`docs/`](docs/README.md) | Installation and user guides, reviewed UI screenshots, requirements, architecture and design decisions |
 | [`tests/`](tests/acceptance.md) | Automated regression tests, acceptance criteria, decision traceability and validation procedures |

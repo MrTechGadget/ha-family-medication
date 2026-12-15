@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — native custom integration migration
+
+- Establish native integration packaging, fictional profile setup and weekday/weekend schedules; map members and caregivers to active HA users and validate Companion device ownership.
+- Port durable engine, history, recovery and schedule cutover logic; reject unknown schedule history and recover already-committed promotions.
+- Enforce scoped authenticated acknowledgment/undo, generic Repairs warnings and actor logging, with REST/WebSocket regression tests.
+- Add server-owned initialization, non-overlapping 30-second reconciliation and scoped WebSocket dashboard status reads. Add scoped profile discovery and up to ten redacted history rows per authorized profile. No medication details are published to shared entity state.
+- Bundle a fictional Lovelace card using the authorized status/history APIs and existing command service, with explicit resource registration and JS tests.
+- Add bounded generic security push to mapped active administrators' validated Companion notify entities, retaining actor attribution in system logs and Repairs fallback.
+- Add account-scoped fictional Companion action handling for acknowledgment, undo, skip and timed snooze using durable replay guards; no outbound medication reminders yet.
+- Prepare generic actionable Companion payloads and stable occurrence replacement/clear tags; keep medication dispatch disconnected until routing and durable cadence are verified.
+- Native browser validation, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
+- Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
+
 ## Proposed v0.1.0-rc.1 — synthetic software candidate (unreleased)
 
 - Native dashboard and synthetic Companion reminder actions with durable state, recovery and private history.

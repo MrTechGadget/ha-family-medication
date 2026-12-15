@@ -1,5 +1,7 @@
 # Software installation and configuration
 
+**Scope: original blueprint preview.** This guide and its screenshots do not describe the replacement native integration. See [native integration progress and testing](custom-integration-migration.md) for its capabilities and limitations.
+
 **Development preview — fictional data only.** These are the proposed steps for the software release candidate, not permission to install now. Wait until the candidate and documentation are complete. No ESPHome station, HACS, external database or writable helper is needed. The bundle includes a local notification transport component. Target HAOS 2026.10.x; live installation is not yet verified.
 
 ## 1. Prepare
