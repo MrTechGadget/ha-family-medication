@@ -19,7 +19,7 @@
 - [x] Verify fictional mobile action authorization and replay tests (136 native tests passed).
 - [x] Verify pure Companion payload construction and stable replacement/clear tags (142 native tests passed; PR #56 merged).
 - [x] Verify internal actionable routing with synthetic registry-backed tests (148 native tests passed).
-- [ ] Validate real Companion transport compatibility and physical delivery.
+- [ ] Verify pinned Core's actual mobile_app notification service (local, cloud and disconnected paths); physical delivery remains a separate release gate.
 - [x] Verify durable reminder attempt claims, including interrupted commit and restart (155 native tests passed).
 - [x] Verify timer-driven personal fictional reminder submission, freshness and failure handling (160 native tests passed).
 - [x] Verify once-per-occurrence caregiver escalation, snooze independence and authorized parent confirmation (165 native tests passed).
@@ -28,8 +28,9 @@
 - [x] Verify per-profile notification preferences and defaults (190 native tests passed).
 - [x] Verify native person/zone location deferral and fallback (194 native tests passed).
 - [x] Verify configurable early acknowledgment and undo windows, including queued command expiration (201 native tests passed).
-- [ ] Verify durable rollover and correction-expiry notification cleanup.
-- [ ] Implement verified actionable recipient routing, durable reminder cadence, caregiver escalation delivery, location handling and failure recovery.
+- [x] Verify durable rollover and correction-expiry notification cleanup (204 native tests passed).
+- [x] Implement synthetic actionable recipient routing, durable reminder cadence, caregiver escalation, location handling and bounded failure handling (204 native tests passed).
+- [ ] Review preview activation consent, optional medication labels (D08/D19), Recorder/history compatibility and native dashboard access before release.
 - [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
 - [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.
 - [ ] Verify fresh native installation, backup, upgrade and rollback; capture native screenshots before retiring blueprint instructions.

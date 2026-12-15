@@ -766,3 +766,64 @@ async def test_expired_correction_does_not_clear_revoked_actor_device(hass, hous
         assert len(result["notification_clears"]) == 1
         assert len(clear_calls(transport)) == 1
         assert not (await runtime.async_refresh_profile(entry, "child", dispatch=True))["notification_clears"]
+
+
+@pytest.mark.parametrize("route", ["local", "cloud", "disconnected"])
+async def test_pinned_core_native_notification_service(hass, household, route):
+    """Exercise actual HA mobile_app service with no external network traffic.
+
+    Do not mock async_send_message or the native service registration mapping.
+    Only local socket delivery and the final remote HTTP helper are mocked.
+    """
+    from unittest.mock import Mock
+    from homeassistant.components.mobile_app.const import (
+        DATA_CONFIG_ENTRIES, DATA_NOTIFY, DATA_PUSH_CHANNEL,
+        ATTR_APP_DATA, ATTR_DEVICE_NAME, ATTR_MANUFACTURER,
+        ATTR_PUSH_TOKEN, ATTR_PUSH_URL, ATTR_PUSH_WEBSOCKET_CHANNEL,
+    )
+    from homeassistant.components.mobile_app.notify import async_get_service
+
+    entry, _, _, _ = household
+    mobile = hass.data["mobile_app"]
+    registrations = mobile[DATA_CONFIG_ENTRIES]
+    parent_key = "fictional-registration-parent"
+    child_key = "fictional-registration-child"
+    for key, registration in registrations.items():
+        app_data = {ATTR_PUSH_WEBSOCKET_CHANNEL: True}
+        if route == "cloud":
+            app_data.update({ATTR_PUSH_TOKEN: "fictional-token",
+                             ATTR_PUSH_URL: "https://example.invalid/fictional"})
+        hass.config_entries.async_update_entry(registration, data={
+            **registration.data, ATTR_DEVICE_NAME: key,
+            ATTR_MANUFACTURER: "Fictional manufacturer", ATTR_APP_DATA: app_data})
+    parent_channel, child_channel = Mock(), Mock()
+    mobile[DATA_PUSH_CHANNEL] = ({parent_key: parent_channel, child_key: child_channel}
+                                 if route == "local" else {})
+    native = await async_get_service(hass, {})
+    assert mobile[DATA_NOTIFY] is native
+    await native.async_setup(hass, "fictional_mobile_app", "fictional_mobile_app")
+    await native.async_register_services()
+    try:
+        assert set(native.registered_targets.values()) == {parent_key, child_key}
+        payload = escalation()
+        with patch("homeassistant.components.mobile_app.notify._send_message", new_callable=AsyncMock) as remote:
+            outcome = await async_dispatch_payload(hass, entry, "child", "caregivers", payload)
+            if route == "local":
+                assert outcome["submitted"] == 1 and not outcome["failed"]
+                parent_channel.async_send_notification.assert_called_once()
+                assert parent_channel.async_send_notification.call_args.args[0] == payload
+                child_channel.async_send_notification.assert_not_called()
+                remote.assert_not_awaited()
+            elif route == "cloud":
+                assert outcome["submitted"] == 1 and not outcome["failed"]
+                remote.assert_awaited_once()
+                _, _, registration, data = remote.await_args.args
+                assert registration["webhook_id"] == parent_key
+                assert data == payload
+            else:
+                assert outcome["submitted"] == 0 and outcome["failed"] == 1
+                remote.assert_not_awaited()
+                parent_channel.async_send_notification.assert_not_called()
+                child_channel.async_send_notification.assert_not_called()
+    finally:
+        await native.async_unregister_services()

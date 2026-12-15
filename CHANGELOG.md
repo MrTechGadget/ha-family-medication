@@ -20,6 +20,7 @@
 - Add optional native Person/zone deferral with account-scoped presence, configurable fallback and location-specific actionable buttons.
 - Add configurable early acknowledgment and undo windows without historical schedule migration; evaluate dashboard command deadlines after serialization.
 - Track attempted notification tags in a bounded private journal ledger and clear obsolete rollover/correction tags before new timer sends.
+- Add pinned Core native mobile_app service compatibility coverage for local, cloud and disconnected routing without external delivery.
 - Native browser validation, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
 - Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
 
