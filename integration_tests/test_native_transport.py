@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify native HA transport boundaries while medication services remain inactive."""
+"""Verify native HA configuration and fictional medication command boundaries."""
 from http import HTTPStatus
 
 from homeassistant.components.config import config_entries
@@ -72,8 +72,7 @@ async def test_preview_medication_service_rest_and_websocket(hass, hass_client, 
     assert await async_setup_component(hass, "websocket_api", {})
     profile = {"profile_id": "p1", "ha_user_id": hass_admin_user.id,
                "periods": {"morning": "07:00", "evening": "20:00"}}
-    entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True,
-                           "enable_preview_commands": True}, options={"profiles": [profile]})
+    entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True}, options={"profiles": [profile]})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     zone = ZoneInfo(hass.config.time_zone)
@@ -121,10 +120,39 @@ async def test_preview_medication_service_rest_and_websocket(hass, hass_client, 
     assert not hass.services.has_service(DOMAIN, SERVICE_PREVIEW_COMMAND)
 
 
-async def test_default_preview_has_no_command_service(hass):
+async def test_default_preview_registers_and_unloads_command_service(hass):
     from custom_components.ha_family_medication.const import SERVICE_PREVIEW_COMMAND
     entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
+    assert hass.services.has_service(DOMAIN, SERVICE_PREVIEW_COMMAND)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert hass.services.has_service(DOMAIN, SERVICE_PREVIEW_COMMAND)
+    assert await hass.config_entries.async_unload(entry.entry_id)
     assert not hass.services.has_service(DOMAIN, SERVICE_PREVIEW_COMMAND)
+
+
+async def test_no_synthetic_consent_no_command_service(hass):
+    from custom_components.ha_family_medication.const import SERVICE_PREVIEW_COMMAND
+    entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": False})
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert not hass.services.has_service(DOMAIN, SERVICE_PREVIEW_COMMAND)
+
+
+async def test_uninitialized_profile_cannot_be_acknowledged(hass, hass_admin_user):
+    import pytest
+    from homeassistant.core import Context
+    from homeassistant.exceptions import ServiceValidationError
+    from custom_components.ha_family_medication.const import SERVICE_PREVIEW_COMMAND
+    profile = {"profile_id": "p1", "ha_user_id": hass_admin_user.id,
+               "periods": {"morning": "07:00", "evening": "20:00"}}
+    entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True}, options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, SERVICE_PREVIEW_COMMAND, {
+            "profile_id": "p1", "period": "morning", "action": "acknowledge",
+            "due": "2026-01-03T07:00:00+00:00", "generation": 0,
+        }, blocking=True, context=Context(user_id=hass_admin_user.id))
     assert await hass.config_entries.async_unload(entry.entry_id)

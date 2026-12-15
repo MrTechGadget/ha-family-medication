@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Explicitly opted-in fictional command transport, not a reminder service."""
+"""Authenticated fictional command transport, not a reminder service."""
 from zoneinfo import ZoneInfo
 
 import voluptuous as vol
@@ -8,7 +8,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util.dt import utcnow
 
 from .command_policy import Denied
-from .const import CONF_PREVIEW_COMMANDS, CONF_SYNTHETIC_ONLY, DOMAIN, SERVICE_PREVIEW_COMMAND
+from .const import CONF_SYNTHETIC_ONLY, DOMAIN, SERVICE_PREVIEW_COMMAND
 from .dashboard_commands import async_dashboard_command
 from .security_alerts import report_denied_identity
 
@@ -24,8 +24,7 @@ SCHEMA = vol.Schema({
 def register_preview_service(hass, entry):
     """Use HA's authenticated service context; accept no caller identity or clock."""
     async def handle(call):
-        if (entry.data.get(CONF_SYNTHETIC_ONLY) is not True
-                or entry.data.get(CONF_PREVIEW_COMMANDS) is not True):
+        if entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
             raise ServiceValidationError("Preview command unavailable")
         if call.context.parent_id is not None:
             report_denied_identity(hass, call.context.user_id)

@@ -3,9 +3,9 @@
     "step": {
       "user": {
         "title": "Family Medication development preview",
-        "description": "This integration is an inactive development scaffold. It cannot send reminders, record medication actions or migrate existing data. Use only fictional test data.",
+        "description": "This development preview supports authenticated commands for initialized fictional profiles only. It does not send reminders or migrate existing blueprint data. Use only fictional test data.",
         "data": {
-          "synthetic_only": "I understand this preview is inactive and for fictional data only"
+          "synthetic_only": "I understand this preview is for fictional data only"
         }
       }
     },
@@ -104,7 +104,7 @@
       },
       "assign_identity": {
         "title": "Map Home Assistant user",
-        "description": "Use dedicated test accounts only. This preview does not expose medication commands. Changing the mapped user clears notification devices.",
+        "description": "Use dedicated test accounts only. Fictional medication commands require an authorized mapping. Changing the mapped user clears notification devices.",
         "data": {
           "ha_user_id": "Home Assistant user"
         }
