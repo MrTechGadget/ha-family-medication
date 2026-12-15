@@ -5,7 +5,7 @@
 - Establish native integration packaging, fictional profile setup and weekday/weekend schedules; map members and caregivers to active HA users and validate Companion device ownership.
 - Port durable engine, history, recovery and schedule cutover logic; reject unknown schedule history and recover already-committed promotions.
 - Enforce scoped authenticated acknowledgment/undo, generic Repairs warnings and actor logging, with REST/WebSocket regression tests.
-- Add server-owned initialization, non-overlapping 30-second reconciliation and scoped WebSocket dashboard status reads. No medication details are published to shared entity state.
+- Add server-owned initialization, non-overlapping 30-second reconciliation and scoped WebSocket dashboard status reads. Add scoped profile discovery and up to ten redacted history rows per authorized profile. No medication details are published to shared entity state.
 - Native dashboard frontend, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
 - Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
 

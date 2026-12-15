@@ -11,7 +11,7 @@ from homeassistant.exceptions import ConfigEntryError
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
 from .services import register_preview_service, unregister_preview_service
 from .runtime import Runtime
-from .dashboard_status import websocket_dashboard_status
+from .dashboard_status import websocket_dashboard_status, websocket_dashboard_profiles
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Attach an inactive runtime after explicit synthetic-preview consent."""
@@ -34,6 +34,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(lambda: unregister_preview_service(hass))
 
     websocket_api.async_register_command(hass, websocket_dashboard_status)
+    websocket_api.async_register_command(hass, websocket_dashboard_profiles)
     runtime.async_start_refresh(entry)
     return True
 
