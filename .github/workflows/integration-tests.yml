@@ -25,10 +25,21 @@ jobs:
         run: python -m pip install -r integration_tests/requirements.txt
       - name: Run native lifecycle and config flow tests
         run: python -m pytest -c integration_tests/pytest.ini integration_tests
+      - name: Verify upstream JSON security mitigation
+        id: json_mitigation
+        if: ${{ !cancelled() }}
+        run: |
+          python integration_tests/verify_json_mitigation.py
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
       - name: Audit resolved test dependencies
         if: ${{ !cancelled() }}
         run: |
           python -m pip freeze > "$RUNNER_TEMP/integration-dependencies.txt"
           python -m venv "$RUNNER_TEMP/integration-audit"
           "$RUNNER_TEMP/integration-audit/bin/python" -m pip install pip-audit==2.10.1
-          "$RUNNER_TEMP/integration-audit/bin/python" -m pip_audit --strict --no-deps --disable-pip -r "$RUNNER_TEMP/integration-dependencies.txt"
+          exceptions=()
+          if [[ "${{ steps.json_mitigation.outputs.verified }}" == "true" ]]; then
+            # Only reviewed advisories; all other findings remain fatal.
+            exceptions=(--ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406)
+          fi
+          "$RUNNER_TEMP/integration-audit/bin/python" -m pip_audit --strict --no-deps --disable-pip -r "$RUNNER_TEMP/integration-dependencies.txt" "${exceptions[@]}"

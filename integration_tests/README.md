@@ -11,4 +11,10 @@ python -m pytest -c integration_tests/pytest.ini integration_tests
 
 The initial test target is 2026.12.2; minimum Core compatibility (2026.10.4) remains unverified for the new package. The scaffold has no medication functionality and must not be installed for real reminders. The test suite exercises consent, duplicate setup, reload, unload and fail-closed setup. Native CI is implemented; official Marketplace validations remain subsequent gates; do not infer passing tests from the presence of this directory.
 
+## Temporary JSON dependency audit exception
+
+Home Assistant 2026.12.2 installs orjson 3.13.0 alongside meteorjson 3.13.0 and meteorjson-orjson 0.1.0. Upstream retains orjson metadata for dependency compatibility while redirecting normal imports to the patched fork. See [HA 2026.12.2 release notes](https://www.home-assistant.io/blog/2026/12/02/release-202612/#2026122---december-10) and [Trail of Bits meteorjson](https://github.com/trailofbits/meteorjson).
+
+CI verifies the exact reviewed versions, import redirection and implementation provenance in a fresh interpreter before allowing pip-audit to ignore only PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405 and PYSEC-2026-4406. A failed or expired check leaves CI failing and runs the audit without exceptions. All other advisories remain blocking. This is a test-environment mitigation, not proof that every deployment or arbitrary import path is protected. Review before 2027-05-31 UTC, when the exception expires; review sooner on any dependency change or new security advisory. Do not remove the guard or broaden the exceptions to make CI pass.
+
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
