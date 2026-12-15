@@ -17,5 +17,89 @@
       "already_in_progress": "Family Medication setup is already in progress.",
       "single_instance_allowed": "Only one household entry is supported."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Manage fictional profiles",
+        "menu_options": {
+          "add": "Add profile",
+          "edit": "Edit schedule",
+          "remove": "Remove profile",
+          "caregivers": "Assign fictional caregivers",
+          "notifications": "Configure notification devices"
+        }
+      },
+      "add": {
+        "title": "Add fictional profile",
+        "description": "Preview only. Use fictional identifiers and local times in HH:MM format. No reminders will be sent.",
+        "data": {
+          "profile_id": "Fictional profile ID",
+          "morning": "Morning time",
+          "afternoon": "Optional afternoon time",
+          "evening": "Evening time"
+        }
+      },
+      "edit": {
+        "title": "Select profile",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "schedule": {
+        "title": "Edit schedule",
+        "data": {
+          "morning": "Morning time",
+          "afternoon": "Optional afternoon time (blank to disable)",
+          "evening": "Evening time"
+        }
+      },
+      "remove": {
+        "title": "Remove fictional profile",
+        "description": "Removes configuration only; does not delete durable history.",
+        "data": {
+          "profile_id": "Profile",
+          "confirm": "Confirm removal"
+        }
+      },
+      "caregivers": {
+        "title": "Select profile",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "assign_caregivers": {
+        "title": "Assign fictional caregivers",
+        "description": "Preview relationships only. These do not grant Home Assistant permissions or enable notifications.",
+        "data": {
+          "caregiver_profiles": "Caregiver profiles"
+        }
+      },
+      "notifications": {
+        "title": "Select fictional profile",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "notification_target": {
+        "title": "Select mobile app devices",
+        "description": "Preview only. Select devices, not areas or entities. No notifications are sent.",
+        "data": {
+          "notification_target": "Mobile app devices"
+        }
+      }
+    },
+    "error": {
+      "duplicate_profile": "This profile ID already exists.",
+      "profile_limit": "A maximum of five profiles is supported.",
+      "invalid_profile": "Enter a valid profile ID and chronological local times.",
+      "confirmation_required": "Confirm removal to continue.",
+      "invalid_caregivers": "Select distinct existing profiles other than this profile.",
+      "invalid_notification_target": "Select mobile app devices only."
+    },
+    "abort": {
+      "synthetic_only_required": "Fictional-data preview consent is required.",
+      "profile_missing": "Profile no longer exists."
+    }
   }
 }

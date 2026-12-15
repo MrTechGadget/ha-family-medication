@@ -9,12 +9,20 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
+from .profile_config import validate_profile
+from homeassistant.helpers import selector
+
+CONF_PROFILES = "profiles"
 
 
 class FamilyMedicationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create a single household entry, without enabling medication reminders."""
 
     VERSION = 1
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return ProfileOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -38,3 +46,167 @@ class FamilyMedicationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
         )
+
+
+class ProfileOptionsFlow(config_entries.OptionsFlow):
+    """Add fictional household profiles without activating the runtime."""
+
+    async def async_step_init(self, user_input=None):
+        if self.config_entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
+            return self.async_abort(reason="synthetic_only_required")
+        profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
+        if profiles and user_input is None:
+            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "remove"])
+        return await self.async_step_add(user_input)
+
+    async def async_step_add(self, user_input=None):
+        profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
+        errors = {}
+        if user_input is not None:
+            try:
+                periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
+                profile = validate_profile({"profile_id": user_input["profile_id"], "periods": periods})
+                if any(p["profile_id"] == profile["profile_id"] for p in profiles):
+                    errors["base"] = "duplicate_profile"
+                elif len(profiles) >= 5:
+                    errors["base"] = "profile_limit"
+                else:
+                    return self.async_create_entry(
+                        title="", data={**self.config_entry.options, CONF_PROFILES: [*profiles, profile]}
+                    )
+            except (ValueError, TypeError, KeyError):
+                errors["base"] = "invalid_profile"
+        return self.async_show_form(
+            step_id="add",
+            data_schema=vol.Schema({
+                vol.Required("profile_id"): str,
+                vol.Required("morning", default="07:00"): str,
+                vol.Optional("afternoon"): str,
+                vol.Required("evening", default="20:00"): str,
+            }),
+            errors=errors,
+        )
+
+
+    def _profiles(self):
+        return list(self.config_entry.options.get(CONF_PROFILES, []))
+
+    def _save(self, profiles):
+        return self.async_create_entry(
+            title="", data={**self.config_entry.options, CONF_PROFILES: profiles}
+        )
+
+    async def async_step_edit(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_schedule()
+        return self.async_show_form(step_id="edit", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_schedule(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        errors = {}
+        if user_input is not None:
+            try:
+                periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
+                updated = {**existing, **validate_profile({"profile_id": self._selected, "periods": periods})}
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+            except (ValueError, TypeError, KeyError):
+                errors["base"] = "invalid_profile"
+        periods = existing["periods"]
+        return self.async_show_form(step_id="schedule", errors=errors, data_schema=vol.Schema({
+            vol.Required("morning", default=periods["morning"]): str,
+            vol.Optional("afternoon", default=periods.get("afternoon", "")): str,
+            vol.Required("evening", default=periods["evening"]): str,
+        }))
+
+    async def async_step_remove(self, user_input=None):
+        profiles = self._profiles()
+        errors = {}
+        if user_input is not None:
+            if user_input.get("confirm") is True:
+                removed = user_input["profile_id"]
+                remaining = []
+                for p in profiles:
+                    if p["profile_id"] == removed:
+                        continue
+                    if "caregiver_profiles" in p:
+                        p = {**p, "caregiver_profiles": [x for x in p["caregiver_profiles"] if x != removed]}
+                    remaining.append(p)
+                return self._save(remaining)
+            errors["base"] = "confirmation_required"
+        return self.async_show_form(step_id="remove", errors=errors, data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles]),
+            vol.Required("confirm", default=False): bool,
+        }))
+
+
+    async def async_step_caregivers(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_assign_caregivers()
+        return self.async_show_form(step_id="caregivers", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_assign_caregivers(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        choices = [p["profile_id"] for p in profiles if p["profile_id"] != self._selected]
+        errors = {}
+        if user_input is not None:
+            caregivers = user_input.get("caregiver_profiles", [])
+            if (not isinstance(caregivers, list) or
+                    any(not isinstance(p, str) or p not in choices for p in caregivers) or
+                    len(set(caregivers)) != len(caregivers)):
+                errors["base"] = "invalid_caregivers"
+            else:
+                updated = {**existing, "caregiver_profiles": caregivers}
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+        return self.async_show_form(step_id="assign_caregivers", errors=errors, data_schema=vol.Schema({
+            vol.Optional("caregiver_profiles", default=existing.get("caregiver_profiles", [])):
+                selector.SelectSelector(selector.SelectSelectorConfig(options=choices, multiple=True))
+        }))
+
+
+    async def async_step_notifications(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_notification_target()
+        return self.async_show_form(step_id="notifications", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_notification_target(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        errors = {}
+        if user_input is not None:
+            target = user_input.get("notification_target", {})
+            # Preview configuration is not a trusted authorization or dispatch target.
+            if not isinstance(target, dict) or set(target) - {"device_id"}:
+                errors["base"] = "invalid_notification_target"
+            else:
+                ids = target.get("device_id", [])
+                if isinstance(ids, str):
+                    ids = [ids]
+                if not isinstance(ids, list) or any(not isinstance(x, str) or not x for x in ids):
+                    errors["base"] = "invalid_notification_target"
+                else:
+                    updated = {**existing, "notification_target": {"device_id": list(dict.fromkeys(ids))}}
+                    return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+        return self.async_show_form(step_id="notification_target", errors=errors, data_schema=vol.Schema({
+            vol.Optional("notification_target", default=existing.get("notification_target", {})):
+                selector.TargetSelector(selector.TargetSelectorConfig(device=[selector.DeviceFilterSelectorConfig(integration="mobile_app")]))
+        }))
