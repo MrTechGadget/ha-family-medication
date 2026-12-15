@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Native generic security push routing with fictional registered devices."""
-from unittest.mock import AsyncMock, patch
-
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -34,19 +32,28 @@ async def test_security_push_only_to_admin_and_rate_limited(hass, hass_admin_use
     entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True}, options={"profiles": profiles})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    hass.services.async_register("notify", "send_message", lambda call: None)
-    with patch.object(hass.services, "async_call", new_callable=AsyncMock) as send:
+    calls = []
+
+    async def capture(call):
+        calls.append(dict(call.data))
+
+    hass.services.async_register("notify", "send_message", capture)
+    try:
         for _ in range(10):
             report_denied_identity(hass, "fictional-actor")
         await hass.async_block_till_done()
-        send.assert_awaited_once()
-        assert send.call_args.args[:2] == ("notify", "send_message")
-        assert send.call_args.kwargs["target"] == {"entity_id": admin_entity}
-        assert "fictional-actor" not in str(send.call_args.args[2])
+        assert len(calls) == 1
+        assert calls[0] == {
+            "entity_id": admin_entity,
+            "title": "Family Medication security warning",
+            "message": "An unauthorized request was rejected. Review Home Assistant Repairs and system logs.",
+        }
         report_denied_identity(hass, "another-actor")
         await hass.async_block_till_done()
-        send.assert_awaited_once()
-    assert await hass.config_entries.async_unload(entry.entry_id)
+        assert len(calls) == 1
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        hass.services.async_remove("notify", "send_message")
     assert DISPATCHER_KEY not in hass.data
 
 
@@ -58,14 +65,22 @@ async def test_security_push_revalidates_admin_role(hass, hass_admin_user):
     entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True}, options={"profiles": [profile]})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    hass.services.async_register("notify", "send_message", lambda call: None)
-    # Revoke the role before a queued alert gets a chance to resolve it.
-    with patch.object(hass.services, "async_call", new_callable=AsyncMock) as send:
+    calls = []
+
+    async def capture(call):
+        calls.append(dict(call.data))
+
+    hass.services.async_register("notify", "send_message", capture)
+    try:
+        # Revoke the role before a queued alert gets a chance to resolve it.
         report_denied_identity(hass, "fictional-actor")
         hass_admin_user.groups = []
+        assert not hass_admin_user.is_admin
         await hass.async_block_till_done()
-        send.assert_not_awaited()
-    assert await hass.config_entries.async_unload(entry.entry_id)
+        assert not calls
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        hass.services.async_remove("notify", "send_message")
 
 
 async def test_security_push_failure_keeps_repairs_and_log(hass, hass_admin_user, caplog):
@@ -79,13 +94,49 @@ async def test_security_push_failure_keeps_repairs_and_log(hass, hass_admin_user
     entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True}, options={"profiles": [profile]})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    hass.services.async_register("notify", "send_message", lambda call: None)
-    with patch.object(hass.services, "async_call", new_callable=AsyncMock,
-                      side_effect=RuntimeError("fictional failure")) as send:
+    calls = []
+
+    async def fail(call):
+        calls.append(dict(call.data))
+        raise RuntimeError("fictional failure")
+
+    hass.services.async_register("notify", "send_message", fail)
+    try:
         report_denied_identity(hass, "fictional-actor")
         await hass.async_block_till_done()
-        send.assert_awaited_once()
-    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
-    assert "fictional-actor" in caplog.text
-    assert "notification delivery failed" in caplog.text
-    assert await hass.config_entries.async_unload(entry.entry_id)
+        assert len(calls) == 1
+        assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
+        assert "fictional-actor" in caplog.text
+        assert "notification delivery failed" in caplog.text
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        hass.services.async_remove("notify", "send_message")
+
+
+async def test_security_push_rejects_ambiguous_notify_entities(hass, hass_admin_user):
+    device_id, _ = registered_device(hass, hass_admin_user, "admin_test")
+    device = dr.async_get(hass).async_get(device_id)
+    mobile = hass.config_entries.async_get_entry(next(iter(device.config_entries)))
+    er.async_get(hass).async_get_or_create(
+        "notify", "mobile_app", "duplicate_test", suggested_object_id="duplicate_test",
+        config_entry=mobile, device_id=device_id)
+    profile = {"profile_id": "p1", "ha_user_id": hass_admin_user.id,
+               "periods": {"morning": "07:00", "evening": "20:00"},
+               "notification_target": {"device_id": [device_id]}}
+    entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True},
+                            options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    calls = []
+
+    async def capture(call):
+        calls.append(dict(call.data))
+
+    hass.services.async_register("notify", "send_message", capture)
+    try:
+        report_denied_identity(hass, "fictional-actor")
+        await hass.async_block_till_done()
+        assert not calls
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        hass.services.async_remove("notify", "send_message")

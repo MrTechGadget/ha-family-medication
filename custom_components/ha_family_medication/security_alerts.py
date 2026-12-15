@@ -31,10 +31,13 @@ def report_denied_identity(hass, principal):
         # Alert delivery must never turn a rejected action into an accepted one.
         _LOGGER.exception("Unable to create medication security repair issue")
 
-
-    dispatcher = getattr(hass, "data", {}).get(DISPATCHER_KEY)
-    if dispatcher is not None:
-        dispatcher.schedule()
+    try:
+        dispatcher = getattr(hass, "data", {}).get(DISPATCHER_KEY)
+        if dispatcher is not None:
+            dispatcher.schedule()
+    except Exception:
+        # Scheduling a notification must not interfere with the denial.
+        _LOGGER.warning("Unable to schedule medication security notification")
 
 
 DISPATCHER_KEY = DOMAIN + "_security_dispatcher"
