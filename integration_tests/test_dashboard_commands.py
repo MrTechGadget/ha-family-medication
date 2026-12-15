@@ -41,7 +41,7 @@ async def test_authorized_weekend_acknowledgment(hass, hass_admin_user):
     entry = MockConfigEntry(domain=DOMAIN, data={"synthetic_only": True}, options={"profiles": [profile]})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    zone = ZoneInfo("UTC")
+    zone = ZoneInfo(hass.config.time_zone)
     now = datetime(2026, 1, 3, 9, 0, tzinfo=zone)
     periods, identity = runtime_schedule(profile, zone)
     initial = await entry.runtime_data.async_reconcile(
@@ -76,7 +76,7 @@ async def test_independent_user_and_caregiver_scope(hass, hass_admin_user, hass_
                             options={"profiles": [child, parent]})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    zone = ZoneInfo("UTC")
+    zone = ZoneInfo(hass.config.time_zone)
     now = datetime(2026, 1, 3, 7, tzinfo=zone)
     periods, identity = runtime_schedule(child, zone)
     initial = await entry.runtime_data.async_reconcile(
@@ -103,8 +103,9 @@ async def test_independent_user_and_caregiver_scope(hass, hass_admin_user, hass_
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_queued_command_rechecks_revoked_mapping(hass, hass_admin_user):
-    """Revoke the mapping after initial authorization, before executor submission."""
+@pytest.mark.parametrize("change", ["mapping", "timezone"])
+async def test_queued_command_rechecks_configuration(hass, hass_admin_user, change):
+    """Change mapping or timezone after initial authorization, before executor submission."""
     import asyncio
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
@@ -121,7 +122,7 @@ async def test_queued_command_rechecks_revoked_mapping(hass, hass_admin_user):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     runtime = entry.runtime_data
-    zone = ZoneInfo("UTC")
+    zone = ZoneInfo(hass.config.time_zone)
     now = datetime(2026, 1, 3, 7, tzinfo=zone)
     periods, identity = runtime_schedule(profile, zone)
     initial = await runtime.async_reconcile(
@@ -141,8 +142,14 @@ async def test_queued_command_rechecks_revoked_mapping(hass, hass_admin_user):
                 hass, entry, Context(user_id=hass_admin_user.id), "p1",
                 initial["dashboard_actions"]["morning"][0], now, zone))
             await asyncio.wait_for(authorized.wait(), timeout=5)
-            hass.config_entries.async_update_entry(entry, options={"profiles": [
-                {k: v for k, v in profile.items() if k != "ha_user_id"}]})
+            if change == "mapping":
+                hass.config_entries.async_update_entry(entry, options={"profiles": [
+                    {k: v for k, v in profile.items() if k != "ha_user_id"}]})
+            else:
+                # Change the actual HA configuration while the command waits.
+                # The original zone and schedule identity remain the command's
+                # captured values and must not authorize a new mutation.
+                hass.config.set_time_zone("America/New_York" if zone.key != "America/New_York" else "UTC")
         with pytest.raises(Denied, match="Configuration changed"):
             await command
     unchanged = await runtime.async_reconcile(
