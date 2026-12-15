@@ -2,6 +2,7 @@
 """Native setup flow for the inactive synthetic preview."""
 
 from typing import Any
+from pathlib import Path
 
 import voluptuous as vol
 
@@ -9,10 +10,26 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
-from .profile_config import validate_profile
+from .profile_config import validate_profile, runtime_schedule
+from zoneinfo import ZoneInfo
+from .command_policy import Denied
+from .notification_targets import async_validate_notification_target
 from homeassistant.helpers import selector
 
 CONF_PROFILES = "profiles"
+CONF_RETIRED = "retired_profile_ids"
+PERIODS = ("morning", "afternoon", "evening")
+
+
+def _schedule_input(user_input):
+    periods = {k: user_input[k] for k in PERIODS if user_input.get(k)}
+    weekend = {k: user_input["weekend_" + k] for k in PERIODS if user_input.get("weekend_" + k)}
+    return {"periods": periods, "weekend_periods": weekend}
+
+
+def _weekend_fields(existing=None):
+    existing = existing or {}
+    return {vol.Optional("weekend_" + k, default=existing.get(k, "")): str for k in PERIODS}
 
 
 class FamilyMedicationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -56,7 +73,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="synthetic_only_required")
         profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
         if profiles and user_input is None:
-            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "remove"])
+            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "identity", "remove"])
         return await self.async_step_add(user_input)
 
     async def async_step_add(self, user_input=None):
@@ -64,10 +81,11 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
-                periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
-                profile = validate_profile({"profile_id": user_input["profile_id"], "periods": periods})
+                profile = validate_profile({"profile_id": user_input["profile_id"], **_schedule_input(user_input)})
                 if any(p["profile_id"] == profile["profile_id"] for p in profiles):
                     errors["base"] = "duplicate_profile"
+                elif profile["profile_id"] in self.config_entry.options.get(CONF_RETIRED, []):
+                    errors["base"] = "retired_profile"
                 elif len(profiles) >= 5:
                     errors["base"] = "profile_limit"
                 else:
@@ -83,6 +101,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
                 vol.Required("morning", default="07:00"): str,
                 vol.Optional("afternoon"): str,
                 vol.Required("evening", default="20:00"): str,
+                **_weekend_fields(),
             }),
             errors=errors,
         )
@@ -113,9 +132,33 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
-                periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
-                updated = {**existing, **validate_profile({"profile_id": self._selected, "periods": periods})}
-                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+                if "pending_schedule" in existing:
+                    return self.async_abort(reason="schedule_already_staged")
+                updated = dict(existing)
+                updated.pop("weekend_periods", None)
+                updated.update(validate_profile({"profile_id": self._selected, **_schedule_input(user_input)}))
+                zone = ZoneInfo(self.hass.config.time_zone)
+                if runtime_schedule(updated, zone)[1] != runtime_schedule(existing, zone)[1]:
+                    # Until native cutover is wired, refuse changes to any
+                    # profile with durable or pending history, even unloaded.
+                    root = Path(self.hass.config.path(".storage", DOMAIN + "_preview", self.config_entry.entry_id))
+                    def has_history():
+                        return any((root / (self._selected + suffix)).exists()
+                                   for suffix in (".state.json", ".pending.json"))
+                    if await self.hass.async_add_executor_job(has_history):
+                        if self._profiles() != profiles:
+                            return self.async_abort(reason="configuration_changed")
+                        if user_input.get("stage_cutover") is not True:
+                            errors["base"] = "schedule_cutover_required"
+                        else:
+                            staged = {**existing, "pending_schedule": validate_profile(updated)}
+                            return self._save([staged if p["profile_id"] == self._selected else p for p in profiles])
+                    elif self._profiles() != profiles:
+                        return self.async_abort(reason="configuration_changed")
+                    else:
+                        return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+                else:
+                    return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
             except (ValueError, TypeError, KeyError):
                 errors["base"] = "invalid_profile"
         periods = existing["periods"]
@@ -123,6 +166,8 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             vol.Required("morning", default=periods["morning"]): str,
             vol.Optional("afternoon", default=periods.get("afternoon", "")): str,
             vol.Required("evening", default=periods["evening"]): str,
+            **_weekend_fields(existing.get("weekend_periods")),
+            vol.Optional("stage_cutover", default=False): bool,
         }))
 
     async def async_step_remove(self, user_input=None):
@@ -131,6 +176,8 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             if user_input.get("confirm") is True:
                 removed = user_input["profile_id"]
+                if any(p["profile_id"] == removed and "pending_schedule" in p for p in profiles):
+                    return self.async_abort(reason="schedule_already_staged")
                 remaining = []
                 for p in profiles:
                     if p["profile_id"] == removed:
@@ -138,7 +185,9 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
                     if "caregiver_profiles" in p:
                         p = {**p, "caregiver_profiles": [x for x in p["caregiver_profiles"] if x != removed]}
                     remaining.append(p)
-                return self._save(remaining)
+                retired = sorted(set(self.config_entry.options.get(CONF_RETIRED, [])) | {removed})
+                return self.async_create_entry(title="", data={**self.config_entry.options,
+                    CONF_PROFILES: remaining, CONF_RETIRED: retired})
             errors["base"] = "confirmation_required"
         return self.async_show_form(step_id="remove", errors=errors, data_schema=vol.Schema({
             vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles]),
@@ -194,19 +243,56 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             target = user_input.get("notification_target", {})
-            # Preview configuration is not a trusted authorization or dispatch target.
-            if not isinstance(target, dict) or set(target) - {"device_id"}:
+            try:
+                validated = await async_validate_notification_target(self.hass, existing, target)
+            except Denied:
                 errors["base"] = "invalid_notification_target"
             else:
-                ids = target.get("device_id", [])
-                if isinstance(ids, str):
-                    ids = [ids]
-                if not isinstance(ids, list) or any(not isinstance(x, str) or not x for x in ids):
-                    errors["base"] = "invalid_notification_target"
-                else:
-                    updated = {**existing, "notification_target": {"device_id": list(dict.fromkeys(ids))}}
-                    return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+                if self._profiles() != profiles:
+                    return self.async_abort(reason="configuration_changed")
+                updated = {**existing, "notification_target": validated}
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
         return self.async_show_form(step_id="notification_target", errors=errors, data_schema=vol.Schema({
             vol.Optional("notification_target", default=existing.get("notification_target", {})):
                 selector.TargetSelector(selector.TargetSelectorConfig(device=[selector.DeviceFilterSelectorConfig(integration="mobile_app")]))
+        }))
+
+
+    async def async_step_identity(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_assign_identity()
+        return self.async_show_form(step_id="identity", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_assign_identity(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        users = await self.hass.auth.async_get_users()
+        assigned = {p.get("ha_user_id") for p in profiles if p["profile_id"] != self._selected}
+        choices = {u.id: u.name or u.id for u in users
+                   if u.is_active and not u.system_generated and u.id not in assigned}
+        errors = {}
+        if user_input is not None:
+            principal = user_input.get("ha_user_id", "")
+            if principal and principal not in choices:
+                errors["base"] = "invalid_identity"
+            else:
+                updated = dict(existing)
+                if principal != existing.get("ha_user_id", ""):
+                    updated.pop("notification_target", None)
+                updated.pop("ha_user_id", None)
+                if principal:
+                    updated["ha_user_id"] = principal
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+        return self.async_show_form(step_id="assign_identity", errors=errors, data_schema=vol.Schema({
+            vol.Optional("ha_user_id", default=existing.get("ha_user_id", "") if existing.get("ha_user_id") in choices else ""):
+                selector.SelectSelector(selector.SelectSelectorConfig(options=[
+                    {"value": "", "label": "Unassigned"},
+                    *[{"value": k, "label": v} for k, v in choices.items()]
+                ]))
         }))

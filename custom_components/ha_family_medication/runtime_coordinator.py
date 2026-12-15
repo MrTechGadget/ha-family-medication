@@ -192,6 +192,12 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         projection['engine'] = engine.dumps()
         if schedule_identity is not None:
             projection['schedule_identity'] = schedule_identity
+        # Record the exact preceding schedule in the same durable transaction.
+        # This proves a cutover even if HA's delayed options save was lost.
+        if migrate_schedule:
+            projection['schedule_previous_identity'] = prior['schedule_identity']
+        elif current['revision'] and 'schedule_previous_identity' in prior:
+            projection['schedule_previous_identity'] = prior['schedule_previous_identity']
         # The durable checkpoint is a recovery cursor, not a heartbeat timestamp.
         # Compare every other persisted field (including the private engine and
         # notification flags) and commit immediately on any real change or event.
