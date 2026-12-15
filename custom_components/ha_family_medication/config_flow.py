@@ -56,7 +56,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="synthetic_only_required")
         profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
         if profiles and user_input is None:
-            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "remove"])
+            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "remove"])
         return await self.async_step_add(user_input)
 
     async def async_step_add(self, user_input=None):
@@ -174,4 +174,39 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="assign_caregivers", errors=errors, data_schema=vol.Schema({
             vol.Optional("caregiver_profiles", default=existing.get("caregiver_profiles", [])):
                 selector.SelectSelector(selector.SelectSelectorConfig(options=choices, multiple=True))
+        }))
+
+
+    async def async_step_notifications(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_notification_target()
+        return self.async_show_form(step_id="notifications", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_notification_target(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        errors = {}
+        if user_input is not None:
+            target = user_input.get("notification_target", {})
+            # Preview configuration is not a trusted authorization or dispatch target.
+            if not isinstance(target, dict) or set(target) - {"device_id"}:
+                errors["base"] = "invalid_notification_target"
+            else:
+                ids = target.get("device_id", [])
+                if isinstance(ids, str):
+                    ids = [ids]
+                if not isinstance(ids, list) or any(not isinstance(x, str) or not x for x in ids):
+                    errors["base"] = "invalid_notification_target"
+                else:
+                    updated = {**existing, "notification_target": {"device_id": list(dict.fromkeys(ids))}}
+                    return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+        return self.async_show_form(step_id="notification_target", errors=errors, data_schema=vol.Schema({
+            vol.Optional("notification_target", default=existing.get("notification_target", {})):
+                selector.TargetSelector(selector.TargetSelectorConfig(device=[selector.DeviceFilterSelectorConfig(integration="mobile_app")]))
         }))

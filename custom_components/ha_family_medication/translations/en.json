@@ -26,7 +26,8 @@
           "add": "Add profile",
           "edit": "Edit schedule",
           "remove": "Remove profile",
-          "caregivers": "Assign fictional caregivers"
+          "caregivers": "Assign fictional caregivers",
+          "notifications": "Configure notification devices"
         }
       },
       "add": {
@@ -73,6 +74,19 @@
         "data": {
           "caregiver_profiles": "Caregiver profiles"
         }
+      },
+      "notifications": {
+        "title": "Select fictional profile",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "notification_target": {
+        "title": "Select mobile app devices",
+        "description": "Preview only. Select devices, not areas or entities. No notifications are sent.",
+        "data": {
+          "notification_target": "Mobile app devices"
+        }
       }
     },
     "error": {
@@ -80,7 +94,8 @@
       "profile_limit": "A maximum of five profiles is supported.",
       "invalid_profile": "Enter a valid profile ID and chronological local times.",
       "confirmation_required": "Confirm removal to continue.",
-      "invalid_caregivers": "Select distinct existing profiles other than this profile."
+      "invalid_caregivers": "Select distinct existing profiles other than this profile.",
+      "invalid_notification_target": "Select mobile app devices only."
     },
     "abort": {
       "synthetic_only_required": "Fictional-data preview consent is required.",
