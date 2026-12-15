@@ -479,3 +479,63 @@ async def test_early_phone_ack_correction_before_due(hass, household, hass_read_
         assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "taken"
         assert any(c.kwargs.get("title") == "Synthetic acknowledgment recorded"
                    for c in transport.async_send_message.await_args_list)
+
+
+async def test_custom_repeat_escalation_and_critical_preferences(hass, household):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    child = {**profiles[1], "notification_preferences": {
+        "repeat_minutes": 20, "escalation_morning": 45, "escalation_evening": 60,
+        "critical_alerts": False}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    for minute, claimed, escalated in [(0, True, False), (15, False, False),
+                                        (20, True, False), (40, True, False), (45, False, True)]:
+        with patch(module + ".utcnow", return_value=now + timedelta(minutes=minute)):
+            result = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+            assert result["reminder_claimed"] is claimed
+            assert bool(result["escalation"]) is escalated
+    assert transport.async_send_message.await_count == 4
+    assert all(c.kwargs["data"]["push"]["interruption-level"] == "active"
+               for c in transport.async_send_message.await_args_list)
+
+
+async def test_disable_caregiver_escalation_and_skip_updates(hass, household, hass_read_only_user):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    child = {**profiles[1], "notification_preferences": {
+        "escalation_enabled": False, "notify_parents_on_skip": False}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=60)):
+        result = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert result["escalation"] is None
+        hass.bus.async_fire(EVENT_ACTION, {"action": result["reminder"]["skip"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "skipped"
+    assert not any(c.kwargs["target"] == ["fictional-registration-parent"]
+                   for c in transport.async_send_message.await_args_list)
+
+
+async def test_disable_resolution_update(hass, household, hass_read_only_user):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    child = {**profiles[1], "notification_preferences": {"notify_parents_on_resolution": False}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        result = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert result["escalation"]
+        hass.bus.async_fire(EVENT_ACTION, {"action": result["reminder"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "taken"
+    assert not caregiver_updates(transport)

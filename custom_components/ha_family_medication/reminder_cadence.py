@@ -45,7 +45,7 @@ def next_attempt(previous, dose, now, *, claim, minutes):
         return current, False
     if current is not None:
         elapsed = now - datetime.fromisoformat(current["attempted_at"])
-        if elapsed < timedelta(minutes=minutes):
+        if minutes == 0 or elapsed < timedelta(minutes=minutes):
             return current, False
     marker = {"occurrence": dose.id, "generation": generation(dose),
               "attempted_at": now.isoformat()}

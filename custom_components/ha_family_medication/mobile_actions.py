@@ -14,6 +14,7 @@ from .const import CONF_SYNTHETIC_ONLY
 from .identity import IdentityDenied, async_active_principal, profile_policies
 from .notification_targets import mobile_registration
 from .profile_config import runtime_schedule
+from .notification_preferences import preferences
 from .security_alerts import report_denied_identity
 from .sensor_projection import PERIODS, profile_id as validate_id, timestamp
 
@@ -106,6 +107,7 @@ async def async_mobile_action(hass, entry, event):
         policy, context = await authorize()
         profile = next(p for p in profiles if p["profile_id"] == profile_id)
         periods, identity = runtime_schedule(profile, zone)
+        prefs = preferences(profile)
 
         async def revalidate():
             if await authorize() != (policy, context):
@@ -120,8 +122,8 @@ async def async_mobile_action(hass, entry, event):
             profile_id, None, periods, zone, schedule_identity=identity,
             command=command, policy=policy, context=context,
             before_job=revalidate, include_actions=True, after_job=notices,
-            skip_notice_enabled=bool(policy.caregivers),
-            resolution_enabled=bool(policy.caregivers),
+            skip_notice_enabled=bool(policy.caregivers) and prefs['notify_parents_on_skip'],
+            resolution_enabled=bool(policy.caregivers) and prefs['notify_parents_on_resolution'],
         )
         return result
     except IdentityDenied:

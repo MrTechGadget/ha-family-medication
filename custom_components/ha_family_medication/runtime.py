@@ -27,13 +27,13 @@ from .state_engine import instant
 from .profile_store import ProfileStore
 from .sensor_projection import public_view
 from .profile_config import runtime_schedule, validate_profile, recover_committed_schedule
+from .notification_preferences import preferences
 from pathlib import Path
 
 
 _LOGGER = logging.getLogger(__name__)
 REFRESH_INTERVAL = timedelta(seconds=30)
 DISPATCH_TIMEOUT_SECONDS = 10
-ESCALATION_DELAY_MINUTES = 30
 
 
 def staged_replacement(profile):
@@ -132,6 +132,7 @@ class Runtime:
         command = result["command"]
         action = command.split(":", 3)[1]
         policy = profile_policies(profiles)[profile_id]
+        prefs = preferences(next(p for p in profiles if p["profile_id"] == profile_id))
 
         async def submit(audience, payload, *, principal=None, expires_at=None):
             try:
@@ -147,7 +148,7 @@ class Runtime:
         for kind in ("skipped", "resolution"):
             notice = result.get(kind)
             if notice is not None:
-                await submit("caregivers", caregiver_update_payload(kind, notice))
+                await submit("caregivers", caregiver_update_payload(kind, notice, critical=prefs["critical_alerts"]))
 
         # Clear only the exact occurrence that was accepted, never a later
         # period or another household member's notification.
@@ -197,11 +198,12 @@ class Runtime:
                 raise ValueError("Expected one configured profile")
             zone = ZoneInfo(self._hass.config.time_zone)
             periods, identity = runtime_schedule(matches[0], zone)
+            prefs = preferences(matches[0])
             target = matches[0].get("notification_target", {})
             claim = bool(dispatch and matches[0].get("ha_user_id")
                          and isinstance(target, dict) and target.get("device_id"))
             escalation_delays = None
-            if dispatch and matches[0].get("caregiver_profiles"):
+            if dispatch and prefs["escalation_enabled"] and matches[0].get("caregiver_profiles"):
                 policy = profile_policies(profiles)[profile_id]
                 # Do not consume the one-time escalation marker solely because
                 # a caregiver link exists: require a mapped active account
@@ -213,7 +215,7 @@ class Runtime:
                     user = await self._hass.auth.async_get_user(principal)
                     if (user is not None and user.is_active and not user.system_generated
                             and has_loaded_target(self._hass, recipient, principal)):
-                        escalation_delays = {period: ESCALATION_DELAY_MINUTES for period in periods}
+                        escalation_delays = {period: prefs['escalation_' + period] for period in periods}
                         break
                 if (self._closed or entry.state is not ConfigEntryState.LOADED
                         or entry.runtime_data is not self
@@ -225,7 +227,8 @@ class Runtime:
             job = partial(reconcile, self._root, profile_id, now, periods, zone,
                           trusted_start=now if initialize else None,
                           schedule_identity=identity, include_actions=True,
-                          claim_reminder=claim, escalation_delays=escalation_delays)
+                          claim_reminder=claim, escalation_delays=escalation_delays,
+                          reminder_minutes=prefs['repeat_minutes'])
             self._pending = self._hass.async_add_executor_job(job)
             try:
                 result = await asyncio.shield(self._pending)
@@ -236,12 +239,12 @@ class Runtime:
                 escalation = result["escalation"]
                 await self._async_send_claim(
                     entry, profiles, profile_id, periods, zone, result,
-                    escalation["action"], "caregivers", escalation_payload(escalation))
+                    escalation["action"], "caregivers", escalation_payload(escalation, critical=prefs["critical_alerts"]))
             if claim and result["reminder_claimed"] and result["reminder"]:
                 reminder = result["reminder"]
                 await self._async_send_claim(
                     entry, profiles, profile_id, periods, zone, result,
-                    reminder["action"], "member", reminder_payload(reminder))
+                    reminder["action"], "member", reminder_payload(reminder, critical=prefs["critical_alerts"]))
             return result
 
     async def _async_send_claim(self, entry, profiles, profile_id, periods, zone, result,

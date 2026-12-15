@@ -77,7 +77,7 @@ def correction_payload(correction):
                                      "Undo acknowledgment")])
 
 
-def caregiver_update_payload(kind, notice):
+def caregiver_update_payload(kind, notice, *, critical=True):
     """Replace escalation with a generic resolution or skip notice."""
     if kind not in ("resolution", "skipped"):
         raise ValueError("Invalid caregiver update")
@@ -88,7 +88,7 @@ def caregiver_update_payload(kind, notice):
                if kind == "resolution" else
                "A fictional reminder was explicitly marked skipped.")
     return _payload("Synthetic caregiver update", message + " Review Home Assistant.",
-                    "caregiver", occurrence, critical=kind == "skipped")
+                    "caregiver", occurrence, critical=critical if kind == "skipped" else False)
 
 
 def clear_payload(kind, command):

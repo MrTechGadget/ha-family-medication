@@ -28,7 +28,8 @@
           "remove": "Remove profile",
           "caregivers": "Assign fictional caregivers",
           "notifications": "Configure notification devices",
-          "identity": "Map Home Assistant user"
+          "identity": "Map Home Assistant user",
+          "preferences": "Notification preferences"
         }
       },
       "add": {
@@ -78,7 +79,7 @@
       },
       "assign_caregivers": {
         "title": "Assign fictional caregivers",
-        "description": "Fictional test relationships. Configured caregiver devices may receive one critical test escalation per unacknowledged occurrence after 30 minutes. These links do not grant Home Assistant permissions.",
+        "description": "Fictional test relationships. Configured caregiver devices may receive one test escalation per unacknowledged occurrence after the configured delay (30 minutes by default). These links do not grant Home Assistant permissions.",
         "data": {
           "caregiver_profiles": "Caregiver profiles"
         }
@@ -91,7 +92,7 @@
       },
       "notification_target": {
         "title": "Select mobile app devices",
-        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. Fictional personal and caregiver test reminders (critical alerts) and generic administrator security warnings may be sent. Clear the selection to stop new test notifications to these devices.",
+        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. Fictional personal and caregiver test reminders (critical by default) and generic administrator security warnings may be sent. Clear the selection to stop new test notifications to these devices.",
         "data": {
           "notification_target": "Mobile app devices"
         }
@@ -108,6 +109,26 @@
         "data": {
           "ha_user_id": "Home Assistant user"
         }
+      },
+      "preferences": {
+        "title": "Select fictional profile",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "notification_preferences": {
+        "title": "Fictional notification preferences",
+        "description": "Settings apply to this profile and its caregiver notices. A zero repeat interval disables repeats, not the first reminder or a new reminder after snooze. Escalation is independent of snooze. Existing escalation markers are retained.",
+        "data": {
+          "repeat_minutes": "Repeat interval (minutes; 0 disables repeats)",
+          "escalation_enabled": "Enable caregiver escalation",
+          "escalation_morning": "Morning escalation delay (minutes)",
+          "escalation_afternoon": "Afternoon escalation delay (minutes)",
+          "escalation_evening": "Evening escalation delay (minutes)",
+          "critical_alerts": "Critical alerts",
+          "notify_parents_on_skip": "Notify caregivers immediately on skip",
+          "notify_parents_on_resolution": "Notify caregivers on overdue acknowledgment"
+        }
       }
     },
     "error": {
@@ -119,7 +140,8 @@
       "invalid_notification_target": "Select enabled mobile app devices registered to the mapped active user, or clear the selection.",
       "invalid_identity": "Select an active, unassigned Home Assistant user.",
       "retired_profile": "This identifier was retired and cannot be reused.",
-      "schedule_cutover_required": "This profile has durable history. Explicitly stage the new schedule for a safe cutover; the current schedule stays active."
+      "schedule_cutover_required": "This profile has durable history. Explicitly stage the new schedule for a safe cutover; the current schedule stays active.",
+      "invalid_notification_preferences": "Enter valid notification intervals and preferences."
     },
     "abort": {
       "synthetic_only_required": "Fictional-data preview consent is required.",

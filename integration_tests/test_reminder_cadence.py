@@ -92,3 +92,14 @@ def test_corrupt_attempt_fails_closed(tmp_path):
     store.commit(snap["revision"], snap["projection"], [])
     with pytest.raises(ValueError, match="Invalid reminder attempt"):
         refresh(tmp_path, claim_reminder=True)
+
+
+def test_zero_repeat_claims_initial_only_and_resumes_after_snooze(tmp_path):
+    first = refresh(tmp_path, trusted_start=NOW, claim_reminder=True, reminder_minutes=0)
+    assert first["reminder_claimed"]
+    assert not refresh(tmp_path, 120, claim_reminder=True, reminder_minutes=0)["reminder_claimed"]
+    later = refresh(tmp_path, 120, command=first["reminder"]["snooze"]["snooze15"],
+                    policy=POLICY, context=ACTOR)
+    assert later["accepted"]
+    assert refresh(tmp_path, 135, claim_reminder=True, reminder_minutes=0)["reminder_claimed"]
+    assert not refresh(tmp_path, 136, claim_reminder=True, reminder_minutes=0)["reminder_claimed"]
