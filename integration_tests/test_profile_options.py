@@ -141,3 +141,46 @@ async def test_initialized_schedule_change_blocked(hass):
     assert result["type"] is FlowResultType.FORM
     assert result["errors"]["base"] == "schedule_cutover_required"
     assert entry.options["profiles"] == [profile]
+
+
+async def test_stage_schedule_and_apply_internal_cutover(hass):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from unittest.mock import patch
+    from custom_components.ha_family_medication.profile_config import runtime_schedule
+    from custom_components.ha_family_medication.command_policy import Policy, Context
+
+    profile = {"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    runtime = entry.runtime_data
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 21, tzinfo=zone)
+    periods, identity = runtime_schedule(profile, zone)
+    initial = await runtime.async_reconcile("p1", now, periods, zone,
+        trusted_start=now-timedelta(hours=15), schedule_identity=identity, include_actions=True)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "edit"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1"})
+    result = await manager.async_configure(result["flow_id"], {"morning": "08:00", "evening": "20:00", "stage_cutover": True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["profiles"][0]["periods"] == profile["periods"]
+    assert entry.options["profiles"][0]["pending_schedule"]["periods"]["morning"] == "08:00"
+    import pytest
+    with pytest.raises(ValueError, match="outstanding"):
+        await runtime.async_apply_staged_schedule(entry, "p1", now, zone)
+    await runtime.async_reconcile("p1", now, periods, zone, schedule_identity=identity,
+        command=initial["reminder"]["action"], policy=Policy("p1", frozenset({"member"}), frozenset(), frozenset()),
+        context=Context("member", "phone"))
+    # Simulate interruption after durable cutover but before options promotion.
+    with patch.object(hass.config_entries, "async_update_entry", side_effect=RuntimeError("interrupted")):
+        with pytest.raises(RuntimeError, match="interrupted"):
+            await runtime.async_apply_staged_schedule(entry, "p1", now, zone)
+    assert "pending_schedule" in entry.options["profiles"][0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    replacement = await entry.runtime_data.async_apply_staged_schedule(entry, "p1", now, zone)
+    assert replacement["periods"]["morning"] == "08:00"
+    assert "pending_schedule" not in entry.options["profiles"][0]
+    assert await hass.config_entries.async_unload(entry.entry_id)

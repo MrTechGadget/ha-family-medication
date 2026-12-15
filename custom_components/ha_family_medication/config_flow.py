@@ -132,6 +132,8 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
+                if "pending_schedule" in existing:
+                    return self.async_abort(reason="schedule_already_staged")
                 updated = dict(existing)
                 updated.pop("weekend_periods", None)
                 updated.update(validate_profile({"profile_id": self._selected, **_schedule_input(user_input)}))
@@ -144,7 +146,13 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
                         return any((root / (self._selected + suffix)).exists()
                                    for suffix in (".state.json", ".pending.json"))
                     if await self.hass.async_add_executor_job(has_history):
-                        errors["base"] = "schedule_cutover_required"
+                        if self._profiles() != profiles:
+                            return self.async_abort(reason="configuration_changed")
+                        if user_input.get("stage_cutover") is not True:
+                            errors["base"] = "schedule_cutover_required"
+                        else:
+                            staged = {**existing, "pending_schedule": validate_profile(updated)}
+                            return self._save([staged if p["profile_id"] == self._selected else p for p in profiles])
                     elif self._profiles() != profiles:
                         return self.async_abort(reason="configuration_changed")
                     else:
@@ -159,6 +167,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("afternoon", default=periods.get("afternoon", "")): str,
             vol.Required("evening", default=periods["evening"]): str,
             **_weekend_fields(existing.get("weekend_periods")),
+            vol.Optional("stage_cutover", default=False): bool,
         }))
 
     async def async_step_remove(self, user_input=None):
@@ -167,6 +176,8 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             if user_input.get("confirm") is True:
                 removed = user_input["profile_id"]
+                if any(p["profile_id"] == removed and "pending_schedule" in p for p in profiles):
+                    return self.async_abort(reason="schedule_already_staged")
                 remaining = []
                 for p in profiles:
                     if p["profile_id"] == removed:

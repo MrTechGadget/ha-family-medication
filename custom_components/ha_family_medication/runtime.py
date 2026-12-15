@@ -4,6 +4,8 @@ import asyncio
 from functools import partial
 
 from .runtime_coordinator import reconcile
+from .profile_store import ProfileStore
+from .profile_config import runtime_schedule
 
 
 class Runtime:
@@ -34,6 +36,52 @@ class Runtime:
             finally:
                 if self._pending.done():
                     self._pending = None
+
+    async def async_apply_staged_schedule(self, entry, profile_id, now, zone):
+        """Explicit internal cutover; retry safely after an interrupted promotion."""
+        async with self._lock:
+            if self._closed or entry.data.get("synthetic_only") is not True:
+                raise RuntimeError("Inactive preview required")
+            if self._pending is not None:
+                await asyncio.shield(self._pending)
+            profiles = entry.options.get("profiles", [])
+            profile = next((p for p in profiles if p["profile_id"] == profile_id), None)
+            if profile is None or "pending_schedule" not in profile:
+                raise ValueError("No staged schedule")
+            replacement = {k: v for k, v in profile.items()
+                           if k not in ("periods", "weekend_periods", "pending_schedule")}
+            replacement.update(profile["pending_schedule"])
+            if replacement["profile_id"] != profile_id:
+                raise ValueError("Staged profile mismatch")
+            _, old_identity = runtime_schedule(profile, zone)
+            periods, new_identity = runtime_schedule(replacement, zone)
+            if old_identity == new_identity:
+                raise ValueError("No schedule change")
+
+            def cutover():
+                snapshot = ProfileStore(self._root, profile_id).read()
+                identity = snapshot["projection"].get("schedule_identity")
+                if not snapshot["revision"] or identity not in (old_identity, new_identity):
+                    raise ValueError("Unknown durable schedule")
+                if identity == new_identity:
+                    # A previous cutover committed before config promotion.
+                    return
+                reconcile(self._root, profile_id, now, periods, zone,
+                          schedule_identity=new_identity, migrate_schedule=True)
+
+            self._pending = self._hass.async_add_executor_job(cutover)
+            try:
+                await asyncio.shield(self._pending)
+            finally:
+                if self._pending.done():
+                    self._pending = None
+            if self._closed or entry.options.get("profiles", []) != profiles:
+                raise RuntimeError("Configuration changed during cutover; review before retry")
+            self._hass.config_entries.async_update_entry(
+                entry, options={**entry.options, "profiles": [
+                    replacement if p["profile_id"] == profile_id else p for p in profiles
+                ]})
+            return replacement
 
     async def async_close(self):
         """Reject new work and wait for any in-flight durable transaction."""
