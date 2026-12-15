@@ -23,8 +23,9 @@ markdown_extensions:
 nav:
   - Home: README.md
   - Software:
-      - Installation: docs/installation.md
-      - Family user guide: docs/user-guide.md
+      - Native integration progress: docs/custom-integration-migration.md
+      - Blueprint installation: docs/installation.md
+      - Blueprint family user guide: docs/user-guide.md
       - Troubleshooting: docs/troubleshooting.md
       - Backup and recovery: docs/backup-recovery.md
       - Privacy: docs/privacy.md
@@ -45,7 +46,9 @@ nav:
       - Roadmap: docs/roadmap.md
       - Release gates: docs/release-checklist.md
       - Documentation publishing: docs/site-publishing.md
-      - Home Assistant notes: home-assistant/README.md
+      - Native integration notes: custom_components/ha_family_medication/README.md
+      - Native tests: integration_tests/README.md
+      - Blueprint development notes: home-assistant/README.md
       - Acceptance: tests/acceptance.md
       - Traceability: tests/traceability.md
       - HAOS validation: tests/haos-validation.md

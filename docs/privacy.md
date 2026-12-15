@@ -2,6 +2,8 @@
 
 Use opaque local profile IDs, not real names, in examples and filenames. Medication names are optional local configuration, hidden from lock-screen notifications by default. No telemetry or external database is planned; HA Companion delivery may use external infrastructure.
 
+## Original blueprint data handling
+
 | Data | Location | Retention / exposure |
 |---|---|---|
 | Schedule and recipients | HA configuration | Owner-controlled; included in backups |
@@ -13,6 +15,12 @@ Use opaque local profile IDs, not real names, in examples and filenames. Medicat
 | Notification content | Companion app / phone | Generic by default; device and provider retention outside project control |
 
 Keep runtime files outside www, restrict filesystem and HA access, encrypt backups where supported, redact diagnostics and never commit real data. Review Recorder exclusions and retention with the owner; do not silently modify global policy. Deleting JSONL does not delete Recorder, notifications or backups. Dashboard hiding is not access control.
+
+## Native integration data handling
+
+The replacement preview stores profile configuration in HA config entries and durable medication state and local JSONL history under the integration-specific private `.storage/ha_family_medication_preview/` entry directory. It has no automatic legacy data import. It does not publish individual status to shared HA entity state or return raw history through the dashboard status API. Only explicitly mapped members and caregivers can request a profile's sanitized status and eligible dashboard selections, including through direct WebSocket access. Authorization is rechecked during and after reconciliation. Administrators retain their inherent control of HA configuration and host data; this is not a security boundary against trusted Python code or a compromised administrator.
+
+Detected identity denials currently create a generic persistent Repairs issue and log the actor's HA user ID when available. Unlike the original blueprint, a separate native security JSONL audit is not implemented. Mobile security alerts and reminder delivery are not yet enabled. The native 90-day archive behavior is covered by ported tests; backup and retention on HAOS remain unverified.
 
 Before release, test default payloads, log redaction, backup restore and unauthorized access. No claim of regulatory compliance or verified ingestion is made.
 

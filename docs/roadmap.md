@@ -7,7 +7,21 @@
 - [x] D25 read-only sensor projection and package preview.
 - [x] GitHub CI foundation and branch ruleset (owner configured).
 
-## Next: runtime
+## Native custom integration migration (active)
+
+- [x] Package native runtime and establish synthetic config-entry lifecycle and CI (PR #53).
+- [x] Configure profiles and schedules through native options (PR #54).
+- [x] Implement scoped command authorization, durable schedule staging/recovery and generic Repairs alerts (PR #55).
+- [x] Implement synthetic initialization, periodic reconciliation and authenticated dashboard status API (PR #56, tested checkpoint; not yet merged).
+- [ ] Complete scoped profile discovery, history and dashboard frontend.
+- [ ] Deliver administrator mobile security alerts and actionable personal/caregiver reminders with failure handling.
+- [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
+- [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.
+- [ ] Verify fresh native installation, backup, upgrade and rollback; capture native screenshots before retiring blueprint instructions.
+
+See [native integration migration](custom-integration-migration.md) for current capabilities and release gates.
+
+## Original blueprint and reference runtime
 - [x] Unify reference archive path/lock and retention preview.
 - [ ] Validate archive maintenance on HAOS.
 - [x] Reference freshness lease and native sensor expiry preview.
