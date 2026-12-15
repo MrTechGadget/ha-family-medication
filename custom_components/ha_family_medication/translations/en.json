@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Family Medication development preview",
+        "description": "This integration is an inactive development scaffold. It cannot send reminders, record medication actions or migrate existing data. Use only fictional test data.",
+        "data": {
+          "synthetic_only": "I understand this preview is inactive and for fictional data only"
+        }
+      }
+    },
+    "error": {
+      "synthetic_only_required": "Confirm fictional-data preview use before continuing."
+    },
+    "abort": {
+      "already_configured": "Family Medication is already configured.",
+      "already_in_progress": "Family Medication setup is already in progress.",
+      "single_instance_allowed": "Only one household entry is supported."
+    }
+  }
+}
