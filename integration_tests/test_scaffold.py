@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ha_family_medication.const import CONF_SYNTHETIC_ONLY, DOMAIN
+from custom_components.ha_family_medication.const import CONF_SYNTHETIC_ONLY, DOMAIN, SERVICE_PREVIEW_COMMAND
 
 
 async def test_setup_flow(hass: HomeAssistant) -> None:
@@ -33,7 +33,7 @@ async def test_setup_flow(hass: HomeAssistant) -> None:
     assert entry.unique_id == DOMAIN
     assert entry.data == {CONF_SYNTHETIC_ONLY: True}
     assert entry.state is ConfigEntryState.LOADED
-    assert not hass.services.async_services().get(DOMAIN)
+    assert set(hass.services.async_services().get(DOMAIN, {})) == {SERVICE_PREVIEW_COMMAND}
     assert not hass.states.async_entity_ids(DOMAIN)
 
     duplicate = await hass.config_entries.flow.async_init(
@@ -44,15 +44,17 @@ async def test_setup_flow(hass: HomeAssistant) -> None:
 
 
 async def test_reload_unload(hass: HomeAssistant) -> None:
-    """A scaffold can load, reload, and unload without active services."""
+    """The preview registers its command service and removes it on unload."""
     entry = MockConfigEntry(
         domain=DOMAIN, unique_id=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.LOADED
+    assert hass.services.has_service(DOMAIN, SERVICE_PREVIEW_COMMAND)
     assert await hass.config_entries.async_reload(entry.entry_id)
     assert entry.state is ConfigEntryState.LOADED
+    assert hass.services.has_service(DOMAIN, SERVICE_PREVIEW_COMMAND)
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert entry.state is ConfigEntryState.NOT_LOADED
     assert not hass.services.async_services().get(DOMAIN)
