@@ -80,3 +80,5 @@ After unload, the command service is removed and the WebSocket endpoint returns 
 Use the quality scale as an engineering checklist, not a claim of official certification.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+Security notification routing resolves a single owner-matched mobile registration through the current device registry API and rejects composite/ambiguous registrations. Authorization is rechecked after asynchronous device validation; delivery already submitted to HA cannot be recalled. Older Core compatibility remains a release gate.

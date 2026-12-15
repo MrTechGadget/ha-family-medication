@@ -11,7 +11,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN, CONF_SYNTHETIC_ONLY
-from .notification_targets import async_validate_notification_target
+from .notification_targets import async_validate_notification_target, mobile_registration
 from .command_policy import Denied
 
 _LOGGER = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ class SecurityAlertDispatcher:
                 or (self._task is not None and not self._task.done())):
             return
         self._last_attempt = now
-        self._task = self.hass.async_create_task(self._send())
+        self._task = self.hass.async_create_task(self._send(), eager_start=False)
 
     async def _send(self):
         try:
@@ -108,19 +108,17 @@ class SecurityAlertDispatcher:
                 if not self._active() or entry.options.get("profiles", []) != profiles:
                     return
                 device = dr.async_get(hass).async_get(device_id)
-                if device is None or device.disabled_by is not None:
+                try:
+                    mobile = mobile_registration(hass, device, principal)
+                except Denied:
                     continue
-                mobile = [hass.config_entries.async_get_entry(i) for i in device.config_entries]
-                mobile = [e for e in mobile if e is not None and e.domain == "mobile_app"]
-                if not mobile or any(e.disabled_by is not None or e.data.get("user_id") != principal
-                                     for e in mobile):
+                if mobile.state is not ConfigEntryState.LOADED:
                     continue
-                loaded = {e.entry_id for e in mobile if e.state is ConfigEntryState.LOADED}
                 registry = er.async_get(hass)
                 entities = [e for e in er.async_entries_for_device(registry, device_id)
                             if e.device_id == device_id and e.platform == "mobile_app"
                             and e.entity_id.startswith("notify.")
-                            and e.config_entry_id in loaded and e.disabled_by is None]
+                            and e.config_entry_id == mobile.entry_id and e.disabled_by is None]
                 # Ambiguous or missing recipients fail closed.
                 if len(entities) != 1:
                     continue
