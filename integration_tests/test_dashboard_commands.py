@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -16,9 +16,13 @@ async def test_denial_never_reaches_runtime(principal, caplog):
     ]}, runtime_data=runtime)
     hass = SimpleNamespace(auth=SimpleNamespace(async_get_user=AsyncMock(
         return_value=SimpleNamespace(is_active=True, system_generated=False))))
-    with pytest.raises(Denied):
-        await async_dashboard_command(hass, entry, SimpleNamespace(user_id=principal),
-                                      "child", {"period": "morning", "action": "acknowledge", "due": "", "generation": 0}, None, None)
+    with patch("custom_components.ha_family_medication.security_alerts.ir.async_create_issue") as issue:
+        with pytest.raises(Denied):
+            await async_dashboard_command(hass, entry, SimpleNamespace(user_id=principal),
+                                          "child", {"period": "morning", "action": "acknowledge", "due": "", "generation": 0}, None, None)
+        issue.assert_called_once()
+        assert issue.call_args.kwargs["translation_key"] == "unauthorized_command"
+        assert "data" not in issue.call_args.kwargs
     runtime.async_reconcile.assert_not_awaited()
     assert (principal or "anonymous") in caplog.text
 
@@ -48,6 +52,8 @@ async def test_authorized_weekend_acknowledgment(hass, hass_admin_user):
     result = await async_dashboard_command(hass, entry, context, "p1", selection, now, zone)
     assert result["accepted"] is True
     assert result["view"]["periods"]["morning"]["status"] == "taken"
-    with pytest.raises(Denied, match="Stale"):
-        await async_dashboard_command(hass, entry, context, "p1", selection, now, zone)
+    with patch("custom_components.ha_family_medication.security_alerts.ir.async_create_issue") as issue:
+        with pytest.raises(Denied, match="Stale"):
+            await async_dashboard_command(hass, entry, context, "p1", selection, now, zone)
+        issue.assert_not_called()
     assert await hass.config_entries.async_unload(entry.entry_id)

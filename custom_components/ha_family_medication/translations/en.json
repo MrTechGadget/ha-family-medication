@@ -125,5 +125,11 @@
       "profile_missing": "Profile no longer exists.",
       "configuration_changed": "Configuration changed. Reopen the options flow."
     }
+  },
+  "issues": {
+    "unauthorized_command": {
+      "title": "Medication command authorization warning",
+      "description": "A medication command failed an identity or authorization check. Review Home Assistant system logs for the authenticated user ID when available. No medication action was accepted by this check."
+    }
   }
 }
