@@ -26,3 +26,5 @@ Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 Initialized preview profiles cannot be edited in the options flow when durable or pending history exists. Native cutover is still an outstanding integration gate; the packaged cutover algorithm is tested separately. Do not bypass the schedule identity check or treat the internal algorithm as a complete configuration transaction.
 
 Identity or authorization denials create one persistent native Repairs issue and log the authenticated HA user ID when available. Ordinary stale selections are logged but do not create security issues. Repairs issue payloads contain no actor, profile, medication, or occurrence details because the upstream issue data endpoint is not administrator-only. Logs retain actor IDs for investigation. This is not yet mobile security alert delivery or end-to-end transport enforcement.
+
+Native transport tests exercise real REST options flow authorization and WebSocket config-entry mutation with positive administrator controls and revoked administrator access. These do not yet validate a public medication command transport; none is registered in this preview.
