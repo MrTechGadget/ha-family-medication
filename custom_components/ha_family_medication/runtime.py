@@ -92,7 +92,7 @@ class Runtime:
                 if self._pending.done():
                     self._pending = None
 
-    async def async_refresh_profile(self, entry, profile_id):
+    async def async_refresh_profile(self, entry, profile_id, *, before_job=None, initialize=True):
         """Reconcile from server time and configuration, never a client checkpoint.
 
         The first trusted checkpoint is now; subsequent refreshes use the
@@ -105,6 +105,10 @@ class Runtime:
                 await asyncio.shield(self._pending)
             if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
                 raise RuntimeError("Inactive preview required")
+            if before_job is not None:
+                await before_job()
+            if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
+                raise RuntimeError("Inactive preview required")
             matches = [p for p in entry.options.get("profiles", [])
                        if p["profile_id"] == profile_id]
             if len(matches) != 1:
@@ -113,7 +117,8 @@ class Runtime:
             periods, identity = runtime_schedule(matches[0], zone)
             now = utcnow()
             job = partial(reconcile, self._root, profile_id, now, periods, zone,
-                          trusted_start=now, schedule_identity=identity, include_actions=True)
+                          trusted_start=now if initialize else None,
+                          schedule_identity=identity, include_actions=True)
             self._pending = self._hass.async_add_executor_job(job)
             try:
                 return await asyncio.shield(self._pending)

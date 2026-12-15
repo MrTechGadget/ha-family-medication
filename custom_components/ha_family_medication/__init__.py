@@ -3,6 +3,7 @@
 
 from zoneinfo import ZoneInfo
 
+from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
@@ -10,6 +11,7 @@ from homeassistant.exceptions import ConfigEntryError
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
 from .services import register_preview_service, unregister_preview_service
 from .runtime import Runtime
+from .dashboard_status import websocket_dashboard_status
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Attach an inactive runtime after explicit synthetic-preview consent."""
@@ -31,6 +33,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryError("Unable to register preview command") from err
     entry.async_on_unload(lambda: unregister_preview_service(hass))
 
+    websocket_api.async_register_command(hass, websocket_dashboard_status)
     runtime.async_start_refresh(entry)
     return True
 
