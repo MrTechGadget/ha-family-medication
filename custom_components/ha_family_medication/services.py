@@ -5,7 +5,6 @@ from zoneinfo import ZoneInfo
 import voluptuous as vol
 
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.util.dt import utcnow
 
 from .command_policy import Denied
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN, SERVICE_PREVIEW_COMMAND
@@ -33,7 +32,7 @@ def register_preview_service(hass, entry):
         try:
             result = await async_dashboard_command(
                 hass, entry, call.context, call.data["profile_id"], selection,
-                utcnow(), ZoneInfo(hass.config.time_zone))
+                None, ZoneInfo(hass.config.time_zone))
         except (Denied, ValueError, RuntimeError) as err:
             raise ServiceValidationError("Preview command rejected") from err
         if result.get("accepted") is not True:

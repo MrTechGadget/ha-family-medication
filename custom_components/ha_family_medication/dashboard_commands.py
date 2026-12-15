@@ -3,6 +3,8 @@
 import logging
 from copy import deepcopy
 
+from homeassistant.config_entries import ConfigEntryState
+
 from .command_policy import Denied
 from .const import CONF_SYNTHETIC_ONLY
 from .identity import IdentityDenied, async_dashboard_identity
@@ -25,14 +27,21 @@ async def async_dashboard_command(hass, entry, ha_context, profile_id, selection
         profile = next(p for p in profiles if p["profile_id"] == profile_id)
         periods, identity = runtime_schedule(profile, zone)
         prefs = preferences(profile)
+        runtime = entry.runtime_data
+
+        def unchanged():
+            return (entry.state is ConfigEntryState.LOADED
+                    and entry.runtime_data is runtime
+                    and entry.data.get(CONF_SYNTHETIC_ONLY) is True
+                    and entry.options.get("profiles", []) == profiles
+                    and hass.config.time_zone == zone.key)
+
         async def revalidate():
-            if entry.data.get(CONF_SYNTHETIC_ONLY) is not True or entry.options.get("profiles", []) != profiles:
+            if not unchanged():
                 raise IdentityDenied("Configuration changed while command was queued")
             current = await async_dashboard_identity(hass, ha_context, profile_id, profiles)
-            if current != (policy, context) or entry.options.get("profiles", []) != profiles:
+            if current != (policy, context) or not unchanged():
                 raise IdentityDenied("Authorization changed while command was queued")
-
-        runtime = entry.runtime_data
 
         async def notices(result):
             await runtime.async_command_notices(entry, profiles, profile_id, periods, zone, result, context)

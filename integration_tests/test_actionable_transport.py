@@ -589,3 +589,96 @@ async def test_location_unconfigured_or_foreign_person_cannot_resume(hass, house
                          "source": "device_tracker.child", "in_zones": []})
     assert location_inputs(hass, child) == (("zone.fictional_home",), ())
     assert location_inputs(hass, profiles[1]) == ((), ())
+
+
+async def test_configurable_early_window_preserves_durable_schedule(hass, household, hass_read_only_user):
+    from custom_components.ha_family_medication.dashboard_commands import async_dashboard_command
+    from custom_components.ha_family_medication.profile_config import runtime_schedule
+    entry, profiles, _, _ = household
+    runtime = entry.runtime_data
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 5, tzinfo=zone)
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        before = await runtime.async_refresh_profile(entry, "child")
+        assert not before["dashboard_actions"].get("morning")
+        child = {**profiles[1], "notification_preferences": {"early_minutes": 120}}
+        hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+        assert runtime_schedule(child, zone) == runtime_schedule(profiles[1], zone)
+        expanded = await runtime.async_refresh_profile(entry, "child")
+        choice = expanded["dashboard_actions"]["morning"][0]
+        # Shrinking the window invalidates the formerly offered selection.
+        child = {**child, "notification_preferences": {"early_minutes": 0}}
+        hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+        rejected = await async_dashboard_command(hass, entry, Context(user_id=hass_read_only_user.id),
+                                                  "child", choice, None, zone)
+        assert rejected["accepted"] is False
+        assert not (await runtime.async_refresh_profile(entry, "child"))["dashboard_actions"].get("morning")
+        child["notification_preferences"] = {"early_minutes": 120}
+        hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+        accepted = await async_dashboard_command(hass, entry, Context(user_id=hass_read_only_user.id),
+                                                  "child", choice, None, zone)
+        assert accepted["accepted"]
+        assert accepted["view"]["periods"]["morning"]["status"] == "taken"
+
+
+async def test_custom_undo_window_and_disabled_undo(hass, household, hass_read_only_user):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 7, tzinfo=zone)
+    module = "custom_components.ha_family_medication.runtime"
+    child = {**profiles[1], "notification_preferences": {"undo_minutes": 5}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    with patch(module + ".utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        hass.bus.async_fire(EVENT_ACTION, {"action": first["reminder"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        correction = next(c.kwargs for c in transport.async_send_message.await_args_list
+                          if c.kwargs.get("title") == "Synthetic acknowledgment recorded")
+        undo = correction["data"]["actions"][0]["action"]
+    with patch(module + ".utcnow", return_value=now+timedelta(minutes=6)):
+        hass.bus.async_fire(EVENT_ACTION, {"action": undo}, EventOrigin.remote,
+                            Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        taken = await runtime.async_refresh_profile(entry, "child")
+        assert taken["view"]["periods"]["morning"]["status"] == "taken"
+        assert not taken["dashboard_actions"].get("morning")
+    child = {**child, "notification_preferences": {"undo_minutes": 0}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    with patch(module + ".utcnow", return_value=now.replace(hour=20)):
+        evening = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        hass.bus.async_fire(EVENT_ACTION, {"action": evening["reminder"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        assert len([c for c in transport.async_send_message.await_args_list
+                    if c.kwargs.get("title") == "Synthetic acknowledgment recorded"]) == 1
+        assert not (await runtime.async_refresh_profile(entry, "child"))["dashboard_actions"].get("evening")
+
+
+async def test_dashboard_queued_undo_checks_clock_after_lock(hass, household, hass_read_only_user):
+    import asyncio
+    from custom_components.ha_family_medication.dashboard_commands import async_dashboard_command
+    entry, profiles, _, _ = household
+    runtime = entry.runtime_data
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 7, tzinfo=zone)
+    module = "custom_components.ha_family_medication.runtime"
+    child = {**profiles[1], "notification_preferences": {"undo_minutes": 5}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    with patch(module + ".utcnow", return_value=now):
+        initial = await runtime.async_refresh_profile(entry, "child")
+        ack = await async_dashboard_command(hass, entry, Context(user_id=hass_read_only_user.id),
+                     "child", initial["dashboard_actions"]["morning"][0], None, zone)
+        undo = ack["dashboard_actions"]["morning"][0]
+        async with runtime._lock:
+            task = asyncio.create_task(async_dashboard_command(
+                hass, entry, Context(user_id=hass_read_only_user.id), "child", undo, None, zone))
+            await asyncio.sleep(0)
+            assert not task.done()
+        # No event-loop yield between releasing the lock and moving the clock.
+    with patch(module + ".utcnow", return_value=now+timedelta(minutes=6)):
+        result = await task
+        assert result["accepted"] is False
+        assert result["view"]["periods"]["morning"]["status"] == "taken"

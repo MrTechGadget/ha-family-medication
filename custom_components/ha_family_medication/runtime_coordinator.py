@@ -66,6 +66,9 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
     submit an occurrence-specific action; the resulting history invalidates old actions.
     """
     now = instant(now)
+    if (type(early_minutes) is not int or not 0 <= early_minutes <= 240
+            or type(undo_minutes) is not int or not 0 <= undo_minutes <= 120):
+        raise ValueError('Invalid acknowledgment windows')
     if type(claim_reminder) is not bool or type(reminder_minutes) is not int or not 0 <= reminder_minutes <= 1440:
         raise ValueError('Invalid reminder cadence')
     if claim_reminder and (command is not None or dashboard_selection is not None or migrate_schedule):

@@ -113,8 +113,10 @@ class Runtime:
                 now = utcnow()
             if location_profile is not None:
                 destinations, present = location_inputs(self._hass, location_profile)
+                prefs = preferences(location_profile)
                 kwargs.update(destinations=destinations, present_zones=present,
-                              location_minutes=preferences(location_profile)["location_minutes"])
+                              location_minutes=prefs["location_minutes"],
+                              early_minutes=prefs["early_minutes"], undo_minutes=prefs["undo_minutes"])
             job = partial(reconcile, self._root, profile, now, periods, zone, **kwargs)
             self._pending = self._hass.async_add_executor_job(job)
             try:
@@ -236,7 +238,8 @@ class Runtime:
                           schedule_identity=identity, include_actions=True,
                           claim_reminder=claim, escalation_delays=escalation_delays,
                           reminder_minutes=prefs['repeat_minutes'], destinations=destinations,
-                          present_zones=present, location_minutes=prefs['location_minutes'])
+                          present_zones=present, location_minutes=prefs['location_minutes'],
+                          early_minutes=prefs['early_minutes'], undo_minutes=prefs['undo_minutes'])
             self._pending = self._hass.async_add_executor_job(job)
             try:
                 result = await asyncio.shield(self._pending)
@@ -271,7 +274,9 @@ class Runtime:
         if not later:
             return
         next_due = min(later)
-        earliest = due - timedelta(minutes=60) if allow_early else due
+        # Undo can concern an early acknowledgment even after the early window
+        # was shortened. The committed undo deadline still governs eligibility.
+        earliest = due - timedelta(minutes=240) if allow_early else due
 
         def still_current():
             clock = utcnow()

@@ -129,7 +129,9 @@
           "critical_alerts": "Critical alerts",
           "notify_parents_on_skip": "Notify caregivers immediately on skip",
           "notify_parents_on_resolution": "Notify caregivers on overdue acknowledgment",
-          "location_minutes": "Location deferral fallback (minutes)"
+          "location_minutes": "Location deferral fallback (minutes)",
+          "early_minutes": "Early acknowledgment window (minutes; 0 disables early acknowledgment)",
+          "undo_minutes": "Undo window (minutes; 0 disables undo)"
         }
       },
       "locations": {

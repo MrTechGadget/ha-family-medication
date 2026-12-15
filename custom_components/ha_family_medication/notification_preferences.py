@@ -3,6 +3,8 @@
 PERIODS = ("morning", "afternoon", "evening")
 DEFAULTS = {
     "repeat_minutes": 15,
+    "early_minutes": 60,
+    "undo_minutes": 15,
     "location_minutes": 120,
     "escalation_enabled": True,
     "escalation_morning": 30,
@@ -12,7 +14,7 @@ DEFAULTS = {
     "notify_parents_on_skip": True,
     "notify_parents_on_resolution": True,
 }
-RANGES = {"repeat_minutes": (0, 120), "location_minutes": (1, 720),
+RANGES = {"repeat_minutes": (0, 120), "early_minutes": (0, 240), "undo_minutes": (0, 120), "location_minutes": (1, 720),
           **{"escalation_" + period: (1, 720) for period in PERIODS}}
 
 

@@ -86,7 +86,7 @@ async def test_preview_medication_service_rest_and_websocket(hass, hass_client, 
     ws = await hass_ws_client(hass)
     url = f"/api/services/{DOMAIN}/{SERVICE_PREVIEW_COMMAND}"
 
-    with patch("custom_components.ha_family_medication.services.utcnow", return_value=now):
+    with patch("custom_components.ha_family_medication.runtime.utcnow", return_value=now):
         # Actual REST positive control.
         response = await client.post(url, json=data)
         assert response.status == HTTPStatus.OK
