@@ -17,6 +17,7 @@
 - Connect once-per-occurrence fictional caregiver skip and overdue acknowledgment updates to accepted phone/dashboard commands; preserve durable actions on failed submission.
 - Clear exact fictional personal reminder tags on accepted actions, send phone undo corrections only to the acknowledging account, and clear the original actor's correction on undo.
 - Add per-profile repeat interval, per-period escalation delays, escalation enablement, critical alerts and skip/resolution preferences using native options and approved defaults.
+- Add optional native Person/zone deferral with account-scoped presence, configurable fallback and location-specific actionable buttons.
 - Native browser validation, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
 - Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
 

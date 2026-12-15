@@ -40,7 +40,7 @@ async def async_dashboard_command(hass, entry, ha_context, profile_id, selection
         return await runtime.async_reconcile(
             profile_id, now, periods, zone, policy=policy, context=context,
             dashboard_selection=selection, schedule_identity=identity,
-            before_job=revalidate, include_actions=True,
+            before_job=revalidate, include_actions=True, location_profile=profile,
             resolution_enabled=bool(policy.caregivers) and prefs['notify_parents_on_resolution'], after_job=notices,
         )
     except IdentityDenied:

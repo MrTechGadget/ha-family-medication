@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigFlowResult
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
 from .profile_config import validate_profile, runtime_schedule
 from .notification_preferences import preferences, DEFAULTS, RANGES
+from .location_presence import configured_zones
 from zoneinfo import ZoneInfo
 from .command_policy import Denied
 from .notification_targets import async_validate_notification_target
@@ -74,7 +75,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="synthetic_only_required")
         profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
         if profiles and user_input is None:
-            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "preferences", "identity", "remove"])
+            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "preferences", "locations", "identity", "remove"])
         return await self.async_step_add(user_input)
 
     async def async_step_add(self, user_input=None):
@@ -288,6 +289,37 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             fields[vol.Required(key, default=values[key])] = validator
         return self.async_show_form(step_id="notification_preferences", errors=errors,
                                     data_schema=vol.Schema(fields))
+
+
+    async def async_step_locations(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_location_zones()
+        return self.async_show_form(step_id="locations", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_location_zones(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        errors = {}
+        if user_input is not None:
+            try:
+                zones = configured_zones(user_input)
+                if any(self.hass.states.get(z) is None or
+                       self.hass.states.get(z).attributes.get("passive", False) for z in zones):
+                    raise ValueError("Unavailable location destination")
+                updated = {**existing, "location_zones": list(zones)}
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+            except (ValueError, TypeError):
+                errors["base"] = "invalid_location_zones"
+        return self.async_show_form(step_id="location_zones", errors=errors, data_schema=vol.Schema({
+            vol.Optional("location_zones", default=existing.get("location_zones", [])):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="zone", multiple=True))
+        }))
 
 
     async def async_step_identity(self, user_input=None):

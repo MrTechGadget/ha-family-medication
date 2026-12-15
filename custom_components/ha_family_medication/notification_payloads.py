@@ -39,7 +39,7 @@ def _payload(title, message, kind, occurrence, *, critical=False, actions=()):
     }
 
 
-def reminder_payload(reminder, *, critical=True):
+def reminder_payload(reminder, *, critical=True, location_labels=None):
     """Build a generic fictional reminder from committed coordinator output."""
     occurrence = _occurrence(reminder["action"], "acknowledge")
     if set(reminder["snooze"]) != set(SNOOZE_ACTIONS):
@@ -49,6 +49,10 @@ def reminder_payload(reminder, *, critical=True):
     for action in SNOOZE_ACTIONS:
         buttons.append(_button(reminder["snooze"][action], action, occurrence,
                                "Snooze " + action[6:] + " min"))
+    for zone, label in (location_labels or {}).items():
+        if zone in reminder.get("locations", {}):
+            buttons.append(_button(reminder["locations"][zone], "arrive@" + zone,
+                                   occurrence, "Remind at " + label))
     return _payload("Synthetic medication test",
                     "A fictional reminder is due. This is not a medication instruction.",
                     "reminder", occurrence, critical=critical, actions=buttons)

@@ -22,9 +22,9 @@ This revises the blueprint-specific implementation choices in D11, D12, D22 and 
 | Reconciliation | Native 30-second timer, single running batch, failure isolation, cancellation and drain on unload |
 | Dashboard | Authenticated profile discovery, daily status, redacted recent history and acknowledgment/undo API, scoped to member or caregiver; bundled Lovelace card under development; no globally visible medication entities |
 | Security alerts | Generic persistent Repairs issue, actor ID in HA logs and bounded administrator Companion security push; physical delivery unverified |
-| Validation | 176 native tests passed on PR #57 head `f4dc8ce`; PR #56 merged as `542c836` using Core 2026.12.2; standard CI and dependency audit also passed |
+| Validation | 190 native tests passed on PR #57 head `ca6285e`; PR #56 merged as `542c836` using Core 2026.12.2; standard CI and dependency audit also passed |
 
-The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. The checkpoint reported 77 pytest warnings from Home Assistant/aiohttp and backoff; JavaScript tests and the documentation build also passed.
+The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. The checkpoint reported 81 pytest warnings from Home Assistant/aiohttp and backoff; JavaScript tests and the documentation build also passed.
 
 ### Testing the native preview
 
@@ -38,7 +38,7 @@ The scoped WebSocket command `ha_family_medication/dashboard_status` accepts a p
 
 The native `mobile_app_notification_action` event listener accepts canonical occurrence-specific acknowledgment, undo, skip and 15/30/60-minute snooze actions. Member actions require the mapped member; parent acknowledgment requires a configured caregiver and a durable escalation; undo can be performed by a mapped member or caregiver. The authenticated HA account must own a configured, loaded Companion registration. Authorization, device ownership, configuration and timezone are rechecked after waiting for the serialized runtime. Server time and durable occurrence generation govern action validity; a phone cannot initialize a profile.
 
-HA Core 2026.12.2 associates the Companion webhook event context with the registration's user ID. This establishes account scope, not proof of physical device origin: an authorized account may also create an equivalent event through other HA APIs. Payload user/device identifiers are not trusted. Local or derived automation events are rejected, and unauthorized requests retain existing generic security alerts. The listener is removed on unload. Fictional personal reminder dispatch is now under test. Location actions remain disconnected; personal notification clearing, phone correction and caregiver resolution/skip follow-up are under test; device-level testing remains required.
+HA Core 2026.12.2 associates the Companion webhook event context with the registration's user ID. This establishes account scope, not proof of physical device origin: an authorized account may also create an equivalent event through other HA APIs. Payload user/device identifiers are not trusted. Local or derived automation events are rejected, and unauthorized requests retain existing generic security alerts. The listener is removed on unload. Fictional personal reminder dispatch is now under test. Optional native location deferral is under test; personal notification clearing, phone correction and caregiver resolution/skip follow-up are under test; device-level testing remains required.
 
 ### Outbound notification preparation
 
@@ -96,3 +96,7 @@ Use the quality scale as an engineering checklist, not a claim of official certi
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
 
 Security notification routing resolves a single owner-matched mobile registration through the current device registry API and rejects composite/ambiguous registrations. Authorization is rechecked after asynchronous device validation; delivery already submitted to HA cannot be recalled. Older Core compatibility remains a release gate.
+
+### Native location deferral
+
+In Location deferral options, select up to three existing non-passive zone entities for the fictional profile. No destinations are selected by default. The profile's mapped HA account must have exactly one linked native Person entity. The timer and authorized commands use the pinned Core's native person `in_zones` membership (not event-supplied identity, coordinates or location). If a linked person is present but unavailable or lacks zone membership, arrival cannot be inferred; a selected deferral resumes after its durable fallback (120 minutes by default, configurable 1–720). Missing or ambiguous linked persons suppress destination choices. Zone buttons display the selected zone's friendly name and are limited to configured destinations, and omitted when already present. Personal notification is cleared on an accepted deferral; caregiver escalation remains independent. Arrival is observed at the next reconciliation, not a new tracking service. HA presence can be stale or inaccurate; no verified physical arrival or real medication use is claimed. Early acknowledgment and undo remain fixed for now.

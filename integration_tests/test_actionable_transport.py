@@ -539,3 +539,53 @@ async def test_disable_resolution_update(hass, household, hass_read_only_user):
         await hass.async_block_till_done()
         assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "taken"
     assert not caregiver_updates(transport)
+
+
+@pytest.mark.parametrize("resume_by", ["arrival", "timeout"])
+async def test_location_deferral_uses_linked_person_and_fallback(hass, household, hass_read_only_user, resume_by):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    child = {**profiles[1], "location_zones": ["zone.fictional_home"]}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    hass.states.async_set("zone.fictional_home", "0", {"friendly_name": "Fictional home"})
+    attrs = {"user_id": hass_read_only_user.id, "source": "device_tracker.fictional",
+             "in_zones": []}
+    hass.states.async_set("person.fictional_child", "not_home", attrs)
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        action = first["reminder"]["locations"]["zone.fictional_home"]
+        assert {"action": action, "title": "Remind at Fictional home"} in transport.async_send_message.await_args.kwargs["data"]["actions"]
+        hass.bus.async_fire(EVENT_ACTION, {"action": action, "in_zones": ["zone.fictional_home"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "waiting_for_location"
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        still_waiting = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert still_waiting["escalation"]
+        assert still_waiting["view"]["periods"]["morning"]["status"] == "waiting_for_location"
+    if resume_by == "arrival":
+        hass.states.async_set("person.fictional_child", "Fictional home",
+                             {**attrs, "in_zones": ["zone.fictional_home"]})
+    else:
+        hass.states.async_set("person.fictional_child", "unavailable", attrs)
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=31 if resume_by == "arrival" else 120)):
+        resumed = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert resumed["reminder_claimed"]
+        assert resumed["view"]["periods"]["morning"]["status"] == "due"
+        assert resumed["escalation"] is None
+
+
+async def test_location_unconfigured_or_foreign_person_cannot_resume(hass, household, hass_read_only_user, hass_admin_user):
+    from custom_components.ha_family_medication.location_presence import location_inputs
+    entry, profiles, _, _ = household
+    hass.states.async_set("zone.fictional_home", "1")
+    hass.states.async_set("person.fictional_parent", "home", {"user_id": hass_admin_user.id,
+                         "source": "device_tracker.parent", "in_zones": ["zone.fictional_home"]})
+    child = {**profiles[1], "location_zones": ["zone.fictional_home"]}
+    assert location_inputs(hass, child) == ((), ())
+    hass.states.async_set("person.fictional_child", "not_home", {"user_id": hass_read_only_user.id,
+                         "source": "device_tracker.child", "in_zones": []})
+    assert location_inputs(hass, child) == (("zone.fictional_home",), ())
+    assert location_inputs(hass, profiles[1]) == ((), ())

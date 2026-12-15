@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import EventOrigin
 from homeassistant.helpers import device_registry as dr
 
-from .command_policy import Context, Denied, SNOOZE_ACTIONS, action_id
+from .command_policy import Context, Denied, SNOOZE_ACTIONS, action_id, location_action
 from .const import CONF_SYNTHETIC_ONLY
 from .identity import IdentityDenied, async_active_principal, profile_policies
 from .notification_targets import mobile_registration
@@ -31,7 +31,7 @@ def parse_action(command):
         profile_id, period, due = json.loads(occurrence)
         validate_id(profile_id)
         if (prefix != "FM" or period not in PERIODS or timestamp(due) != due
-                or action not in ("acknowledge", "parent_ack", "undo", "skip") + SNOOZE_ACTIONS
+                or (action not in ("acknowledge", "parent_ack", "undo", "skip") + SNOOZE_ACTIONS and not location_action(action))
                 or occurrence != json.dumps([profile_id, period, due], separators=(",", ":"))
                 or command != action_id(action, occurrence, int(generation))):
             raise ValueError()
@@ -122,6 +122,7 @@ async def async_mobile_action(hass, entry, event):
             profile_id, None, periods, zone, schedule_identity=identity,
             command=command, policy=policy, context=context,
             before_job=revalidate, include_actions=True, after_job=notices,
+            location_profile=profile,
             skip_notice_enabled=bool(policy.caregivers) and prefs['notify_parents_on_skip'],
             resolution_enabled=bool(policy.caregivers) and prefs['notify_parents_on_resolution'],
         )

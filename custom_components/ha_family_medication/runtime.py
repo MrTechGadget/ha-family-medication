@@ -28,6 +28,8 @@ from .profile_store import ProfileStore
 from .sensor_projection import public_view
 from .profile_config import runtime_schedule, validate_profile, recover_committed_schedule
 from .notification_preferences import preferences
+from .location_presence import location_inputs, zone_labels
+from .command_policy import location_action
 from pathlib import Path
 
 
@@ -95,7 +97,7 @@ class Runtime:
                 if not self._closed:
                     _LOGGER.exception("Synthetic medication lifecycle refresh failed")
 
-    async def async_reconcile(self, profile, now, periods, zone, *, before_job=None, after_job=None, **kwargs):
+    async def async_reconcile(self, profile, now, periods, zone, *, before_job=None, after_job=None, location_profile=None, **kwargs):
         """Run blocking journal operations outside the event loop."""
         async with self._lock:
             if self._closed:
@@ -109,6 +111,10 @@ class Runtime:
             # Transport callers may request a fresh server clock after queueing.
             if now is None:
                 now = utcnow()
+            if location_profile is not None:
+                destinations, present = location_inputs(self._hass, location_profile)
+                kwargs.update(destinations=destinations, present_zones=present,
+                              location_minutes=preferences(location_profile)["location_minutes"])
             job = partial(reconcile, self._root, profile, now, periods, zone, **kwargs)
             self._pending = self._hass.async_add_executor_job(job)
             try:
@@ -152,7 +158,7 @@ class Runtime:
 
         # Clear only the exact occurrence that was accepted, never a later
         # period or another household member's notification.
-        if action in ("acknowledge", "parent_ack", "skip", "snooze15", "snooze30", "snooze60"):
+        if action in ("acknowledge", "parent_ack", "skip", "snooze15", "snooze30", "snooze60") or location_action(action):
             await submit("member", clear_payload("reminder", command))
 
         if action == "undo":
@@ -224,11 +230,13 @@ class Runtime:
                         or self._hass.config.time_zone != zone.key):
                     raise RuntimeError("Configuration changed during caregiver validation")
             now = utcnow()
+            destinations, present = location_inputs(self._hass, matches[0])
             job = partial(reconcile, self._root, profile_id, now, periods, zone,
                           trusted_start=now if initialize else None,
                           schedule_identity=identity, include_actions=True,
                           claim_reminder=claim, escalation_delays=escalation_delays,
-                          reminder_minutes=prefs['repeat_minutes'])
+                          reminder_minutes=prefs['repeat_minutes'], destinations=destinations,
+                          present_zones=present, location_minutes=prefs['location_minutes'])
             self._pending = self._hass.async_add_executor_job(job)
             try:
                 result = await asyncio.shield(self._pending)
@@ -244,7 +252,8 @@ class Runtime:
                 reminder = result["reminder"]
                 await self._async_send_claim(
                     entry, profiles, profile_id, periods, zone, result,
-                    reminder["action"], "member", reminder_payload(reminder, critical=prefs["critical_alerts"]))
+                    reminder["action"], "member", reminder_payload(reminder, critical=prefs["critical_alerts"],
+                        location_labels=zone_labels(self._hass, destinations)))
             return result
 
     async def _async_send_claim(self, entry, profiles, profile_id, periods, zone, result,

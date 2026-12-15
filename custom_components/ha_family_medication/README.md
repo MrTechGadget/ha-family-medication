@@ -15,3 +15,5 @@ Pure Companion payload construction is present for fictional reminders and careg
 The internal actionable routing adapter cross-checks native Companion registration mappings without exposing webhook credentials via service calls. It is version-sensitive; fictional personal delivery is wired into the timer with a bounded dispatch window.
 
 Per-profile Notification preferences now configure repeat cadence, escalation enablement and per-period delays, critical alerts, skip and overdue-resolution follow-up; existing profiles inherit approved defaults. This does not change schedule identity.
+
+Optional native location deferral uses a uniquely linked HA Person and selected zone entities, with a configurable 120-minute default fallback. No GPS coordinates are read or stored by the integration.

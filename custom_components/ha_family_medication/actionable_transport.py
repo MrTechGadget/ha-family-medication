@@ -12,7 +12,7 @@ import logging
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 
-from .command_policy import Denied, SNOOZE_ACTIONS
+from .command_policy import Denied, SNOOZE_ACTIONS, location_action
 from .const import CONF_SYNTHETIC_ONLY
 from .identity import profile_policies
 from .mobile_actions import parse_action
@@ -72,7 +72,7 @@ def _validate_payload(payload, profile_id, audience, recipient_principal=None):
         if not isinstance(button, dict):
             raise Denied("Invalid notification action")
         subject, action = parse_action(button.get("action"))
-        if subject != profile_id or action not in allowed:
+        if subject != profile_id or (action not in allowed and not (audience == 'member' and location_action(action))):
             raise Denied("Notification action scope mismatch")
 
 
