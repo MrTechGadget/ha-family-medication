@@ -15,6 +15,28 @@ async def test_add_profile_and_reject_duplicate(hass):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["profiles"] == [{"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}]
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "add"})
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
     assert result["type"] is FlowResultType.FORM
     assert result["errors"]["base"] == "duplicate_profile"
+
+
+async def test_edit_and_remove(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={
+        "profiles": [{"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}]
+    })
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "edit"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1"})
+    result = await manager.async_configure(result["flow_id"], {"morning": "08:00", "afternoon": "13:00", "evening": "21:00"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["profiles"][0]["periods"]["afternoon"] == "13:00"
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "remove"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1", "confirm": False})
+    assert result["errors"]["base"] == "confirmation_required"
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1", "confirm": True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["profiles"] == []

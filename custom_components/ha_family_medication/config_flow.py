@@ -54,6 +54,12 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         if self.config_entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
             return self.async_abort(reason="synthetic_only_required")
         profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
+        if profiles and user_input is None:
+            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "remove"])
+        return await self.async_step_add(user_input)
+
+    async def async_step_add(self, user_input=None):
+        profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
         errors = {}
         if user_input is not None:
             try:
@@ -70,7 +76,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             except (ValueError, TypeError, KeyError):
                 errors["base"] = "invalid_profile"
         return self.async_show_form(
-            step_id="init",
+            step_id="add",
             data_schema=vol.Schema({
                 vol.Required("profile_id"): str,
                 vol.Required("morning", default="07:00"): str,
@@ -79,3 +85,53 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             }),
             errors=errors,
         )
+
+
+    def _profiles(self):
+        return list(self.config_entry.options.get(CONF_PROFILES, []))
+
+    def _save(self, profiles):
+        return self.async_create_entry(
+            title="", data={**self.config_entry.options, CONF_PROFILES: profiles}
+        )
+
+    async def async_step_edit(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_schedule()
+        return self.async_show_form(step_id="edit", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_schedule(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        errors = {}
+        if user_input is not None:
+            try:
+                periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
+                updated = validate_profile({"profile_id": self._selected, "periods": periods})
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+            except (ValueError, TypeError, KeyError):
+                errors["base"] = "invalid_profile"
+        periods = existing["periods"]
+        return self.async_show_form(step_id="schedule", errors=errors, data_schema=vol.Schema({
+            vol.Required("morning", default=periods["morning"]): str,
+            vol.Optional("afternoon", default=periods.get("afternoon", "")): str,
+            vol.Required("evening", default=periods["evening"]): str,
+        }))
+
+    async def async_step_remove(self, user_input=None):
+        profiles = self._profiles()
+        errors = {}
+        if user_input is not None:
+            if user_input.get("confirm") is True:
+                return self._save([p for p in profiles if p["profile_id"] != user_input["profile_id"]])
+            errors["base"] = "confirmation_required"
+        return self.async_show_form(step_id="remove", errors=errors, data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles]),
+            vol.Required("confirm", default=False): bool,
+        }))

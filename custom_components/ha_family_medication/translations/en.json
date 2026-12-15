@@ -21,6 +21,14 @@
   "options": {
     "step": {
       "init": {
+        "title": "Manage fictional profiles",
+        "menu_options": {
+          "add": "Add profile",
+          "edit": "Edit schedule",
+          "remove": "Remove profile"
+        }
+      },
+      "add": {
         "title": "Add fictional profile",
         "description": "Preview only. Use fictional identifiers and local times in HH:MM format. No reminders will be sent.",
         "data": {
@@ -29,15 +37,39 @@
           "afternoon": "Optional afternoon time",
           "evening": "Evening time"
         }
+      },
+      "edit": {
+        "title": "Select profile",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "schedule": {
+        "title": "Edit schedule",
+        "data": {
+          "morning": "Morning time",
+          "afternoon": "Optional afternoon time (blank to disable)",
+          "evening": "Evening time"
+        }
+      },
+      "remove": {
+        "title": "Remove fictional profile",
+        "description": "Removes configuration only; does not delete durable history.",
+        "data": {
+          "profile_id": "Profile",
+          "confirm": "Confirm removal"
+        }
       }
     },
     "error": {
       "duplicate_profile": "This profile ID already exists.",
       "profile_limit": "A maximum of five profiles is supported.",
-      "invalid_profile": "Enter a valid profile ID and chronological local times."
+      "invalid_profile": "Enter a valid profile ID and chronological local times.",
+      "confirmation_required": "Confirm removal to continue."
     },
     "abort": {
-      "synthetic_only_required": "Fictional-data preview consent is required."
+      "synthetic_only_required": "Fictional-data preview consent is required.",
+      "profile_missing": "Profile no longer exists."
     }
   }
 }
