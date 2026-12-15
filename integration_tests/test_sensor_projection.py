@@ -59,3 +59,26 @@ class SensorTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             publish(self.snapshot, emitted.append, lambda: 2)
         self.assertEqual(emitted, [])
+
+
+    def test_private_schedule_predecessor_not_exposed(self):
+        projection = self.snapshot["projection"]
+        projection.update(engine="{}", schedule_identity="current-private-schedule",
+                          schedule_previous_identity="previous-private-schedule")
+        view = json.dumps(public_view(self.snapshot))
+        self.assertNotIn("schedule_identity", view)
+        self.assertNotIn("schedule_previous_identity", view)
+        self.assertNotIn("current-private-schedule", view)
+        self.assertNotIn("previous-private-schedule", view)
+
+    def test_invalid_schedule_predecessor_rejected(self):
+        projection = self.snapshot["projection"]
+        projection.update(engine="{}", schedule_identity="current")
+        for value in (None, {}, "", "current"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                projection["schedule_previous_identity"] = value
+                public_view(self.snapshot)
+        projection["schedule_previous_identity"] = "previous"
+        del projection["schedule_identity"]
+        with self.assertRaises(ValueError):
+            public_view(self.snapshot)

@@ -5,6 +5,7 @@ from functools import partial
 
 from .runtime_coordinator import reconcile
 from .profile_store import ProfileStore
+from .sensor_projection import public_view
 from .profile_config import runtime_schedule, validate_profile, recover_committed_schedule
 from pathlib import Path
 
@@ -115,6 +116,7 @@ class Runtime:
                         promoted.append(profile)
                         continue
                     snapshot = ProfileStore(root, profile_id).read()
+                    public_view(snapshot)
                     projection = snapshot["projection"]
                     identity = projection.get("schedule_identity")
                     _, old_identity = runtime_schedule(profile, zone)
