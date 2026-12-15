@@ -116,3 +116,28 @@ async def test_retired_profile_cannot_be_reused(hass):
     result = await manager.async_configure(result["flow_id"], {"profile_id": "p1", "morning": "07:00", "evening": "20:00"})
     assert result["type"] is FlowResultType.FORM
     assert result["errors"]["base"] == "retired_profile"
+
+
+async def test_initialized_schedule_change_blocked(hass):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from custom_components.ha_family_medication.profile_config import runtime_schedule
+
+    profile = {"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 9, tzinfo=zone)
+    periods, identity = runtime_schedule(profile, zone)
+    await entry.runtime_data.async_reconcile("p1", now, periods, zone,
+        trusted_start=now-timedelta(hours=3), schedule_identity=identity)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "edit"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1"})
+    result = await manager.async_configure(result["flow_id"], {"morning": "08:00", "evening": "20:00"})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"]["base"] == "schedule_cutover_required"
+    assert entry.options["profiles"] == [profile]

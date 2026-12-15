@@ -2,6 +2,7 @@
 """Native setup flow for the inactive synthetic preview."""
 
 from typing import Any
+from pathlib import Path
 
 import voluptuous as vol
 
@@ -9,7 +10,8 @@ from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
-from .profile_config import validate_profile
+from .profile_config import validate_profile, runtime_schedule
+from zoneinfo import ZoneInfo
 from .command_policy import Denied
 from .notification_targets import async_validate_notification_target
 from homeassistant.helpers import selector
@@ -133,7 +135,22 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
                 updated = dict(existing)
                 updated.pop("weekend_periods", None)
                 updated.update(validate_profile({"profile_id": self._selected, **_schedule_input(user_input)}))
-                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+                zone = ZoneInfo(self.hass.config.time_zone)
+                if runtime_schedule(updated, zone)[1] != runtime_schedule(existing, zone)[1]:
+                    # Until native cutover is wired, refuse changes to any
+                    # profile with durable or pending history, even unloaded.
+                    root = Path(self.hass.config.path(".storage", DOMAIN + "_preview", self.config_entry.entry_id))
+                    def has_history():
+                        return any((root / (self._selected + suffix)).exists()
+                                   for suffix in (".state.json", ".pending.json"))
+                    if await self.hass.async_add_executor_job(has_history):
+                        errors["base"] = "schedule_cutover_required"
+                    elif self._profiles() != profiles:
+                        return self.async_abort(reason="configuration_changed")
+                    else:
+                        return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+                else:
+                    return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
             except (ValueError, TypeError, KeyError):
                 errors["base"] = "invalid_profile"
         periods = existing["periods"]

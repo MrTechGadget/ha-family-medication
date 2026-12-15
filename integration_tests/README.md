@@ -22,3 +22,5 @@ Home Assistant 2026.12.2 installs orjson 3.13.0 alongside meteorjson 3.13.0 and 
 CI verifies the exact reviewed versions, import redirection and implementation provenance in a fresh interpreter before allowing pip-audit to ignore only PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405 and PYSEC-2026-4406. A failed or expired check leaves CI failing and runs the audit without exceptions. All other advisories remain blocking. This is a test-environment mitigation, not proof that every deployment or arbitrary import path is protected. Review before 2027-05-31 UTC, when the exception expires; review sooner on any dependency change or new security advisory. Do not remove the guard or broaden the exceptions to make CI pass.
 
 Documentation license: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+Initialized preview profiles cannot be edited in the options flow when durable or pending history exists. Native cutover is still an outstanding integration gate; the packaged cutover algorithm is tested separately. Do not bypass the schedule identity check or treat the internal algorithm as a complete configuration transaction.

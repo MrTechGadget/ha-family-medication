@@ -117,7 +117,8 @@
       "invalid_caregivers": "Select distinct existing profiles other than this profile.",
       "invalid_notification_target": "Select enabled mobile app devices registered to the mapped active user, or clear the selection.",
       "invalid_identity": "Select an active, unassigned Home Assistant user.",
-      "retired_profile": "This identifier was retired and cannot be reused."
+      "retired_profile": "This identifier was retired and cannot be reused.",
+      "schedule_cutover_required": "This profile has durable history. Schedule changes require a safe cutover, which is not enabled in this preview."
     },
     "abort": {
       "synthetic_only_required": "Fictional-data preview consent is required.",
