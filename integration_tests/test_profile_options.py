@@ -143,7 +143,11 @@ async def test_initialized_schedule_change_blocked(hass):
     assert entry.options["profiles"] == [profile]
 
 
-async def test_stage_schedule_and_apply_internal_cutover(hass):
+import pytest
+
+
+@pytest.mark.parametrize("lost_staging", [False, True])
+async def test_stage_schedule_and_apply_internal_cutover(hass, lost_staging):
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
     from unittest.mock import patch
@@ -179,6 +183,9 @@ async def test_stage_schedule_and_apply_internal_cutover(hass):
         with pytest.raises(RuntimeError, match="interrupted"):
             await runtime.async_apply_staged_schedule(entry, "p1", now, zone)
     assert "pending_schedule" in entry.options["profiles"][0]
+    if lost_staging:
+        # Simulate a power loss before HA flushed the original staged options.
+        hass.config_entries.async_update_entry(entry, options={"profiles": [profile]})
     assert await hass.config_entries.async_reload(entry.entry_id)
     replacement = entry.options["profiles"][0]
     assert replacement["periods"]["morning"] == "08:00"
@@ -209,3 +216,25 @@ async def test_reload_does_not_apply_uncommitted_staged_schedule(hass):
     assert await entry.runtime_data.async_reconcile("p1", now, periods, zone,
                                                      schedule_identity=identity) == before
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_reload_rejects_unrelated_schedule_mismatch(hass):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from custom_components.ha_family_medication.profile_config import runtime_schedule
+
+    profile = {"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 9, tzinfo=zone)
+    periods, identity = runtime_schedule(profile, zone)
+    await entry.runtime_data.async_reconcile("p1", now, periods, zone,
+        trusted_start=now-timedelta(hours=3), schedule_identity=identity)
+    unrelated = {**profile, "periods": {"morning": "10:00", "evening": "20:00"}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [unrelated]})
+    await hass.config_entries.async_reload(entry.entry_id)
+    from homeassistant.config_entries import ConfigEntryState
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.options["profiles"] == [unrelated]

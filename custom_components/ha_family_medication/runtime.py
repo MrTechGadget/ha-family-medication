@@ -5,7 +5,7 @@ from functools import partial
 
 from .runtime_coordinator import reconcile
 from .profile_store import ProfileStore
-from .profile_config import runtime_schedule, validate_profile
+from .profile_config import runtime_schedule, validate_profile, recover_committed_schedule
 from pathlib import Path
 
 
@@ -100,24 +100,40 @@ class Runtime:
             if self._pending is not None:
                 await asyncio.shield(self._pending)
             profiles = entry.options.get("profiles", [])
-            if not any("pending_schedule" in p for p in profiles):
+            if not profiles:
                 return
             def recover():
                 promoted = []
                 for profile in profiles:
-                    if "pending_schedule" not in profile:
+                    profile_id = validate_profile(profile)["profile_id"]
+                    root = Path(self._root)
+                    staged = "pending_schedule" in profile
+                    if not any((root / (profile_id + suffix)).exists()
+                               for suffix in (".state.json", ".pending.json")):
+                        if staged:
+                            raise ValueError("Missing staged schedule history")
                         promoted.append(profile)
                         continue
-                    replacement = staged_replacement(profile)
+                    snapshot = ProfileStore(root, profile_id).read()
+                    projection = snapshot["projection"]
+                    identity = projection.get("schedule_identity")
                     _, old_identity = runtime_schedule(profile, zone)
-                    _, new_identity = runtime_schedule(replacement, zone)
-                    if old_identity == new_identity:
-                        raise ValueError("Invalid staged identity")
-                    snapshot = ProfileStore(Path(self._root), profile["profile_id"]).read()
-                    identity = snapshot["projection"].get("schedule_identity")
-                    if not snapshot["revision"] or identity not in (old_identity, new_identity):
+                    if not snapshot["revision"]:
                         raise ValueError("Unknown durable schedule")
-                    promoted.append(replacement if identity == new_identity else profile)
+                    if staged:
+                        replacement = staged_replacement(profile)
+                        _, new_identity = runtime_schedule(replacement, zone)
+                        if old_identity == new_identity or identity not in (old_identity, new_identity):
+                            raise ValueError("Unknown durable schedule")
+                        promoted.append(replacement if identity == new_identity else profile)
+                    elif identity == old_identity:
+                        promoted.append(profile)
+                    elif projection.get("schedule_previous_identity") == old_identity:
+                        # Options may have rolled back before the delayed HA save.
+                        # Only the exact predecessor of a committed cutover qualifies.
+                        promoted.append(recover_committed_schedule(profile, zone, identity))
+                    else:
+                        raise ValueError("Unknown durable schedule")
                 return promoted
 
             self._pending = self._hass.async_add_executor_job(recover)
