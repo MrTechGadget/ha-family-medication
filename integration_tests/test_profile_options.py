@@ -76,3 +76,17 @@ async def test_notification_target_preview(hass):
     result = await manager.async_configure(result["flow_id"], {"notification_target": {"device_id": ["fictional_device"]}})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["profiles"][0]["notification_target"] == {"device_id": ["fictional_device"]}
+
+
+async def test_identity_mapping(hass, hass_admin_user):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={
+        "profiles": [{"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}]
+    })
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "identity"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1"})
+    result = await manager.async_configure(result["flow_id"], {"ha_user_id": hass_admin_user.id})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["profiles"][0]["ha_user_id"] == hass_admin_user.id

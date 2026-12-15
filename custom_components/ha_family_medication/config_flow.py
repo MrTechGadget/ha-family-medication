@@ -56,7 +56,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="synthetic_only_required")
         profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
         if profiles and user_input is None:
-            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "remove"])
+            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "notifications", "identity", "remove"])
         return await self.async_step_add(user_input)
 
     async def async_step_add(self, user_input=None):
@@ -209,4 +209,42 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="notification_target", errors=errors, data_schema=vol.Schema({
             vol.Optional("notification_target", default=existing.get("notification_target", {})):
                 selector.TargetSelector(selector.TargetSelectorConfig(device=[selector.DeviceFilterSelectorConfig(integration="mobile_app")]))
+        }))
+
+
+    async def async_step_identity(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_assign_identity()
+        return self.async_show_form(step_id="identity", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_assign_identity(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        users = await self.hass.auth.async_get_users()
+        assigned = {p.get("ha_user_id") for p in profiles if p["profile_id"] != self._selected}
+        choices = {u.id: u.name or u.id for u in users
+                   if u.is_active and not u.system_generated and u.id not in assigned}
+        errors = {}
+        if user_input is not None:
+            principal = user_input.get("ha_user_id", "")
+            if principal and principal not in choices:
+                errors["base"] = "invalid_identity"
+            else:
+                updated = dict(existing)
+                updated.pop("ha_user_id", None)
+                if principal:
+                    updated["ha_user_id"] = principal
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+        return self.async_show_form(step_id="assign_identity", errors=errors, data_schema=vol.Schema({
+            vol.Optional("ha_user_id", default=existing.get("ha_user_id", "") if existing.get("ha_user_id") in choices else ""):
+                selector.SelectSelector(selector.SelectSelectorConfig(options=[
+                    {"value": "", "label": "Unassigned"},
+                    *[{"value": k, "label": v} for k, v in choices.items()]
+                ]))
         }))
