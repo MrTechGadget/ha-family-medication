@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Internal authenticated dashboard command boundary for synthetic previews."""
 import logging
+from copy import deepcopy
 
 from .command_policy import Denied
 from .const import CONF_SYNTHETIC_ONLY
@@ -18,7 +19,7 @@ async def async_dashboard_command(hass, entry, ha_context, profile_id, selection
             raise Denied("Preview required")
         if not isinstance(selection, dict) or set(selection) != {"period", "action", "due", "generation"}:
             raise Denied("Invalid dashboard selection")
-        profiles = entry.options.get("profiles", [])
+        profiles = deepcopy(entry.options.get("profiles", []))
         policy, context = await async_dashboard_identity(hass, ha_context, profile_id, profiles)
         profile = next(p for p in profiles if p["profile_id"] == profile_id)
         periods, identity = runtime_schedule(profile, zone)
@@ -29,9 +30,16 @@ async def async_dashboard_command(hass, entry, ha_context, profile_id, selection
             if current != (policy, context) or entry.options.get("profiles", []) != profiles:
                 raise IdentityDenied("Authorization changed while command was queued")
 
-        return await entry.runtime_data.async_reconcile(
+        runtime = entry.runtime_data
+
+        async def notices(result):
+            await runtime.async_command_notices(entry, profiles, profile_id, periods, zone, result)
+
+        return await runtime.async_reconcile(
             profile_id, now, periods, zone, policy=policy, context=context,
-            dashboard_selection=selection, schedule_identity=identity, before_job=revalidate, include_actions=True,
+            dashboard_selection=selection, schedule_identity=identity,
+            before_job=revalidate, include_actions=True,
+            resolution_enabled=bool(policy.caregivers), after_job=notices,
         )
     except IdentityDenied:
         report_denied_identity(hass, ha_context.user_id)

@@ -291,3 +291,87 @@ async def test_acknowledged_before_deadline_suppresses_escalation(hass, househol
         assert taken["escalation"] is None
     assert not any(c.kwargs.get("title") == "Synthetic caregiver test"
                    for c in transport.async_send_message.await_args_list)
+
+
+def caregiver_updates(transport):
+    return [c.kwargs for c in transport.async_send_message.await_args_list
+            if c.kwargs.get("title") == "Synthetic caregiver update"]
+
+
+async def test_child_skip_immediately_notifies_caregiver_once(hass, household, hass_read_only_user):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    with patch("custom_components.ha_family_medication.runtime.utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        command = first["reminder"]["skip"]
+        for _ in range(2):
+            hass.bus.async_fire(EVENT_ACTION, {"action": command}, EventOrigin.remote,
+                                Context(user_id=hass_read_only_user.id))
+            await hass.async_block_till_done()
+        view = await runtime.async_refresh_profile(entry, "child")
+        assert view["view"]["periods"]["morning"]["status"] == "skipped"
+        notices = caregiver_updates(transport)
+        assert len(notices) == 1
+        assert notices[0]["target"] == ["fictional-registration-parent"]
+        assert "skipped" in notices[0]["message"]
+        assert notices[0]["data"]["actions"] == []
+        assert notices[0]["data"]["push"]["interruption-level"] == "critical"
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await entry.runtime_data.async_refresh_profile(entry, "child", dispatch=True)
+        assert len(caregiver_updates(transport)) == 1
+
+
+@pytest.mark.parametrize("channel", ["phone", "dashboard", "parent"])
+async def test_overdue_acknowledgment_replaces_caregiver_notice(hass, household, hass_read_only_user, hass_admin_user, channel):
+    from custom_components.ha_family_medication.dashboard_commands import async_dashboard_command
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 7, tzinfo=zone)
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+    later = now + timedelta(minutes=30)
+    with patch(module + ".utcnow", return_value=later):
+        due = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        escalation_notice = next(c.kwargs for c in transport.async_send_message.await_args_list
+                                 if c.kwargs.get("title") == "Synthetic caregiver test")
+        if channel == "dashboard":
+            choice = due["dashboard_actions"]["morning"][0]
+            result = await async_dashboard_command(hass, entry,
+                Context(user_id=hass_read_only_user.id), "child", choice, later, zone)
+            assert result["accepted"]
+        else:
+            command = due["escalation"]["action"] if channel == "parent" else due["reminder"]["action"]
+            actor = hass_admin_user.id if channel == "parent" else hass_read_only_user.id
+            hass.bus.async_fire(EVENT_ACTION, {"action": command}, EventOrigin.remote,
+                                Context(user_id=actor))
+            await hass.async_block_till_done()
+        notices = caregiver_updates(transport)
+        assert len(notices) == 1
+        assert notices[0]["target"] == ["fictional-registration-parent"]
+        assert notices[0]["data"]["tag"] == escalation_notice["data"]["tag"]
+        assert notices[0]["data"]["actions"] == []
+        assert notices[0]["data"]["push"]["interruption-level"] == "active"
+        result = await runtime.async_refresh_profile(entry, "child")
+        assert result["view"]["periods"]["morning"]["status"] == "taken"
+
+
+async def test_skip_delivery_failure_preserves_committed_action(hass, household, hass_read_only_user):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    with patch("custom_components.ha_family_medication.runtime.utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        transport.async_send_message.side_effect = RuntimeError("fictional failure")
+        command = first["reminder"]["skip"]
+        hass.bus.async_fire(EVENT_ACTION, {"action": command}, EventOrigin.remote,
+                            Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        transport.async_send_message.side_effect = None
+        assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "skipped"
+        hass.bus.async_fire(EVENT_ACTION, {"action": command}, EventOrigin.remote,
+                            Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        assert len(caregiver_updates(transport)) == 1

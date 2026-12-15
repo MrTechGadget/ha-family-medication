@@ -10,6 +10,6 @@ Source license: [GPL-3.0-or-later](../../LICENSES/GPL-3.0-or-later.txt).
 
 Documentation license: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt).
 
-Pure Companion payload construction is present for fictional reminders and caregiver updates; personal actionable routing, durable cadence and one-time caregiver escalation are connected to the timer; resolution, skip follow-up and clearing remain pending.
+Pure Companion payload construction is present for fictional reminders and caregiver updates; personal actionable routing, durable cadence and one-time caregiver escalation are connected to the timer; resolution and skip follow-up are connected to committed commands; personal clearing remains pending.
 
 The internal actionable routing adapter cross-checks native Companion registration mappings without exposing webhook credentials via service calls. It is version-sensitive; fictional personal delivery is wired into the timer with a bounded dispatch window.

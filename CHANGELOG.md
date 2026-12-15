@@ -14,6 +14,7 @@
 - Add journaled current-generation reminder attempt claims at the 15-minute default interval; no timer or transport hookup yet.
 - Connect timer-driven fictional personal reminders to committed claims and validated transport, with bounded submission and per-recipient freshness/rollover guards. Caregiver effects and clearing remain pending.
 - Connect journaled one-time fictional caregiver escalation at 30 minutes, independent of snooze; verify scoped parent confirmation and reload behavior.
+- Connect once-per-occurrence fictional caregiver skip and overdue acknowledgment updates to accepted phone/dashboard commands; preserve durable actions on failed submission.
 - Native browser validation, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
 - Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
 

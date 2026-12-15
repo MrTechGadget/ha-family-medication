@@ -113,10 +113,15 @@ async def async_mobile_action(hass, entry, event):
 
         # Server time is acquired only after the serialized lock and final
         # authorization check. No first checkpoint may be supplied by a phone.
+        async def notices(result):
+            await runtime.async_command_notices(entry, profiles, profile_id, periods, zone, result)
+
         result = await runtime.async_reconcile(
             profile_id, None, periods, zone, schedule_identity=identity,
             command=command, policy=policy, context=context,
-            before_job=revalidate, include_actions=True,
+            before_job=revalidate, include_actions=True, after_job=notices,
+            skip_notice_enabled=bool(policy.caregivers),
+            resolution_enabled=bool(policy.caregivers),
         )
         return result
     except IdentityDenied:

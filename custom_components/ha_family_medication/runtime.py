@@ -15,7 +15,7 @@ from .const import CONF_SYNTHETIC_ONLY
 
 from .runtime_coordinator import reconcile
 from .actionable_transport import async_dispatch_payload
-from .notification_payloads import reminder_payload, escalation_payload
+from .notification_payloads import reminder_payload, escalation_payload, caregiver_update_payload
 from .identity import profile_policies
 from .mobile_actions import has_loaded_target
 from .freshness import fresh
@@ -92,7 +92,7 @@ class Runtime:
                 if not self._closed:
                     _LOGGER.exception("Synthetic medication lifecycle refresh failed")
 
-    async def async_reconcile(self, profile, now, periods, zone, *, before_job=None, **kwargs):
+    async def async_reconcile(self, profile, now, periods, zone, *, before_job=None, after_job=None, **kwargs):
         """Run blocking journal operations outside the event loop."""
         async with self._lock:
             if self._closed:
@@ -109,10 +109,34 @@ class Runtime:
             job = partial(reconcile, self._root, profile, now, periods, zone, **kwargs)
             self._pending = self._hass.async_add_executor_job(job)
             try:
-                return await asyncio.shield(self._pending)
+                result = await asyncio.shield(self._pending)
             finally:
                 if self._pending.done():
                     self._pending = None
+            if after_job is not None and not self._closed:
+                await after_job(result)
+            return result
+
+    async def async_command_notices(self, entry, profiles, profile_id, periods, zone, result):
+        """Best-effort committed command effects, invoked under the runtime lock.
+
+        Never turn a successfully recorded action into a failed command merely
+        because its notification could not be submitted. The existing engine
+        flags are once-per-occurrence attempt markers, not delivery receipts.
+        """
+        if result.get("accepted") is not True:
+            return
+        for kind in ("skipped", "resolution"):
+            notice = result.get(kind)
+            if notice is None:
+                continue
+            try:
+                await self._async_send_claim(
+                    entry, profiles, profile_id, periods, zone, result,
+                    result["command"], "caregivers",
+                    caregiver_update_payload(kind, notice))
+            except (ValueError, RuntimeError, OSError, KeyError, TypeError):
+                _LOGGER.warning("Committed fictional caregiver update unavailable")
 
     async def async_refresh_profile(self, entry, profile_id, *, before_job=None, initialize=True, dispatch=False):
         """Reconcile from server time and configuration, never a client checkpoint.
