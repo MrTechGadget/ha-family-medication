@@ -9,6 +9,8 @@ import pytest
 import pytest_asyncio
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
+from homeassistant.core import Context, EventOrigin
+from custom_components.ha_family_medication.mobile_actions import EVENT_ACTION
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -180,3 +182,112 @@ async def test_final_transport_guard_rejects_stale_claim(hass, household):
                                          still_current=lambda: False)
     assert result["configuration_changed"]
     transport.async_send_message.assert_not_awaited()
+
+
+async def test_caregiver_escalation_once_and_parent_confirmation(hass, household, hass_admin_user):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=29)):
+        before = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert before["escalation"] is None
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        due = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert due["escalation"]
+        notices = [c.kwargs for c in transport.async_send_message.await_args_list
+                   if c.kwargs.get("title") == "Synthetic caregiver test"]
+        assert len(notices) == 1
+        assert notices[0]["target"] == ["fictional-registration-parent"]
+        command = notices[0]["data"]["actions"][0]["action"]
+        # A reload must not send another escalation for the same occurrence.
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        runtime = entry.runtime_data
+        again = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert again["escalation"] is None
+        hass.bus.async_fire(EVENT_ACTION, {"action": command}, EventOrigin.remote,
+                            Context(user_id=hass_admin_user.id))
+        await hass.async_block_till_done()
+        taken = await runtime.async_refresh_profile(entry, "child")
+        assert taken["view"]["periods"]["morning"]["status"] == "taken"
+        assert len([c for c in transport.async_send_message.await_args_list
+                    if c.kwargs.get("title") == "Synthetic caregiver test"]) == 1
+
+
+async def test_caregiver_escalates_snoozed_without_child_target(hass, household, hass_read_only_user):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child")
+        hass.bus.async_fire(EVENT_ACTION, {"action": first["reminder"]["snooze"]["snooze60"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        snoozed = await runtime.async_refresh_profile(entry, "child")
+        assert snoozed["view"]["periods"]["morning"]["status"] == "snoozed"
+    hass.config_entries.async_update_entry(entry, options={"profiles": [
+        profiles[0], {**profiles[1], "notification_target": {"device_id": []}}]})
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        # A child with no personal device must still be eligible for caregiver notices.
+        await runtime._async_refresh_profiles(entry)
+        notices = [c.kwargs for c in transport.async_send_message.await_args_list
+                   if c.kwargs.get("title") == "Synthetic caregiver test"]
+        assert len(notices) == 1
+        assert notices[0]["target"] == ["fictional-registration-parent"]
+        assert not any(c.kwargs["target"] == ["fictional-registration-child"]
+                       for c in transport.async_send_message.await_args_list)
+
+
+async def test_no_caregiver_device_does_not_consume_escalation(hass, household):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    hass.config_entries.async_update_entry(entry, options={"profiles": [
+        {**profiles[0], "notification_target": {"device_id": []}}, profiles[1]]})
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        assert (await runtime.async_refresh_profile(entry, "child", dispatch=True))["escalation"] is None
+        hass.config_entries.async_update_entry(entry, options={"profiles": profiles})
+        assert (await runtime.async_refresh_profile(entry, "child", dispatch=True))["escalation"]
+        assert len([c for c in transport.async_send_message.await_args_list
+                    if c.kwargs.get("title") == "Synthetic caregiver test"]) == 1
+
+
+async def test_failed_caregiver_attempt_not_reissued(hass, household):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+    transport.async_send_message.side_effect = RuntimeError("fictional failure")
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        assert (await runtime.async_refresh_profile(entry, "child", dispatch=True))["escalation"]
+    transport.async_send_message.side_effect = None
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=45)):
+        assert (await runtime.async_refresh_profile(entry, "child", dispatch=True))["escalation"] is None
+    assert len([c for c in transport.async_send_message.await_args_list
+                if c.kwargs.get("title") == "Synthetic caregiver test"]) == 1
+
+
+async def test_acknowledged_before_deadline_suppresses_escalation(hass, household, hass_read_only_user):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        hass.bus.async_fire(EVENT_ACTION, {"action": first["reminder"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        taken = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert taken["view"]["periods"]["morning"]["status"] == "taken"
+        assert taken["escalation"] is None
+    assert not any(c.kwargs.get("title") == "Synthetic caregiver test"
+                   for c in transport.async_send_message.await_args_list)

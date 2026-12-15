@@ -78,7 +78,7 @@
       },
       "assign_caregivers": {
         "title": "Assign fictional caregivers",
-        "description": "Preview relationships only. These do not grant Home Assistant permissions or enable notifications.",
+        "description": "Fictional test relationships. Configured caregiver devices may receive one critical test escalation per unacknowledged occurrence after 30 minutes. These links do not grant Home Assistant permissions.",
         "data": {
           "caregiver_profiles": "Caregiver profiles"
         }
@@ -91,7 +91,7 @@
       },
       "notification_target": {
         "title": "Select mobile app devices",
-        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. Fictional test reminders (critical alerts) and generic administrator security warnings may be sent. Clear the selection to stop new personal test reminders.",
+        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. Fictional personal and caregiver test reminders (critical alerts) and generic administrator security warnings may be sent. Clear the selection to stop new test notifications to these devices.",
         "data": {
           "notification_target": "Mobile app devices"
         }

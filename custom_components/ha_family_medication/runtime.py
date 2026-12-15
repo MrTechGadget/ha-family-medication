@@ -15,7 +15,9 @@ from .const import CONF_SYNTHETIC_ONLY
 
 from .runtime_coordinator import reconcile
 from .actionable_transport import async_dispatch_payload
-from .notification_payloads import reminder_payload
+from .notification_payloads import reminder_payload, escalation_payload
+from .identity import profile_policies
+from .mobile_actions import has_loaded_target
 from .freshness import fresh
 from .schedule_reference import schedule
 from .state_engine import instant
@@ -28,6 +30,7 @@ from pathlib import Path
 _LOGGER = logging.getLogger(__name__)
 REFRESH_INTERVAL = timedelta(seconds=30)
 DISPATCH_TIMEOUT_SECONDS = 10
+ESCALATION_DELAY_MINUTES = 30
 
 
 def staged_replacement(profile):
@@ -80,7 +83,8 @@ class Runtime:
                 # Profiles without a mapped test device still reconcile, but
                 # must not consume a reminder attempt just for a status poll.
                 target = profile.get("notification_target", {})
-                if profile.get("ha_user_id") and isinstance(target, dict) and target.get("device_id"):
+                if (profile.get("caregiver_profiles") or
+                        (profile.get("ha_user_id") and isinstance(target, dict) and target.get("device_id"))):
                     await self.async_refresh_profile(entry, profile["profile_id"], dispatch=True)
                 else:
                     await self.async_refresh_profile(entry, profile["profile_id"])
@@ -136,34 +140,61 @@ class Runtime:
                 raise ValueError("Expected one configured profile")
             zone = ZoneInfo(self._hass.config.time_zone)
             periods, identity = runtime_schedule(matches[0], zone)
-            now = utcnow()
             target = matches[0].get("notification_target", {})
             claim = bool(dispatch and matches[0].get("ha_user_id")
                          and isinstance(target, dict) and target.get("device_id"))
+            escalation_delays = None
+            if dispatch and matches[0].get("caregiver_profiles"):
+                policy = profile_policies(profiles)[profile_id]
+                # Do not consume the one-time escalation marker solely because
+                # a caregiver link exists: require a mapped active account
+                # with at least one currently loaded, owner-matched test device.
+                for recipient in profiles:
+                    principal = recipient.get("ha_user_id")
+                    if principal not in policy.caregivers:
+                        continue
+                    user = await self._hass.auth.async_get_user(principal)
+                    if (user is not None and user.is_active and not user.system_generated
+                            and has_loaded_target(self._hass, recipient, principal)):
+                        escalation_delays = {period: ESCALATION_DELAY_MINUTES for period in periods}
+                        break
+                if (self._closed or entry.state is not ConfigEntryState.LOADED
+                        or entry.runtime_data is not self
+                        or entry.data.get(CONF_SYNTHETIC_ONLY) is not True
+                        or entry.options.get("profiles", []) != profiles
+                        or self._hass.config.time_zone != zone.key):
+                    raise RuntimeError("Configuration changed during caregiver validation")
+            now = utcnow()
             job = partial(reconcile, self._root, profile_id, now, periods, zone,
                           trusted_start=now if initialize else None,
                           schedule_identity=identity, include_actions=True,
-                          claim_reminder=claim)
+                          claim_reminder=claim, escalation_delays=escalation_delays)
             self._pending = self._hass.async_add_executor_job(job)
             try:
                 result = await asyncio.shield(self._pending)
             finally:
                 if self._pending.done():
                     self._pending = None
-            if claim and result["reminder_claimed"]:
-                await self._async_send_claim(entry, profiles, profile_id, periods, zone, result)
+            if dispatch and result["escalation"]:
+                escalation = result["escalation"]
+                await self._async_send_claim(
+                    entry, profiles, profile_id, periods, zone, result,
+                    escalation["action"], "caregivers", escalation_payload(escalation))
+            if claim and result["reminder_claimed"] and result["reminder"]:
+                reminder = result["reminder"]
+                await self._async_send_claim(
+                    entry, profiles, profile_id, periods, zone, result,
+                    reminder["action"], "member", reminder_payload(reminder))
             return result
 
-    async def _async_send_claim(self, entry, profiles, profile_id, periods, zone, result):
-        """Submit the committed attempt while holding the runtime lock.
+    async def _async_send_claim(self, entry, profiles, profile_id, periods, zone, result,
+                                command, audience, payload):
+        """Submit a committed effect while holding the runtime lock.
 
         Bound time spent in transport so queued acknowledgments are not blocked
         indefinitely. Already submitted push delivery cannot be recalled.
         """
-        reminder = result["reminder"]
-        if not reminder:
-            return
-        due = datetime.fromisoformat(json.loads(reminder["action"].split(":", 3)[3])[2])
+        due = datetime.fromisoformat(json.loads(command.split(":", 3)[3])[2])
         day = due.astimezone(zone).date()
         later = [instant(t) for d in (day, day + timedelta(days=1))
                  for _, t in schedule(d, periods, zone) if instant(t) > due]
@@ -186,12 +217,12 @@ class Runtime:
         try:
             async with asyncio.timeout(DISPATCH_TIMEOUT_SECONDS):
                 outcome = await async_dispatch_payload(
-                    self._hass, entry, profile_id, "member",
-                    reminder_payload(reminder), still_current=still_current)
+                    self._hass, entry, profile_id, audience,
+                    payload, still_current=still_current)
             if outcome["failed"] or not outcome["submitted"]:
-                _LOGGER.warning("Fictional medication reminder not fully submitted")
+                _LOGGER.warning("Fictional medication notice not fully submitted")
         except (TimeoutError, ValueError, RuntimeError, OSError, KeyError, TypeError):
-            _LOGGER.warning("Fictional medication reminder submission unavailable")
+            _LOGGER.warning("Fictional medication notice submission unavailable")
 
     async def async_apply_staged_schedule(self, entry, profile_id, now, zone):
         """Explicit internal cutover; retry safely after an interrupted promotion."""
