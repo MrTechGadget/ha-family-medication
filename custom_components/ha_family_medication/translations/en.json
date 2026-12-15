@@ -17,5 +17,27 @@
       "already_in_progress": "Family Medication setup is already in progress.",
       "single_instance_allowed": "Only one household entry is supported."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Add fictional profile",
+        "description": "Preview only. Use fictional identifiers and local times in HH:MM format. No reminders will be sent.",
+        "data": {
+          "profile_id": "Fictional profile ID",
+          "morning": "Morning time",
+          "afternoon": "Optional afternoon time",
+          "evening": "Evening time"
+        }
+      }
+    },
+    "error": {
+      "duplicate_profile": "This profile ID already exists.",
+      "profile_limit": "A maximum of five profiles is supported.",
+      "invalid_profile": "Enter a valid profile ID and chronological local times."
+    },
+    "abort": {
+      "synthetic_only_required": "Fictional-data preview consent is required."
+    }
   }
 }
