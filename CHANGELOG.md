@@ -9,6 +9,7 @@
 - Bundle a fictional Lovelace card using the authorized status/history APIs and existing command service, with explicit resource registration and JS tests.
 - Add bounded generic security push to mapped active administrators' validated Companion notify entities, retaining actor attribution in system logs and Repairs fallback.
 - Add account-scoped fictional Companion action handling for acknowledgment, undo, skip and timed snooze using durable replay guards; no outbound medication reminders yet.
+- Prepare generic actionable Companion payloads and stable occurrence replacement/clear tags; keep medication dispatch disconnected until routing and durable cadence are verified.
 - Native browser validation, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
 - Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
 

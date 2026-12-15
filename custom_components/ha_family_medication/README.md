@@ -9,3 +9,5 @@ See [native integration migration](../../docs/custom-integration-migration.md) a
 Source license: [GPL-3.0-or-later](../../LICENSES/GPL-3.0-or-later.txt).
 
 Documentation license: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt).
+
+Pure Companion payload construction is present for fictional reminders and caregiver updates; actionable delivery routing and durable cadence remain unconnected.

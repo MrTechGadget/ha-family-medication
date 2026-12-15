@@ -22,9 +22,9 @@ This revises the blueprint-specific implementation choices in D11, D12, D22 and 
 | Reconciliation | Native 30-second timer, single running batch, failure isolation, cancellation and drain on unload |
 | Dashboard | Authenticated profile discovery, daily status, redacted recent history and acknowledgment/undo API, scoped to member or caregiver; bundled Lovelace card under development; no globally visible medication entities |
 | Security alerts | Generic persistent Repairs issue, actor ID in HA logs and bounded administrator Companion security push; physical delivery unverified |
-| Validation | 131 native tests passed on commit `c3d1c47` using Core 2026.12.2; standard CI and dependency audit also passed |
+| Validation | 136 native tests passed on commit `d082c11` using Core 2026.12.2; standard CI and dependency audit also passed |
 
-The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. The checkpoint reported 49 pytest warnings from Home Assistant/aiohttp and backoff; JavaScript tests and the documentation build also passed.
+The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. The checkpoint reported 50 pytest warnings from Home Assistant/aiohttp and backoff; JavaScript tests and the documentation build also passed.
 
 ### Testing the native preview
 
@@ -39,6 +39,12 @@ The scoped WebSocket command `ha_family_medication/dashboard_status` accepts a p
 The native `mobile_app_notification_action` event listener accepts canonical occurrence-specific acknowledgment, undo, skip and 15/30/60-minute snooze actions. Member actions require the mapped member; parent acknowledgment requires a configured caregiver and a durable escalation; undo can be performed by a mapped member or caregiver. The authenticated HA account must own a configured, loaded Companion registration. Authorization, device ownership, configuration and timezone are rechecked after waiting for the serialized runtime. Server time and durable occurrence generation govern action validity; a phone cannot initialize a profile.
 
 HA Core 2026.12.2 associates the Companion webhook event context with the registration's user ID. This establishes account scope, not proof of physical device origin: an authorized account may also create an equivalent event through other HA APIs. Payload user/device identifiers are not trusted. Local or derived automation events are rejected, and unauthorized requests retain existing generic security alerts. The listener is removed on unload. No reminder dispatch, location actions or automatic caregiver escalation is enabled yet; device-level testing remains required.
+
+### Outbound notification preparation
+
+The pure payload builder prepares generic fictional reminders, caregiver confirmation, resolution/skip updates, undo corrections and occurrence-stable replacement/clear tags. Critical alerts default to enabled for reminders and escalation; correction and resolution are ordinary alerts. No names, medication labels or profile identifiers are included in visible title/message text or tags. Action identifiers still carry the opaque profile ID, scheduled occurrence and generation, so payload data is not anonymous.
+
+This increment does not connect payloads to the timer or send them. Core's mobile_app notify entity currently supports message/title but not Companion action data. The legacy actionable service requires a verified device-to-service mapping; do not infer destinations from device display names or place webhook credentials in service calls. Safe routing, durable dispatch cadence, failure/restart semantics and device validation are still required before activation.
 
 ### Fictional dashboard card
 
