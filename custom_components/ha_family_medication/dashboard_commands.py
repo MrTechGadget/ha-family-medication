@@ -15,13 +15,22 @@ async def async_dashboard_command(hass, entry, ha_context, profile_id, selection
     try:
         if entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
             raise Denied("Preview required")
+        if not isinstance(selection, dict) or set(selection) != {"period", "action", "due", "generation"}:
+            raise Denied("Invalid dashboard selection")
         profiles = entry.options.get("profiles", [])
         policy, context = await async_dashboard_identity(hass, ha_context, profile_id, profiles)
         profile = next(p for p in profiles if p["profile_id"] == profile_id)
         periods, identity = runtime_schedule(profile, zone)
+        async def revalidate():
+            if entry.data.get(CONF_SYNTHETIC_ONLY) is not True or entry.options.get("profiles", []) != profiles:
+                raise Denied("Configuration changed while command was queued")
+            current = await async_dashboard_identity(hass, ha_context, profile_id, profiles)
+            if current != (policy, context) or entry.options.get("profiles", []) != profiles:
+                raise Denied("Authorization changed while command was queued")
+
         return await entry.runtime_data.async_reconcile(
             profile_id, now, periods, zone, policy=policy, context=context,
-            dashboard_selection=selection, schedule_identity=identity,
+            dashboard_selection=selection, schedule_identity=identity, before_job=revalidate, include_actions=True,
         )
     except Denied:
         _LOGGER.warning("Rejected dashboard medication command from HA user %s",

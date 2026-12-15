@@ -16,13 +16,17 @@ class Runtime:
         self._closed = False
         self._pending = None
 
-    async def async_reconcile(self, profile, now, periods, zone, **kwargs):
+    async def async_reconcile(self, profile, now, periods, zone, *, before_job=None, **kwargs):
         """Run blocking journal operations outside the event loop."""
         async with self._lock:
             if self._closed:
                 raise RuntimeError("Runtime is closed")
             if self._pending is not None:
                 await asyncio.shield(self._pending)
+            if before_job is not None:
+                await before_job()
+            if self._closed:
+                raise RuntimeError("Runtime is closed")
             job = partial(reconcile, self._root, profile, now, periods, zone, **kwargs)
             self._pending = self._hass.async_add_executor_job(job)
             try:

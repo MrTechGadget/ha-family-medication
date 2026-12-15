@@ -32,9 +32,8 @@ def validate_profile(data):
         raise ValueError("Invalid weekend periods")
     if weekend:
         combined = {**result["periods"], **weekend}
-        result["weekend_periods"] = validate_profile(
-            {"profile_id": profile, "periods": combined}
-        )["periods"]
+        checked = validate_profile({"profile_id": profile, "periods": combined})["periods"]
+        result["weekend_periods"] = {k: checked[k] for k in weekend}
     return result
 
 
@@ -42,7 +41,7 @@ def runtime_schedule(profile, zone, early_minutes=60):
     """Canonical schedule identity and two day-type times per enabled period."""
     validated = validate_profile(profile)
     weekday = validated["periods"]
-    weekend = validated.get("weekend_periods", weekday)
+    weekend = {**weekday, **validated.get("weekend_periods", {})}
     periods = {k: (time.fromisoformat(v), time.fromisoformat(weekend[k]))
                for k, v in weekday.items()}
     identity = json.dumps({
