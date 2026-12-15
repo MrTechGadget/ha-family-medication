@@ -14,7 +14,7 @@ HA Family Medication brings personal reminders, caregiver notifications and a sh
 
 The project is moving from the original blueprint and generated support bundle to a self-contained Home Assistant custom integration. The intended distribution channel is Home Assistant Marketplace, with HACS-compatible packaging. The existing blueprint preview is retained while the replacement is developed and validated.
 
-The native preview currently supports configuration for up to five fictional profiles, weekday/weekend schedules, mapped members and caregivers, durable state and schedule recovery, periodic reconciliation, and authenticated acknowledgment, undo, scoped profile discovery, status and recent history requests. It does not yet provide the replacement dashboard UI or mobile reminder delivery. No real medication deployment or Marketplace listing is approved.
+The native preview currently supports configuration for up to five fictional profiles, weekday/weekend schedules, mapped members and caregivers, durable state and schedule recovery, periodic reconciliation, and authenticated acknowledgment, undo, scoped profile discovery, status and recent history requests. A bundled replacement Lovelace card is under development; browser validation and mobile reminder delivery remain pending. No real medication deployment or Marketplace listing is approved.
 
 Follow the [native integration progress and testing guide](docs/custom-integration-migration.md). The installation guide, screenshots and import badge below describe the original blueprint preview, not the replacement integration.
 

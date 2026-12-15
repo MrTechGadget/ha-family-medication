@@ -2,7 +2,7 @@
 
 Synthetic-only native Home Assistant preview. The package includes native profile options, scoped member/caregiver identity mapping, validated Companion device targets, a durable state and schedule recovery engine, a 30-second refresh timer, authenticated acknowledgment/undo service and scoped dashboard profile discovery, status and recent history WebSocket APIs.
 
-The dashboard frontend, administrator mobile security alerts, personal/caregiver notifications, public schedule apply control, minimum Core compatibility and live HAOS validation remain outstanding. No live reminders or automatic legacy data migration are enabled.
+A bundled fictional Lovelace card is under development. It requires explicit dashboard resource/card setup; browser validation, administrator mobile security alerts, personal/caregiver notifications, public schedule apply control, minimum Core compatibility and live HAOS validation remain outstanding. No live reminders or automatic legacy data migration are enabled.
 
 See [native integration migration](../../docs/custom-integration-migration.md) and [native test guide](../../integration_tests/README.md) for implementation status, testing and release gates. Do not use this preview for real medication management.
 

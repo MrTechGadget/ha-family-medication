@@ -11,6 +11,7 @@ from homeassistant.exceptions import ConfigEntryError
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
 from .services import register_preview_service, unregister_preview_service
 from .runtime import Runtime
+from .frontend import async_register_frontend
 from .dashboard_status import websocket_dashboard_status, websocket_dashboard_profiles
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -27,10 +28,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryError("Unable to recover staged schedule; review preview configuration") from err
     entry.runtime_data = runtime
     try:
+        await async_register_frontend(hass)
         register_preview_service(hass, entry)
-    except RuntimeError as err:
+    except (RuntimeError, OSError, ValueError) as err:
         await runtime.async_close()
-        raise ConfigEntryError("Unable to register preview command") from err
+        raise ConfigEntryError("Unable to register preview frontend or command") from err
     entry.async_on_unload(lambda: unregister_preview_service(hass))
 
     websocket_api.async_register_command(hass, websocket_dashboard_status)

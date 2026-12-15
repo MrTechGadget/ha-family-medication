@@ -13,7 +13,8 @@
 - [x] Configure profiles and schedules through native options (PR #54).
 - [x] Implement scoped command authorization, durable schedule staging/recovery and generic Repairs alerts (PR #55).
 - [x] Implement synthetic initialization, periodic reconciliation and authenticated dashboard status API (PR #56, tested checkpoint; not yet merged).
-- [ ] Verify scoped profile discovery and redacted history API added in PR #56; complete dashboard frontend.
+- [x] Verify scoped profile discovery and redacted history API (124 native tests passed).
+- [ ] Verify bundled Lovelace card, registration, browser rendering, mobile layout and screenshots.
 - [ ] Deliver administrator mobile security alerts and actionable personal/caregiver reminders with failure handling.
 - [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
 - [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.

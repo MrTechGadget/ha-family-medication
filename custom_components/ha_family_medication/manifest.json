@@ -11,5 +11,9 @@
   "issue_tracker": "https://github.com/MrTechGadget/ha-family-medication/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.0-dev.0"
+  "version": "0.1.0-dev.0",
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ]
 }

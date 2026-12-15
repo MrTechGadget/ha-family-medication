@@ -20,11 +20,11 @@ This revises the blueprint-specific implementation choices in D11, D12, D22 and 
 | State and history | Ported engine, durable journal and local archive, server-owned initial checkpoint, recovery of known schedules only |
 | Schedule changes | Explicit staging and internal cutover, automatic recovery of already-committed promotions; no public apply control yet |
 | Reconciliation | Native 30-second timer, single running batch, failure isolation, cancellation and drain on unload |
-| Dashboard | Authenticated profile discovery, daily status, redacted recent history and acknowledgment/undo API, scoped to member or caregiver; no new frontend or globally visible medication entities |
+| Dashboard | Authenticated profile discovery, daily status, redacted recent history and acknowledgment/undo API, scoped to member or caregiver; bundled Lovelace card under development; no globally visible medication entities |
 | Security alerts | Generic persistent Repairs issue and actor ID in HA logs; administrator mobile delivery pending |
-| Validation | 122 native tests passed on commit `56b6595` using Core 2026.12.2; standard CI and dependency audit also passed |
+| Validation | 124 native tests passed on commit `b0a22ad` using Core 2026.12.2; standard CI and dependency audit also passed |
 
-The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. Fourteen warnings at this checkpoint originated in Home Assistant/aiohttp and backoff.
+The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. The checkpoint reported 16 warnings; upstream warning review remains part of CI verification.
 
 ### Testing the native preview
 
@@ -32,7 +32,19 @@ Use a disposable Home Assistant development environment and fictional profiles o
 
 In an isolated developer installation of the integration, use Settings > Devices & services to add Family Medication, accept fictional-data consent, and open its options to add fictional profile IDs and schedules, assign distinct test HA accounts, configure caregiver relationships and select registered test notification devices owned by the mapped account. The first 30-second refresh establishes the trusted checkpoint. Earlier unknown occurrences are not fabricated. Notification target selection does not send a notification.
 
-The scoped WebSocket command `ha_family_medication/dashboard_status` accepts a profile ID, derives identity from the authenticated HA connection and returns the sanitized daily view and eligible dashboard selections. It rechecks authorization before queued reconciliation and before returning the result. It does not initialize a profile or return raw archive records. It includes up to ten relevant history rows for the requested profile (period, action, scheduled/recorded timestamps and source; no actor IDs). The `ha_family_medication/dashboard_profiles` command returns only the opaque profile IDs accessible to the authenticated account; active unmapped users receive an empty list. The service `ha_family_medication.preview_dashboard_command` accepts the corresponding profile ID, period, action (acknowledge or undo), due timestamp and generation; it uses server time and authenticated context. Stale or unauthorized selections are rejected. These are development APIs, not a finished family dashboard.
+The scoped WebSocket command `ha_family_medication/dashboard_status` accepts a profile ID, derives identity from the authenticated HA connection and returns the sanitized daily view and eligible dashboard selections. It rechecks authorization before queued reconciliation and before returning the result. It does not initialize a profile or return raw archive records. It includes up to ten relevant history rows for the requested profile (period, action, scheduled/recorded timestamps and source; no actor IDs). The `ha_family_medication/dashboard_profiles` command returns only the opaque profile IDs accessible to the authenticated account; active unmapped users receive an empty list. The service `ha_family_medication.preview_dashboard_command` accepts the corresponding profile ID, period, action (acknowledge or undo), due timestamp and generation; it uses server time and authenticated context. Stale or unauthorized selections are rejected. These APIs support the bundled development dashboard card.
+
+### Fictional dashboard card
+
+The integration serves a single static JavaScript file, not runtime data. In a disposable HA instance, enable Advanced Mode for the administrator if needed, open Settings > Dashboards > Resources, and add `/ha_family_medication/family-medication-card.js` as a JavaScript module. Add a manual card to a test dashboard:
+
+```yaml
+type: custom:ha-family-medication-card
+```
+
+No dashboard or resource is automatically modified. The card uses the current HA connection, discovers only authorized profiles, displays daily status and up to ten recent history rows, and submits explicit acknowledge/undo selections through the authenticated service. It clears old content during refresh and on detected account/connection change, and rejects expired status selections. Unavailable status is not acknowledgment. Browser clocks must be sufficiently synchronized to validate the 90-second lease.
+
+The module is served without private data and remains registered until HA restarts; the APIs fail closed after integration unload. Remove the dashboard card/resource when removing the integration. Actual browser rendering, Home Assistant frontend behavior, mobile layout and screenshots still require validation. The automated JS tests use a minimal DOM fixture, not a real browser.
 
 After unload, the command service is removed and the WebSocket endpoint returns unavailable. Timer callbacks are tested directly; live wall-clock timing and shutdown behavior remain unverified. Existing blueprint data is not automatically imported. Schedule recovery handles a lost options save for the immediately preceding committed schedule, not arbitrary multi-cutover rollback or lost profile configuration.
 
