@@ -111,6 +111,8 @@ class Runtime:
             # Transport callers may request a fresh server clock after queueing.
             if now is None:
                 now = utcnow()
+            if after_job is not None:
+                kwargs['track_cleanup'] = True
             if location_profile is not None:
                 destinations, present = location_inputs(self._hass, location_profile)
                 prefs = preferences(location_profile)
@@ -239,13 +241,16 @@ class Runtime:
                           claim_reminder=claim, escalation_delays=escalation_delays,
                           reminder_minutes=prefs['repeat_minutes'], destinations=destinations,
                           present_zones=present, location_minutes=prefs['location_minutes'],
-                          early_minutes=prefs['early_minutes'], undo_minutes=prefs['undo_minutes'])
+                          early_minutes=prefs['early_minutes'], undo_minutes=prefs['undo_minutes'],
+                          track_cleanup=dispatch, claim_cleanup=dispatch)
             self._pending = self._hass.async_add_executor_job(job)
             try:
                 result = await asyncio.shield(self._pending)
             finally:
                 if self._pending.done():
                     self._pending = None
+            if dispatch and result['notification_clears']:
+                await self._async_clear_expired(entry, profiles, profile_id, periods, zone, result)
             if dispatch and result["escalation"]:
                 escalation = result["escalation"]
                 await self._async_send_claim(
@@ -259,9 +264,28 @@ class Runtime:
                         location_labels=zone_labels(self._hass, destinations)))
             return result
 
+    async def _async_clear_expired(self, entry, profiles, profile_id, periods, zone, result):
+        """Clear expired occurrence tags only, before any replacement send."""
+        policy = profile_policies(profiles)[profile_id]
+        for item in result["notification_clears"]:
+            kind, principal = item["kind"], item["principal"]
+            if kind == "correction":
+                if principal in policy.members:
+                    audience = "member"
+                elif principal in policy.caregivers:
+                    audience = "caregivers"
+                else:
+                    continue
+            else:
+                audience = "member" if kind == "reminder" else "caregivers"
+            await self._async_send_claim(
+                entry, profiles, profile_id, periods, zone, result,
+                item["command"], audience, clear_payload(kind, item["command"]),
+                recipient_principal=principal, expired_clear=True)
+
     async def _async_send_claim(self, entry, profiles, profile_id, periods, zone, result,
                                 command, audience, payload, *, allow_early=False,
-                                recipient_principal=None, expires_at=None):
+                                recipient_principal=None, expires_at=None, expired_clear=False):
         """Submit a committed effect while holding the runtime lock.
 
         Bound time spent in transport so queued acknowledgments are not blocked
@@ -271,9 +295,9 @@ class Runtime:
         day = due.astimezone(zone).date()
         later = [instant(t) for d in (day, day + timedelta(days=1))
                  for _, t in schedule(d, periods, zone) if instant(t) > due]
-        if not later:
+        if not later and not expired_clear:
             return
-        next_due = min(later)
+        next_due = min(later) if later else due
         # Undo can concern an early acknowledgment even after the early window
         # was shortened. The committed undo deadline still governs eligibility.
         earliest = due - timedelta(minutes=240) if allow_early else due
@@ -286,7 +310,7 @@ class Runtime:
                     and entry.options.get("profiles", []) == profiles
                     and self._hass.config.time_zone == zone.key
                     and fresh(result["view"], profile_id, clock)
-                    and earliest <= instant(clock) < next_due
+                    and (expired_clear or earliest <= instant(clock) < next_due)
                     and (expires_at is None or instant(clock) < expires_at))
 
         if not still_current():

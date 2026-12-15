@@ -17,3 +17,5 @@ The internal actionable routing adapter cross-checks native Companion registrati
 Per-profile Notification preferences now configure repeat cadence, escalation enablement and per-period delays, critical alerts, skip and overdue-resolution follow-up; existing profiles inherit approved defaults. This does not change schedule identity.
 
 Optional native location deferral uses a uniquely linked HA Person and selected zone entities, with a configurable 120-minute default fallback. No GPS coordinates are read or stored by the integration.
+
+A bounded private notification cleanup ledger is now used for rollover and undo-expiry clearing. Cleanup is best effort and limited to currently authorized configured devices; physical delivery remains unverified.

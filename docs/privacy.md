@@ -31,3 +31,5 @@ The internal actionable transport keeps the native webhook identifier within the
 The private profile projection may contain a bounded current-generation reminder attempt marker (occurrence, generation and attempted timestamp). It is never exposed in dashboard status. It is not evidence of receipt and is removed when that generation is no longer due.
 
 Optional fictional location deferral reads native Person account mapping and zone membership only, not coordinates. Configured zone identifiers and the selected destination are stored in private configuration/state; location action identifiers and zone friendly names may be visible in notifications. No separate tracking or location history is introduced. Presence is reported by Home Assistant and is not independently verified.
+
+The private cleanup ledger tracks at most 32 attempted occurrence tags per profile, including the original acknowledging account for phone correction notices. These records are not delivery receipts and are excluded from public status/history responses. Cleanup routes only to currently configured and authorized accounts; removed targets are not contacted.

@@ -12,6 +12,7 @@ from .sensor_projection import public_view
 from .freshness import envelope
 from .command_policy import consume, Denied, action_id, SNOOZE_ACTIONS, generation
 from .reminder_cadence import next_attempt
+from .notification_cleanup import advance_cleanup
 
 
 def project(engine, profile, now):
@@ -58,7 +59,7 @@ def daily_view(view, engine, profile, now, periods, zone):
     return dict(view, periods=current, local_date=day.isoformat(), previous_active=older)
 
 
-def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None, migrate_schedule=False, initial_max_gap=None, claim_reminder=False, reminder_minutes=15):
+def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_minutes=60, schedule_identity=None, max_gap=None, command=None, policy=None, context=None, undo_minutes=15, include_actions=False, destinations=(), present_zones=(), location_minutes=120, escalation_delays=None, resolution_enabled=False, skip_notice_enabled=False, dashboard_selection=None, migrate_schedule=False, initial_max_gap=None, claim_reminder=False, reminder_minutes=15, track_cleanup=False, claim_cleanup=False):
     """Recover known schedule only. Caller guarantees unchanged historical schedule.
 
     Retain histories of active occurrences in a private engine field embedded
@@ -71,7 +72,9 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
         raise ValueError('Invalid acknowledgment windows')
     if type(claim_reminder) is not bool or type(reminder_minutes) is not int or not 0 <= reminder_minutes <= 1440:
         raise ValueError('Invalid reminder cadence')
-    if claim_reminder and (command is not None or dashboard_selection is not None or migrate_schedule):
+    if type(track_cleanup) is not bool or type(claim_cleanup) is not bool or (claim_cleanup and not track_cleanup):
+        raise ValueError('Invalid cleanup policy')
+    if (claim_reminder or claim_cleanup) and (command is not None or dashboard_selection is not None or migrate_schedule):
         raise ValueError('Reminder claims require a standalone refresh')
     store = ProfileStore(root, profile)
     with store._locked():
@@ -211,6 +214,13 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             claim=claim_reminder, minutes=reminder_minutes)
         if marker is not None:
             projection['reminder_attempt'] = marker
+        cleanup, clears = advance_cleanup(
+            current['projection'].get('notification_cleanup', []), engine, profile, now,
+            track=track_cleanup, claim=claim_cleanup, accepted=accepted, command=command,
+            context=context, correction=correction, escalation=escalation, resolution=resolution,
+            skipped=skipped, reminder_claimed=reminder_claimed, undo_minutes=undo_minutes)
+        if cleanup:
+            projection['notification_cleanup'] = cleanup
         if schedule_identity is not None:
             projection['schedule_identity'] = schedule_identity
         # Record the exact preceding schedule in the same durable transaction.
@@ -251,7 +261,7 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 dashboard_actions.setdefault(period, []).append(choice)
         # Generate action identifiers from durable occurrence state, not sensor data.
         # Keep them separate from the public sensor view.
-        if command is None and not include_actions and not escalation_delays and not claim_reminder:
+        if command is None and not include_actions and not escalation_delays and not claim_reminder and not claim_cleanup:
             return view
         try:
             history = recent(store.archive, profile, now)
@@ -278,4 +288,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'reminder_claimed': reminder_claimed, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None, 'undo_recipient': undo_recipient if accepted else None}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'reminder_claimed': reminder_claimed, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None, 'undo_recipient': undo_recipient if accepted else None, 'notification_clears': clears}

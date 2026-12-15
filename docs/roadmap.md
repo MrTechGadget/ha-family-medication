@@ -27,7 +27,8 @@
 - [x] Verify exact-occurrence personal clears and actor-scoped phone correction/undo (176 native tests passed).
 - [x] Verify per-profile notification preferences and defaults (190 native tests passed).
 - [x] Verify native person/zone location deferral and fallback (194 native tests passed).
-- [ ] Verify configurable early acknowledgment and undo windows, including queued command expiration.
+- [x] Verify configurable early acknowledgment and undo windows, including queued command expiration (201 native tests passed).
+- [ ] Verify durable rollover and correction-expiry notification cleanup.
 - [ ] Implement verified actionable recipient routing, durable reminder cadence, caregiver escalation delivery, location handling and failure recovery.
 - [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
 - [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.

@@ -682,3 +682,87 @@ async def test_dashboard_queued_undo_checks_clock_after_lock(hass, household, ha
         result = await task
         assert result["accepted"] is False
         assert result["view"]["periods"]["morning"]["status"] == "taken"
+
+
+async def test_rollover_clears_old_member_and_caregiver_tags_after_read_and_reload(hass, household):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        member = transport.async_send_message.await_args.kwargs["data"]["tag"]
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        caregiver = next(c.kwargs["data"]["tag"] for c in transport.async_send_message.await_args_list
+                         if c.kwargs.get("title") == "Synthetic caregiver test")
+    with patch(module + ".utcnow", return_value=now.replace(hour=20)):
+        read = await runtime.async_refresh_profile(entry, "child")
+        assert not read["notification_clears"]
+        assert not clear_calls(transport)
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        runtime = entry.runtime_data
+        result = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert result["reminder_claimed"]
+        assert len(result["notification_clears"]) == 2
+        assert clear_calls(transport) == [
+            {"message": "clear_notification", "data": {"tag": member},
+             "target": ["fictional-registration-child"]},
+            {"message": "clear_notification", "data": {"tag": caregiver},
+             "target": ["fictional-registration-parent"]},
+        ] or clear_calls(transport) == [
+            {"message": "clear_notification", "data": {"tag": caregiver},
+             "target": ["fictional-registration-parent"]},
+            {"message": "clear_notification", "data": {"tag": member},
+             "target": ["fictional-registration-child"]},
+        ]
+        assert transport.async_send_message.await_args.kwargs["title"] == "Synthetic medication test"
+        assert transport.async_send_message.await_args.kwargs["data"]["tag"] != member
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert len(clear_calls(transport)) == 2
+
+
+async def test_undo_expiry_clears_only_original_actor(hass, household, hass_read_only_user):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        hass.bus.async_fire(EVENT_ACTION, {"action": first["reminder"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        correction = next(c.kwargs for c in transport.async_send_message.await_args_list
+                          if c.kwargs.get("title") == "Synthetic acknowledgment recorded")
+        assert len(clear_calls(transport)) == 1
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=14)):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert len(clear_calls(transport)) == 1
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=16)):
+        await runtime.async_refresh_profile(entry, "child")
+        assert len(clear_calls(transport)) == 1
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert clear_calls(transport)[-1] == {
+            "message": "clear_notification", "data": {"tag": correction["data"]["tag"]},
+            "target": ["fictional-registration-child"]}
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert len(clear_calls(transport)) == 2
+
+
+async def test_expired_correction_does_not_clear_revoked_actor_device(hass, household, hass_read_only_user):
+    entry, profiles, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        hass.bus.async_fire(EVENT_ACTION, {"action": first["reminder"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+    child = {k: v for k, v in profiles[1].items() if k not in ("ha_user_id", "notification_target")}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [profiles[0], child]})
+    with patch(module + ".utcnow", return_value=now + timedelta(minutes=16)):
+        result = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert len(result["notification_clears"]) == 1
+        assert len(clear_calls(transport)) == 1
+        assert not (await runtime.async_refresh_profile(entry, "child", dispatch=True))["notification_clears"]

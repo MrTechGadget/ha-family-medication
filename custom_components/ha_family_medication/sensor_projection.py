@@ -41,7 +41,7 @@ def public_view(snapshot):
         slots = {}
     else:
         fields = set(projection)
-        if not {'checkpoint', 'slots'} <= fields or not fields <= {'checkpoint', 'slots', 'engine', 'schedule_identity', 'schedule_previous_identity', 'receipts', 'reminder_attempt'} or (fields - {'checkpoint', 'slots'} and 'engine' not in fields):
+        if not {'checkpoint', 'slots'} <= fields or not fields <= {'checkpoint', 'slots', 'engine', 'schedule_identity', 'schedule_previous_identity', 'receipts', 'reminder_attempt', 'notification_cleanup'} or (fields - {'checkpoint', 'slots'} and 'engine' not in fields):
             raise ValueError('Invalid projection fields')
         timestamp(projection['checkpoint'])
         if 'engine' in projection and not isinstance(projection['engine'], str):
@@ -60,6 +60,9 @@ def public_view(snapshot):
             # Local import avoids coupling the pure projection to command policy at import time.
             from .reminder_cadence import validate_attempt
             validate_attempt(projection['reminder_attempt'], profile)
+        if 'notification_cleanup' in projection:
+            from .notification_cleanup import validate_cleanup
+            validate_cleanup(projection['notification_cleanup'], profile)
         slots = projection['slots']
         if not isinstance(slots, dict) or not set(slots) <= set(PERIODS):
             raise ValueError('Invalid slots')
