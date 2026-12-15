@@ -84,6 +84,9 @@ class Runtime:
                 await before_job()
             if self._closed:
                 raise RuntimeError("Runtime is closed")
+            # Transport callers may request a fresh server clock after queueing.
+            if now is None:
+                now = utcnow()
             job = partial(reconcile, self._root, profile, now, periods, zone, **kwargs)
             self._pending = self._hass.async_add_executor_job(job)
             try:

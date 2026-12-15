@@ -12,6 +12,7 @@ from .const import CONF_SYNTHETIC_ONLY, DOMAIN
 from .services import register_preview_service, unregister_preview_service
 from .runtime import Runtime
 from .frontend import async_register_frontend
+from .mobile_actions import register_mobile_actions
 from .security_alerts import DISPATCHER_KEY, SecurityAlertDispatcher
 from .dashboard_status import websocket_dashboard_status, websocket_dashboard_profiles
 
@@ -40,6 +41,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     websocket_api.async_register_command(hass, websocket_dashboard_profiles)
     runtime.async_start_refresh(entry)
     hass.data[DISPATCHER_KEY] = SecurityAlertDispatcher(hass, entry)
+    entry.async_on_unload(register_mobile_actions(hass, entry))
     return True
 
 
