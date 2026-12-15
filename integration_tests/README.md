@@ -11,6 +11,10 @@ python -m pytest -c integration_tests/pytest.ini integration_tests
 
 The initial test target is 2026.12.2; minimum Core compatibility (2026.10.4) remains unverified for the new package. The scaffold has no medication functionality and must not be installed for real reminders. The test suite exercises consent, duplicate setup, reload, unload and fail-closed setup. Native CI is implemented; official Marketplace validations remain subsequent gates; do not infer passing tests from the presence of this directory.
 
+## Migrated regression coverage
+
+The native suite runs the state engine, coordinator, recovery, command policy, profile storage, journal, archive, sensor projection, freshness and calendar/DST tests against the integration's packaged implementations. Legacy-only shell transport, YAML templates, archive bridge and staging tests remain in standard CI. Their behavior must be covered by native equivalents where applicable before release; do not count legacy transport tests as native command-path coverage.
+
 ## Temporary JSON dependency audit exception
 
 Home Assistant 2026.12.2 installs orjson 3.13.0 alongside meteorjson 3.13.0 and meteorjson-orjson 0.1.0. Upstream retains orjson metadata for dependency compatibility while redirecting normal imports to the patched fork. See [HA 2026.12.2 release notes](https://www.home-assistant.io/blog/2026/12/02/release-202612/#2026122---december-10) and [Trail of Bits meteorjson](https://github.com/trailofbits/meteorjson).
