@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Family Medication integration lifecycle (inactive synthetic preview)."""
 
+from zoneinfo import ZoneInfo
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
@@ -13,9 +15,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Attach an inactive runtime after explicit synthetic-preview consent."""
     if entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
         raise ConfigEntryError("Only fictional-data preview setup is supported")
-    entry.runtime_data = Runtime(
+    runtime = Runtime(
         hass, hass.config.path(".storage", DOMAIN + "_preview", entry.entry_id)
     )
+    try:
+        await runtime.async_recover_schedule_promotions(entry, ZoneInfo(hass.config.time_zone))
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError) as err:
+        await runtime.async_close()
+        raise ConfigEntryError("Unable to recover staged schedule; review preview configuration") from err
+    entry.runtime_data = runtime
     return True
 
 

@@ -5,7 +5,20 @@ from functools import partial
 
 from .runtime_coordinator import reconcile
 from .profile_store import ProfileStore
-from .profile_config import runtime_schedule
+from .profile_config import runtime_schedule, validate_profile
+from pathlib import Path
+
+
+def staged_replacement(profile):
+    pending = profile["pending_schedule"]
+    if not isinstance(pending, dict) or set(pending) - {"profile_id", "periods", "weekend_periods"}:
+        raise ValueError("Invalid staged schedule")
+    replacement = {k: v for k, v in profile.items()
+                   if k not in ("periods", "weekend_periods", "pending_schedule")}
+    replacement.update(validate_profile(pending))
+    if replacement["profile_id"] != profile["profile_id"]:
+        raise ValueError("Staged profile mismatch")
+    return replacement
 
 
 class Runtime:
@@ -48,11 +61,7 @@ class Runtime:
             profile = next((p for p in profiles if p["profile_id"] == profile_id), None)
             if profile is None or "pending_schedule" not in profile:
                 raise ValueError("No staged schedule")
-            replacement = {k: v for k, v in profile.items()
-                           if k not in ("periods", "weekend_periods", "pending_schedule")}
-            replacement.update(profile["pending_schedule"])
-            if replacement["profile_id"] != profile_id:
-                raise ValueError("Staged profile mismatch")
+            replacement = staged_replacement(profile)
             _, old_identity = runtime_schedule(profile, zone)
             periods, new_identity = runtime_schedule(replacement, zone)
             if old_identity == new_identity:
@@ -82,6 +91,46 @@ class Runtime:
                     replacement if p["profile_id"] == profile_id else p for p in profiles
                 ]})
             return replacement
+
+    async def async_recover_schedule_promotions(self, entry, zone):
+        """Promote only already-durable replacements; never initiate a cutover."""
+        async with self._lock:
+            if self._closed or entry.data.get("synthetic_only") is not True:
+                raise RuntimeError("Inactive preview required")
+            if self._pending is not None:
+                await asyncio.shield(self._pending)
+            profiles = entry.options.get("profiles", [])
+            if not any("pending_schedule" in p for p in profiles):
+                return
+            def recover():
+                promoted = []
+                for profile in profiles:
+                    if "pending_schedule" not in profile:
+                        promoted.append(profile)
+                        continue
+                    replacement = staged_replacement(profile)
+                    _, old_identity = runtime_schedule(profile, zone)
+                    _, new_identity = runtime_schedule(replacement, zone)
+                    if old_identity == new_identity:
+                        raise ValueError("Invalid staged identity")
+                    snapshot = ProfileStore(Path(self._root), profile["profile_id"]).read()
+                    identity = snapshot["projection"].get("schedule_identity")
+                    if not snapshot["revision"] or identity not in (old_identity, new_identity):
+                        raise ValueError("Unknown durable schedule")
+                    promoted.append(replacement if identity == new_identity else profile)
+                return promoted
+
+            self._pending = self._hass.async_add_executor_job(recover)
+            try:
+                promoted = await asyncio.shield(self._pending)
+            finally:
+                if self._pending.done():
+                    self._pending = None
+            if self._closed or entry.options.get("profiles", []) != profiles:
+                raise RuntimeError("Configuration changed during recovery")
+            if promoted != profiles:
+                self._hass.config_entries.async_update_entry(
+                    entry, options={**entry.options, "profiles": promoted})
 
     async def async_close(self):
         """Reject new work and wait for any in-flight durable transaction."""

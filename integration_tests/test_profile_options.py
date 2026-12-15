@@ -180,7 +180,32 @@ async def test_stage_schedule_and_apply_internal_cutover(hass):
             await runtime.async_apply_staged_schedule(entry, "p1", now, zone)
     assert "pending_schedule" in entry.options["profiles"][0]
     assert await hass.config_entries.async_reload(entry.entry_id)
-    replacement = await entry.runtime_data.async_apply_staged_schedule(entry, "p1", now, zone)
+    replacement = entry.options["profiles"][0]
     assert replacement["periods"]["morning"] == "08:00"
     assert "pending_schedule" not in entry.options["profiles"][0]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_reload_does_not_apply_uncommitted_staged_schedule(hass):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from custom_components.ha_family_medication.profile_config import runtime_schedule
+
+    profile = {"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 9, tzinfo=zone)
+    periods, identity = runtime_schedule(profile, zone)
+    before = await entry.runtime_data.async_reconcile(
+        "p1", now, periods, zone, trusted_start=now-timedelta(hours=3),
+        schedule_identity=identity)
+    staged = {**profile, "pending_schedule": {"profile_id": "p1",
+              "periods": {"morning": "08:00", "evening": "20:00"}}}
+    hass.config_entries.async_update_entry(entry, options={"profiles": [staged]})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.options["profiles"] == [staged]
+    assert await entry.runtime_data.async_reconcile("p1", now, periods, zone,
+                                                     schedule_identity=identity) == before
     assert await hass.config_entries.async_unload(entry.entry_id)
