@@ -11,3 +11,5 @@ Source license: [GPL-3.0-or-later](../../LICENSES/GPL-3.0-or-later.txt).
 Documentation license: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt).
 
 Pure Companion payload construction is present for fictional reminders and caregiver updates; actionable delivery routing and durable cadence remain unconnected.
+
+The internal actionable routing adapter cross-checks native Companion registration mappings without exposing webhook credentials via service calls. It is version-sensitive and not yet wired into the lifecycle.

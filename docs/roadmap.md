@@ -12,12 +12,13 @@
 - [x] Package native runtime and establish synthetic config-entry lifecycle and CI (PR #53).
 - [x] Configure profiles and schedules through native options (PR #54).
 - [x] Implement scoped command authorization, durable schedule staging/recovery and generic Repairs alerts (PR #55).
-- [x] Implement synthetic initialization, periodic reconciliation and authenticated dashboard status API (PR #56, tested checkpoint; not yet merged).
+- [x] Implement synthetic initialization, periodic reconciliation and authenticated dashboard status API (PR #56, merged).
 - [x] Verify scoped profile discovery and redacted history API (124 native tests passed).
 - [ ] Verify bundled Lovelace card, registration, browser rendering, mobile layout and screenshots.
 - [ ] Verify bounded administrator mobile security alerts in CI and physical delivery.
 - [x] Verify fictional mobile action authorization and replay tests (136 native tests passed).
-- [ ] Verify pure Companion payload construction and stable replacement/clear tags.
+- [x] Verify pure Companion payload construction and stable replacement/clear tags (142 native tests passed; PR #56 merged).
+- [ ] Verify internal actionable routing against the pinned HA runtime and real Companion devices.
 - [ ] Implement verified actionable recipient routing, durable reminder cadence, caregiver escalation delivery, location handling and failure recovery.
 - [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
 - [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.

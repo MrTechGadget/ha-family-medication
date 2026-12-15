@@ -1,6 +1,6 @@
 # Custom integration migration
 
-Status: development only; migration authorized 2026-12-14. The native foundation is merged through PR #55. PR #56 develops the reminder lifecycle and status API. Preserve the existing blueprint preview on main until the replacement passes its release gates. No real medication use is approved.
+Status: development only; migration authorized 2026-12-14. The native foundation, reminder lifecycle, dashboard and notification payload preparation are merged through PR #56. Actionable routing is the next development milestone. Preserve the existing blueprint preview on main until the replacement passes its release gates. No real medication use is approved.
 
 ## Objective
 
@@ -22,7 +22,7 @@ This revises the blueprint-specific implementation choices in D11, D12, D22 and 
 | Reconciliation | Native 30-second timer, single running batch, failure isolation, cancellation and drain on unload |
 | Dashboard | Authenticated profile discovery, daily status, redacted recent history and acknowledgment/undo API, scoped to member or caregiver; bundled Lovelace card under development; no globally visible medication entities |
 | Security alerts | Generic persistent Repairs issue, actor ID in HA logs and bounded administrator Companion security push; physical delivery unverified |
-| Validation | 136 native tests passed on commit `d082c11` using Core 2026.12.2; standard CI and dependency audit also passed |
+| Validation | 142 native tests passed on PR #56 head `02d3bc9` (merged as `542c836`) using Core 2026.12.2; standard CI and dependency audit also passed |
 
 The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. The checkpoint reported 50 pytest warnings from Home Assistant/aiohttp and backoff; JavaScript tests and the documentation build also passed.
 
@@ -44,7 +44,7 @@ HA Core 2026.12.2 associates the Companion webhook event context with the regist
 
 The pure payload builder prepares generic fictional reminders, caregiver confirmation, resolution/skip updates, undo corrections and occurrence-stable replacement/clear tags. Critical alerts default to enabled for reminders and escalation; correction and resolution are ordinary alerts. No names, medication labels or profile identifiers are included in visible title/message text or tags. Action identifiers still carry the opaque profile ID, scheduled occurrence and generation, so payload data is not anonymous.
 
-This increment does not connect payloads to the timer or send them. Core's mobile_app notify entity currently supports message/title but not Companion action data. The legacy actionable service requires a verified device-to-service mapping; do not infer destinations from device display names or place webhook credentials in service calls. Safe routing, durable dispatch cadence, failure/restart semantics and device validation are still required before activation.
+This increment does not connect payloads to the timer or send them. Core's mobile_app notify entity currently supports message/title but not Companion action data. The new internal adapter cross-checks the native mobile_app registry, loaded registration, account ownership and existing explicit notify target. It calls the existing Companion notification object with a single private target rather than putting webhook credentials into public service-call events. This uses version-sensitive internal Core data structures; compatibility and actual delivery must be tested. No public send service is registered. The native legacy transport can log some delivery errors without raising them, so submitted is not confirmed delivery. The adapter is not connected to the runtime. Durable dispatch cadence, failure/restart semantics and physical device validation remain required before activation.
 
 ### Fictional dashboard card
 

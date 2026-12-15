@@ -25,3 +25,5 @@ Detected identity denials currently create a generic persistent Repairs issue an
 Before release, test default payloads, log redaction, backup restore and unauthorized access. No claim of regulatory compliance or verified ingestion is made.
 
 Documentation: [CC-BY-SA-4.0](../LICENSES/CC-BY-SA-4.0.txt).
+
+The internal actionable transport keeps the native webhook identifier within the existing Companion notification object rather than passing it through HA service-call events. It has no public send endpoint. Current account and device ownership are checked before submission, but already-submitted notifications cannot be recalled. This adapter is not connected to scheduled delivery.
