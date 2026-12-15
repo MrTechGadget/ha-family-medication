@@ -38,7 +38,10 @@
           "profile_id": "Fictional profile ID",
           "morning": "Morning time",
           "afternoon": "Optional afternoon time",
-          "evening": "Evening time"
+          "evening": "Evening time",
+          "weekend_morning": "Weekend morning (blank uses weekday)",
+          "weekend_afternoon": "Weekend afternoon (blank uses weekday)",
+          "weekend_evening": "Weekend evening (blank uses weekday)"
         }
       },
       "edit": {
@@ -52,7 +55,10 @@
         "data": {
           "morning": "Morning time",
           "afternoon": "Optional afternoon time (blank to disable)",
-          "evening": "Evening time"
+          "evening": "Evening time",
+          "weekend_morning": "Weekend morning (blank uses weekday)",
+          "weekend_afternoon": "Weekend afternoon (blank uses weekday)",
+          "weekend_evening": "Weekend evening (blank uses weekday)"
         }
       },
       "remove": {
@@ -110,7 +116,8 @@
       "confirmation_required": "Confirm removal to continue.",
       "invalid_caregivers": "Select distinct existing profiles other than this profile.",
       "invalid_notification_target": "Select mobile app devices only.",
-      "invalid_identity": "Select an active, unassigned Home Assistant user."
+      "invalid_identity": "Select an active, unassigned Home Assistant user.",
+      "retired_profile": "This identifier was retired and cannot be reused."
     },
     "abort": {
       "synthetic_only_required": "Fictional-data preview consent is required.",

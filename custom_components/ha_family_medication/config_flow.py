@@ -13,6 +13,19 @@ from .profile_config import validate_profile
 from homeassistant.helpers import selector
 
 CONF_PROFILES = "profiles"
+CONF_RETIRED = "retired_profile_ids"
+PERIODS = ("morning", "afternoon", "evening")
+
+
+def _schedule_input(user_input):
+    periods = {k: user_input[k] for k in PERIODS if user_input.get(k)}
+    weekend = {k: user_input["weekend_" + k] for k in PERIODS if user_input.get("weekend_" + k)}
+    return {"periods": periods, "weekend_periods": weekend}
+
+
+def _weekend_fields(existing=None):
+    existing = existing or {}
+    return {vol.Optional("weekend_" + k, default=existing.get(k, "")): str for k in PERIODS}
 
 
 class FamilyMedicationConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -64,10 +77,11 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
-                periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
-                profile = validate_profile({"profile_id": user_input["profile_id"], "periods": periods})
+                profile = validate_profile({"profile_id": user_input["profile_id"], **_schedule_input(user_input)})
                 if any(p["profile_id"] == profile["profile_id"] for p in profiles):
                     errors["base"] = "duplicate_profile"
+                elif profile["profile_id"] in self.config_entry.options.get(CONF_RETIRED, []):
+                    errors["base"] = "retired_profile"
                 elif len(profiles) >= 5:
                     errors["base"] = "profile_limit"
                 else:
@@ -83,6 +97,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
                 vol.Required("morning", default="07:00"): str,
                 vol.Optional("afternoon"): str,
                 vol.Required("evening", default="20:00"): str,
+                **_weekend_fields(),
             }),
             errors=errors,
         )
@@ -113,8 +128,9 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             try:
-                periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
-                updated = {**existing, **validate_profile({"profile_id": self._selected, "periods": periods})}
+                updated = dict(existing)
+                updated.pop("weekend_periods", None)
+                updated.update(validate_profile({"profile_id": self._selected, **_schedule_input(user_input)}))
                 return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
             except (ValueError, TypeError, KeyError):
                 errors["base"] = "invalid_profile"
@@ -123,6 +139,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             vol.Required("morning", default=periods["morning"]): str,
             vol.Optional("afternoon", default=periods.get("afternoon", "")): str,
             vol.Required("evening", default=periods["evening"]): str,
+            **_weekend_fields(existing.get("weekend_periods")),
         }))
 
     async def async_step_remove(self, user_input=None):
@@ -138,7 +155,9 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
                     if "caregiver_profiles" in p:
                         p = {**p, "caregiver_profiles": [x for x in p["caregiver_profiles"] if x != removed]}
                     remaining.append(p)
-                return self._save(remaining)
+                retired = sorted(set(self.config_entry.options.get(CONF_RETIRED, [])) | {removed})
+                return self.async_create_entry(title="", data={**self.config_entry.options,
+                    CONF_PROFILES: remaining, CONF_RETIRED: retired})
             errors["base"] = "confirmation_required"
         return self.async_show_form(step_id="remove", errors=errors, data_schema=vol.Schema({
             vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles]),

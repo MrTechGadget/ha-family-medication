@@ -5,6 +5,7 @@ import logging
 from .command_policy import Denied
 from .const import CONF_SYNTHETIC_ONLY
 from .identity import async_dashboard_identity
+from .profile_config import runtime_schedule
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -17,11 +18,10 @@ async def async_dashboard_command(hass, entry, ha_context, profile_id, selection
         profiles = entry.options.get("profiles", [])
         policy, context = await async_dashboard_identity(hass, ha_context, profile_id, profiles)
         profile = next(p for p in profiles if p["profile_id"] == profile_id)
-        from datetime import time
-        periods = {k: (time.fromisoformat(v),) for k, v in profile["periods"].items()}
+        periods, identity = runtime_schedule(profile, zone)
         return await entry.runtime_data.async_reconcile(
             profile_id, now, periods, zone, policy=policy, context=context,
-            dashboard_selection=selection,
+            dashboard_selection=selection, schedule_identity=identity,
         )
     except Denied:
         _LOGGER.warning("Rejected dashboard medication command from HA user %s",

@@ -90,3 +90,19 @@ async def test_identity_mapping(hass, hass_admin_user):
     result = await manager.async_configure(result["flow_id"], {"ha_user_id": hass_admin_user.id})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["profiles"][0]["ha_user_id"] == hass_admin_user.id
+
+
+async def test_retired_profile_cannot_be_reused(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={
+        "profiles": [{"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}]
+    })
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "remove"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1", "confirm": True})
+    assert entry.options["retired_profile_ids"] == ["p1"]
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1", "morning": "07:00", "evening": "20:00"})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"]["base"] == "retired_profile"
