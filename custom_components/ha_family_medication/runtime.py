@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Async bridge to the existing transactional runtime; no public transport."""
 import asyncio
+import logging
+from datetime import timedelta
 from functools import partial
 from zoneinfo import ZoneInfo
+from homeassistant.core import callback
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util.dt import utcnow
 from .const import CONF_SYNTHETIC_ONLY
 
@@ -11,6 +15,10 @@ from .profile_store import ProfileStore
 from .sensor_projection import public_view
 from .profile_config import runtime_schedule, validate_profile, recover_committed_schedule
 from pathlib import Path
+
+
+_LOGGER = logging.getLogger(__name__)
+REFRESH_INTERVAL = timedelta(seconds=30)
 
 
 def staged_replacement(profile):
@@ -34,6 +42,36 @@ class Runtime:
         self._lock = asyncio.Lock()
         self._closed = False
         self._pending = None
+        self._cancel_refresh = None
+        self._refresh_task = None
+
+    @callback
+    def async_start_refresh(self, entry):
+        """Register one HA timer; never queue overlapping refresh batches."""
+        if self._closed or self._cancel_refresh is not None:
+            raise RuntimeError("Refresh timer unavailable")
+
+        @callback
+        def tick(_now):
+            if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
+                return
+            if self._refresh_task is not None and not self._refresh_task.done():
+                return
+            self._refresh_task = self._hass.async_create_task(self._async_refresh_profiles(entry))
+
+        self._cancel_refresh = async_track_time_interval(
+            self._hass, tick, REFRESH_INTERVAL, cancel_on_shutdown=True
+        )
+
+    async def _async_refresh_profiles(self, entry):
+        for profile in entry.options.get("profiles", []):
+            if self._closed or entry.data.get(CONF_SYNTHETIC_ONLY) is not True:
+                return
+            try:
+                await self.async_refresh_profile(entry, profile["profile_id"])
+            except (ValueError, RuntimeError, OSError, KeyError, TypeError):
+                if not self._closed:
+                    _LOGGER.exception("Synthetic medication lifecycle refresh failed")
 
     async def async_reconcile(self, profile, now, periods, zone, *, before_job=None, **kwargs):
         """Run blocking journal operations outside the event loop."""
@@ -185,6 +223,15 @@ class Runtime:
     async def async_close(self):
         """Reject new work and wait for any in-flight durable transaction."""
         self._closed = True
+        if self._cancel_refresh is not None:
+            self._cancel_refresh()
+            self._cancel_refresh = None
+        if self._refresh_task is not None:
+            try:
+                await asyncio.shield(self._refresh_task)
+            finally:
+                if self._refresh_task.done():
+                    self._refresh_task = None
         async with self._lock:
             if self._pending is not None:
                 try:
