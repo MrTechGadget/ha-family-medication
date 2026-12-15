@@ -149,9 +149,13 @@ async def test_queued_command_rechecks_configuration(hass, hass_admin_user, chan
                 # Change the actual HA configuration while the command waits.
                 # The original zone and schedule identity remain the command's
                 # captured values and must not authorize a new mutation.
-                hass.config.set_time_zone("America/New_York" if zone.key != "America/New_York" else "UTC")
-        with pytest.raises(Denied, match="Configuration changed"):
-            await command
+                await hass.config.async_set_time_zone("America/New_York" if zone.key != "America/New_York" else "UTC")
+        try:
+            with pytest.raises(Denied, match="Configuration changed"):
+                await command
+        finally:
+            if change == "timezone":
+                await hass.config.async_set_time_zone(zone.key)
     unchanged = await runtime.async_reconcile(
         "p1", now, periods, zone, schedule_identity=identity, include_actions=True)
     assert unchanged["view"] == initial["view"]
