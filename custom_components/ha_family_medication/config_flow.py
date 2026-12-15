@@ -10,6 +10,8 @@ from homeassistant.config_entries import ConfigFlowResult
 
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
 from .profile_config import validate_profile
+from .command_policy import Denied
+from .notification_targets import async_validate_notification_target
 from homeassistant.helpers import selector
 
 CONF_PROFILES = "profiles"
@@ -213,18 +215,15 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             target = user_input.get("notification_target", {})
-            # Preview configuration is not a trusted authorization or dispatch target.
-            if not isinstance(target, dict) or set(target) - {"device_id"}:
+            try:
+                validated = await async_validate_notification_target(self.hass, existing, target)
+            except Denied:
                 errors["base"] = "invalid_notification_target"
             else:
-                ids = target.get("device_id", [])
-                if isinstance(ids, str):
-                    ids = [ids]
-                if not isinstance(ids, list) or any(not isinstance(x, str) or not x for x in ids):
-                    errors["base"] = "invalid_notification_target"
-                else:
-                    updated = {**existing, "notification_target": {"device_id": list(dict.fromkeys(ids))}}
-                    return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+                if self._profiles() != profiles:
+                    return self.async_abort(reason="configuration_changed")
+                updated = {**existing, "notification_target": validated}
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
         return self.async_show_form(step_id="notification_target", errors=errors, data_schema=vol.Schema({
             vol.Optional("notification_target", default=existing.get("notification_target", {})):
                 selector.TargetSelector(selector.TargetSelectorConfig(device=[selector.DeviceFilterSelectorConfig(integration="mobile_app")]))
@@ -256,6 +255,8 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
                 errors["base"] = "invalid_identity"
             else:
                 updated = dict(existing)
+                if principal != existing.get("ha_user_id", ""):
+                    updated.pop("notification_target", None)
                 updated.pop("ha_user_id", None)
                 if principal:
                     updated["ha_user_id"] = principal

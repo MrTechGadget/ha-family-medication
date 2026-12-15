@@ -64,9 +64,16 @@ async def test_caregiver_assignment_and_cleanup(hass):
     assert entry.options["profiles"][0]["caregiver_profiles"] == []
 
 
-async def test_notification_target_preview(hass):
+async def test_notification_target_preview(hass, hass_admin_user):
+    from homeassistant.helpers import device_registry as dr
+    mobile = MockConfigEntry(domain="mobile_app", data={"user_id": hass_admin_user.id})
+    mobile.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=mobile.entry_id, identifiers={("mobile_app", "fictional_phone")}
+    )
     entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={
-        "profiles": [{"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}]
+        "profiles": [{"profile_id": "p1", "ha_user_id": hass_admin_user.id,
+                      "periods": {"morning": "07:00", "evening": "20:00"}}]
     })
     entry.add_to_hass(hass)
     manager = hass.config_entries.options
@@ -74,8 +81,11 @@ async def test_notification_target_preview(hass):
     result = await manager.async_configure(result["flow_id"], {"next_step_id": "notifications"})
     result = await manager.async_configure(result["flow_id"], {"profile_id": "p1"})
     result = await manager.async_configure(result["flow_id"], {"notification_target": {"device_id": ["fictional_device"]}})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"]["base"] == "invalid_notification_target"
+    result = await manager.async_configure(result["flow_id"], {"notification_target": {"device_id": [device.id, device.id]}})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["profiles"][0]["notification_target"] == {"device_id": ["fictional_device"]}
+    assert entry.options["profiles"][0]["notification_target"] == {"device_id": [device.id]}
 
 
 async def test_identity_mapping(hass, hass_admin_user):

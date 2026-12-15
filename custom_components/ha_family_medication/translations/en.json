@@ -90,7 +90,7 @@
       },
       "notification_target": {
         "title": "Select mobile app devices",
-        "description": "Preview only. Select devices, not areas or entities. No notifications are sent.",
+        "description": "Preview only. Map a dedicated test account first, then select its registered mobile app devices. No notifications are sent.",
         "data": {
           "notification_target": "Mobile app devices"
         }
@@ -103,7 +103,7 @@
       },
       "assign_identity": {
         "title": "Map Home Assistant user",
-        "description": "Use dedicated test accounts only. This preview does not expose medication commands.",
+        "description": "Use dedicated test accounts only. This preview does not expose medication commands. Changing the mapped user clears notification devices.",
         "data": {
           "ha_user_id": "Home Assistant user"
         }
@@ -115,13 +115,14 @@
       "invalid_profile": "Enter a valid profile ID and chronological local times.",
       "confirmation_required": "Confirm removal to continue.",
       "invalid_caregivers": "Select distinct existing profiles other than this profile.",
-      "invalid_notification_target": "Select mobile app devices only.",
+      "invalid_notification_target": "Select enabled mobile app devices registered to the mapped active user, or clear the selection.",
       "invalid_identity": "Select an active, unassigned Home Assistant user.",
       "retired_profile": "This identifier was retired and cannot be reused."
     },
     "abort": {
       "synthetic_only_required": "Fictional-data preview consent is required.",
-      "profile_missing": "Profile no longer exists."
+      "profile_missing": "Profile no longer exists.",
+      "configuration_changed": "Configuration changed. Reopen the options flow."
     }
   }
 }
