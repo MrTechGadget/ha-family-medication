@@ -40,3 +40,25 @@ async def test_edit_and_remove(hass):
     result = await manager.async_configure(result["flow_id"], {"profile_id": "p1", "confirm": True})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["profiles"] == []
+
+
+async def test_caregiver_assignment_and_cleanup(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={
+        "profiles": [
+            {"profile_id": p, "periods": {"morning": "07:00", "evening": "20:00"}}
+            for p in ("child", "parent")
+        ]
+    })
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "caregivers"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "child"})
+    result = await manager.async_configure(result["flow_id"], {"caregiver_profiles": ["parent"]})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["profiles"][0]["caregiver_profiles"] == ["parent"]
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "remove"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "parent", "confirm": True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["profiles"][0]["caregiver_profiles"] == []

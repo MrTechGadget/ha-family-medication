@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigFlowResult
 
 from .const import CONF_SYNTHETIC_ONLY, DOMAIN
 from .profile_config import validate_profile
+from homeassistant.helpers import selector
 
 CONF_PROFILES = "profiles"
 
@@ -55,7 +56,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="synthetic_only_required")
         profiles = list(self.config_entry.options.get(CONF_PROFILES, []))
         if profiles and user_input is None:
-            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "remove"])
+            return self.async_show_menu(step_id="init", menu_options=["add", "edit", "caregivers", "remove"])
         return await self.async_step_add(user_input)
 
     async def async_step_add(self, user_input=None):
@@ -113,7 +114,7 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             try:
                 periods = {k: user_input[k] for k in ("morning", "afternoon", "evening") if user_input.get(k)}
-                updated = validate_profile({"profile_id": self._selected, "periods": periods})
+                updated = {**existing, **validate_profile({"profile_id": self._selected, "periods": periods})}
                 return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
             except (ValueError, TypeError, KeyError):
                 errors["base"] = "invalid_profile"
@@ -129,9 +130,48 @@ class ProfileOptionsFlow(config_entries.OptionsFlow):
         errors = {}
         if user_input is not None:
             if user_input.get("confirm") is True:
-                return self._save([p for p in profiles if p["profile_id"] != user_input["profile_id"]])
+                removed = user_input["profile_id"]
+                remaining = []
+                for p in profiles:
+                    if p["profile_id"] == removed:
+                        continue
+                    if "caregiver_profiles" in p:
+                        p = {**p, "caregiver_profiles": [x for x in p["caregiver_profiles"] if x != removed]}
+                    remaining.append(p)
+                return self._save(remaining)
             errors["base"] = "confirmation_required"
         return self.async_show_form(step_id="remove", errors=errors, data_schema=vol.Schema({
             vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles]),
             vol.Required("confirm", default=False): bool,
+        }))
+
+
+    async def async_step_caregivers(self, user_input=None):
+        profiles = self._profiles()
+        if user_input is not None:
+            self._selected = user_input["profile_id"]
+            return await self.async_step_assign_caregivers()
+        return self.async_show_form(step_id="caregivers", data_schema=vol.Schema({
+            vol.Required("profile_id"): vol.In([p["profile_id"] for p in profiles])
+        }))
+
+    async def async_step_assign_caregivers(self, user_input=None):
+        profiles = self._profiles()
+        existing = next((p for p in profiles if p["profile_id"] == self._selected), None)
+        if existing is None:
+            return self.async_abort(reason="profile_missing")
+        choices = [p["profile_id"] for p in profiles if p["profile_id"] != self._selected]
+        errors = {}
+        if user_input is not None:
+            caregivers = user_input.get("caregiver_profiles", [])
+            if (not isinstance(caregivers, list) or
+                    any(not isinstance(p, str) or p not in choices for p in caregivers) or
+                    len(set(caregivers)) != len(caregivers)):
+                errors["base"] = "invalid_caregivers"
+            else:
+                updated = {**existing, "caregiver_profiles": caregivers}
+                return self._save([updated if p["profile_id"] == self._selected else p for p in profiles])
+        return self.async_show_form(step_id="assign_caregivers", errors=errors, data_schema=vol.Schema({
+            vol.Optional("caregiver_profiles", default=existing.get("caregiver_profiles", [])):
+                selector.SelectSelector(selector.SelectSelectorConfig(options=choices, multiple=True))
         }))

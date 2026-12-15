@@ -25,7 +25,8 @@
         "menu_options": {
           "add": "Add profile",
           "edit": "Edit schedule",
-          "remove": "Remove profile"
+          "remove": "Remove profile",
+          "caregivers": "Assign fictional caregivers"
         }
       },
       "add": {
@@ -59,13 +60,27 @@
           "profile_id": "Profile",
           "confirm": "Confirm removal"
         }
+      },
+      "caregivers": {
+        "title": "Select profile",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "assign_caregivers": {
+        "title": "Assign fictional caregivers",
+        "description": "Preview relationships only. These do not grant Home Assistant permissions or enable notifications.",
+        "data": {
+          "caregiver_profiles": "Caregiver profiles"
+        }
       }
     },
     "error": {
       "duplicate_profile": "This profile ID already exists.",
       "profile_limit": "A maximum of five profiles is supported.",
       "invalid_profile": "Enter a valid profile ID and chronological local times.",
-      "confirmation_required": "Confirm removal to continue."
+      "confirmation_required": "Confirm removal to continue.",
+      "invalid_caregivers": "Select distinct existing profiles other than this profile."
     },
     "abort": {
       "synthetic_only_required": "Fictional-data preview consent is required.",
