@@ -114,7 +114,7 @@ async def async_mobile_action(hass, entry, event):
         # Server time is acquired only after the serialized lock and final
         # authorization check. No first checkpoint may be supplied by a phone.
         async def notices(result):
-            await runtime.async_command_notices(entry, profiles, profile_id, periods, zone, result)
+            await runtime.async_command_notices(entry, profiles, profile_id, periods, zone, result, context)
 
         result = await runtime.async_reconcile(
             profile_id, None, periods, zone, schedule_identity=identity,

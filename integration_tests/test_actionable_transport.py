@@ -228,6 +228,9 @@ async def test_caregiver_escalates_snoozed_without_child_target(hass, household,
         await hass.async_block_till_done()
         snoozed = await runtime.async_refresh_profile(entry, "child")
         assert snoozed["view"]["periods"]["morning"]["status"] == "snoozed"
+    # The accepted snooze may have cleared the prior personal notification.
+    # Inspect only subsequent submissions after removing the target.
+    transport.async_send_message.reset_mock()
     hass.config_entries.async_update_entry(entry, options={"profiles": [
         profiles[0], {**profiles[1], "notification_target": {"device_id": []}}]})
     with patch(module + ".utcnow", return_value=now + timedelta(minutes=30)):
@@ -375,3 +378,104 @@ async def test_skip_delivery_failure_preserves_committed_action(hass, household,
                             Context(user_id=hass_read_only_user.id))
         await hass.async_block_till_done()
         assert len(caregiver_updates(transport)) == 1
+
+
+def clear_calls(transport):
+    return [c.kwargs for c in transport.async_send_message.await_args_list
+            if c.kwargs.get("message") == "clear_notification"]
+
+
+@pytest.mark.parametrize("action", ["skip", "snooze15", "acknowledge"])
+async def test_accepted_phone_action_clears_exact_reminder(hass, household, hass_read_only_user, action):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    with patch("custom_components.ha_family_medication.runtime.utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        sent = transport.async_send_message.await_args.kwargs
+        command = first["reminder"]["snooze"]["snooze15"] if action == "snooze15" else first["reminder"]["skip" if action == "skip" else "action"]
+        for _ in range(2):
+            hass.bus.async_fire(EVENT_ACTION, {"action": command}, EventOrigin.remote,
+                                Context(user_id=hass_read_only_user.id))
+            await hass.async_block_till_done()
+        assert clear_calls(transport) == [{"message": "clear_notification",
+                    "target": ["fictional-registration-child"],
+                    "data": {"tag": sent["data"]["tag"]}}]
+
+
+async def test_phone_correction_and_undo_clear(hass, household, hass_read_only_user, hass_admin_user):
+    from custom_components.ha_family_medication.dashboard_commands import async_dashboard_command
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    zone = ZoneInfo(hass.config.time_zone)
+    now = datetime(2026, 1, 3, 7, tzinfo=zone)
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        hass.bus.async_fire(EVENT_ACTION, {"action": first["reminder"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        corrections = [c.kwargs for c in transport.async_send_message.await_args_list
+                       if c.kwargs.get("title") == "Synthetic acknowledgment recorded"]
+        assert len(corrections) == 1
+        assert corrections[0]["target"] == ["fictional-registration-child"]
+        assert corrections[0]["data"]["push"]["interruption-level"] == "active"
+        taken = await runtime.async_refresh_profile(entry, "child")
+        undo = taken["dashboard_actions"]["morning"][0]
+        assert undo["action"] == "undo"
+    # A different authorized caregiver undoes via dashboard. Cleanup belongs
+    # to the original phone acknowledger, not the caregiver's device.
+    later = now + timedelta(minutes=1)
+    with patch(module + ".utcnow", return_value=later):
+        result = await async_dashboard_command(hass, entry, Context(user_id=hass_admin_user.id),
+                                               "child", undo, later, zone)
+        assert result["accepted"]
+        assert result["view"]["periods"]["morning"]["status"] == "due"
+        assert clear_calls(transport)[-1]["data"]["tag"] == corrections[0]["data"]["tag"]
+        assert clear_calls(transport)[-1]["target"] == ["fictional-registration-child"]
+        refreshed = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        assert refreshed["reminder_claimed"]
+        assert transport.async_send_message.await_args.kwargs["title"] == "Synthetic medication test"
+        hass.bus.async_fire(EVENT_ACTION, {"action": corrections[0]["data"]["actions"][0]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "due"
+
+
+async def test_parent_phone_correction_targets_only_acknowledger(hass, household, hass_admin_user):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 7, tzinfo=ZoneInfo(hass.config.time_zone))
+    module = "custom_components.ha_family_medication.runtime"
+    with patch(module + ".utcnow", return_value=now):
+        await runtime.async_refresh_profile(entry, "child", dispatch=True)
+    with patch(module + ".utcnow", return_value=now+timedelta(minutes=30)):
+        due = await runtime.async_refresh_profile(entry, "child", dispatch=True)
+        hass.bus.async_fire(EVENT_ACTION, {"action": due["escalation"]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_admin_user.id))
+        await hass.async_block_till_done()
+        correction = next(c.kwargs for c in transport.async_send_message.await_args_list
+                          if c.kwargs.get("title") == "Synthetic acknowledgment recorded")
+        assert correction["target"] == ["fictional-registration-parent"]
+        assert clear_calls(transport)[-1]["target"] == ["fictional-registration-child"]
+        hass.bus.async_fire(EVENT_ACTION, {"action": correction["data"]["actions"][0]["action"]},
+                            EventOrigin.remote, Context(user_id=hass_admin_user.id))
+        await hass.async_block_till_done()
+        assert clear_calls(transport)[-1]["target"] == ["fictional-registration-parent"]
+        assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "due"
+
+
+async def test_early_phone_ack_correction_before_due(hass, household, hass_read_only_user):
+    entry, _, transport, _ = household
+    runtime = entry.runtime_data
+    now = datetime(2026, 1, 3, 6, 30, tzinfo=ZoneInfo(hass.config.time_zone))
+    with patch("custom_components.ha_family_medication.runtime.utcnow", return_value=now):
+        first = await runtime.async_refresh_profile(entry, "child")
+        action = first["dashboard_actions"]["morning"][0]
+        command = next(a["acknowledge"] for a in first["actions"].values() if a["acknowledge"].endswith(action["due"] + '"]'))
+        hass.bus.async_fire(EVENT_ACTION, {"action": command}, EventOrigin.remote,
+                            Context(user_id=hass_read_only_user.id))
+        await hass.async_block_till_done()
+        assert (await runtime.async_refresh_profile(entry, "child"))["view"]["periods"]["morning"]["status"] == "taken"
+        assert any(c.kwargs.get("title") == "Synthetic acknowledgment recorded"
+                   for c in transport.async_send_message.await_args_list)

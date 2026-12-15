@@ -23,7 +23,8 @@
 - [x] Verify durable reminder attempt claims, including interrupted commit and restart (155 native tests passed).
 - [x] Verify timer-driven personal fictional reminder submission, freshness and failure handling (160 native tests passed).
 - [x] Verify once-per-occurrence caregiver escalation, snooze independence and authorized parent confirmation (165 native tests passed).
-- [ ] Verify immediate caregiver skip and overdue acknowledgment updates, including replay and failed delivery.
+- [x] Verify immediate caregiver skip and overdue acknowledgment updates, including replay and failed delivery (170 native tests passed).
+- [ ] Verify exact-occurrence personal clears and actor-scoped phone correction/undo.
 - [ ] Implement verified actionable recipient routing, durable reminder cadence, caregiver escalation delivery, location handling and failure recovery.
 - [ ] Finish native schedule apply controls, options concurrency and power-loss validation.
 - [ ] Validate minimum Core, hassfest, HACS and Marketplace packaging, isolated HAOS and physical iOS delivery.

@@ -33,7 +33,7 @@ async def async_dashboard_command(hass, entry, ha_context, profile_id, selection
         runtime = entry.runtime_data
 
         async def notices(result):
-            await runtime.async_command_notices(entry, profiles, profile_id, periods, zone, result)
+            await runtime.async_command_notices(entry, profiles, profile_id, periods, zone, result, context)
 
         return await runtime.async_reconcile(
             profile_id, now, periods, zone, policy=policy, context=context,

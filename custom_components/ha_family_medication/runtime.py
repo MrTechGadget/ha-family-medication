@@ -15,7 +15,10 @@ from .const import CONF_SYNTHETIC_ONLY
 
 from .runtime_coordinator import reconcile
 from .actionable_transport import async_dispatch_payload
-from .notification_payloads import reminder_payload, escalation_payload, caregiver_update_payload
+from .notification_payloads import (
+    reminder_payload, escalation_payload, caregiver_update_payload,
+    correction_payload, clear_payload,
+)
 from .identity import profile_policies
 from .mobile_actions import has_loaded_target
 from .freshness import fresh
@@ -117,7 +120,7 @@ class Runtime:
                 await after_job(result)
             return result
 
-    async def async_command_notices(self, entry, profiles, profile_id, periods, zone, result):
+    async def async_command_notices(self, entry, profiles, profile_id, periods, zone, result, context):
         """Best-effort committed command effects, invoked under the runtime lock.
 
         Never turn a successfully recorded action into a failed command merely
@@ -126,17 +129,47 @@ class Runtime:
         """
         if result.get("accepted") is not True:
             return
-        for kind in ("skipped", "resolution"):
-            notice = result.get(kind)
-            if notice is None:
-                continue
+        command = result["command"]
+        action = command.split(":", 3)[1]
+        policy = profile_policies(profiles)[profile_id]
+
+        async def submit(audience, payload, *, principal=None, expires_at=None):
             try:
                 await self._async_send_claim(
                     entry, profiles, profile_id, periods, zone, result,
-                    result["command"], "caregivers",
-                    caregiver_update_payload(kind, notice))
+                    command, audience, payload,
+                    allow_early=True, recipient_principal=principal,
+                    expires_at=expires_at)
             except (ValueError, RuntimeError, OSError, KeyError, TypeError):
-                _LOGGER.warning("Committed fictional caregiver update unavailable")
+                _LOGGER.warning("Committed fictional notification update unavailable")
+
+        # Caregiver updates take priority over cleanup and correction.
+        for kind in ("skipped", "resolution"):
+            notice = result.get(kind)
+            if notice is not None:
+                await submit("caregivers", caregiver_update_payload(kind, notice))
+
+        # Clear only the exact occurrence that was accepted, never a later
+        # period or another household member's notification.
+        if action in ("acknowledge", "parent_ack", "skip", "snooze15", "snooze30", "snooze60"):
+            await submit("member", clear_payload("reminder", command))
+
+        if action == "undo":
+            # The prior phone acknowledger, not necessarily the undo caller,
+            # owns the correction notice. Do not clear other caregivers' devices.
+            previous = result.get("undo_recipient")
+            if previous in policy.members:
+                await submit("member", clear_payload("correction", command), principal=previous)
+            elif previous in policy.caregivers:
+                await submit("caregivers", clear_payload("correction", command), principal=previous)
+
+        correction = result.get("correction")
+        if correction is not None and context.channel == "phone":
+            actor = context.principal
+            if actor in policy.members or actor in policy.caregivers:
+                audience = "member" if actor in policy.members else "caregivers"
+                await submit(audience, correction_payload(correction), principal=actor,
+                             expires_at=datetime.fromisoformat(correction["expires_at"]))
 
     async def async_refresh_profile(self, entry, profile_id, *, before_job=None, initialize=True, dispatch=False):
         """Reconcile from server time and configuration, never a client checkpoint.
@@ -212,7 +245,8 @@ class Runtime:
             return result
 
     async def _async_send_claim(self, entry, profiles, profile_id, periods, zone, result,
-                                command, audience, payload):
+                                command, audience, payload, *, allow_early=False,
+                                recipient_principal=None, expires_at=None):
         """Submit a committed effect while holding the runtime lock.
 
         Bound time spent in transport so queued acknowledgments are not blocked
@@ -225,6 +259,7 @@ class Runtime:
         if not later:
             return
         next_due = min(later)
+        earliest = due - timedelta(minutes=60) if allow_early else due
 
         def still_current():
             clock = utcnow()
@@ -234,7 +269,8 @@ class Runtime:
                     and entry.options.get("profiles", []) == profiles
                     and self._hass.config.time_zone == zone.key
                     and fresh(result["view"], profile_id, clock)
-                    and due <= instant(clock) < next_due)
+                    and earliest <= instant(clock) < next_due
+                    and (expires_at is None or instant(clock) < expires_at))
 
         if not still_current():
             return
@@ -242,7 +278,8 @@ class Runtime:
             async with asyncio.timeout(DISPATCH_TIMEOUT_SECONDS):
                 outcome = await async_dispatch_payload(
                     self._hass, entry, profile_id, audience,
-                    payload, still_current=still_current)
+                    payload, still_current=still_current,
+                    recipient_principal=recipient_principal)
             if outcome["failed"] or not outcome["submitted"]:
                 _LOGGER.warning("Fictional medication notice not fully submitted")
         except (TimeoutError, ValueError, RuntimeError, OSError, KeyError, TypeError):

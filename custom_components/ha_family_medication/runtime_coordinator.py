@@ -146,6 +146,7 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
             command = action_id(selection['action'], dose.id, generation(dose))
         accepted = None
         clear_tag = None
+        undo_recipient = None
         if command is not None:
             if not current['revision'] or policy is None or policy.profile != profile:
                 raise Denied('Initialized profile and scoped policy required')
@@ -153,6 +154,10 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                 target = engine.doses.get(command.split(':', 3)[-1])
                 if target and target.status == 'due':
                     clear_tag = action_id('acknowledge', target.id, generation(target))
+            if command.startswith('FM:undo:'):
+                target = engine.doses.get(command.split(':', 3)[3])
+                if target and target.status == 'taken' and target.history and target.history[-1]['channel'] == 'phone':
+                    undo_recipient = target.history[-1]['actor']
             accepted = consume(engine, command, policy, context, now,
                                          early_minutes=early_minutes, undo_minutes=undo_minutes,
                                          destinations=destinations, location_minutes=location_minutes)
@@ -270,4 +275,4 @@ def reconcile(root, profile, now, periods, zone, *, trusted_start=None, early_mi
                                 locations={z: action_id('arrive@' + z, dose.id, generation(dose))
                                            for z in destinations if z not in present_zones})
                 break
-        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'reminder_claimed': reminder_claimed, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None}
+        return {'accepted': accepted, 'view': view, 'actions': actions, 'reminder': reminder, 'reminder_claimed': reminder_claimed, 'escalation': escalation, 'resolution': resolution, 'skipped': skipped, 'correction': correction, 'clear_tag': clear_tag if accepted else None, 'history': history, 'dashboard_actions': dashboard_actions, 'command': command if accepted else None, 'undo_recipient': undo_recipient if accepted else None}

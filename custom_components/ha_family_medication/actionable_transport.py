@@ -51,7 +51,7 @@ def _resolve(hass, device_id, principal):
     return service, webhook
 
 
-def _validate_payload(payload, profile_id, audience):
+def _validate_payload(payload, profile_id, audience, recipient_principal=None):
     """Prevent routing buttons for a different subject or audience."""
     if not isinstance(payload, dict) or set(payload) - {"title", "message", "data"}:
         raise Denied("Invalid notification payload")
@@ -61,6 +61,8 @@ def _validate_payload(payload, profile_id, audience):
         allowed = {"acknowledge", "skip", "undo", *SNOOZE_ACTIONS}
     elif audience == "caregivers":
         allowed = {"parent_ack"}
+        if recipient_principal:
+            allowed.add("undo")
     else:
         raise Denied("Invalid notification audience")
     actions = payload["data"].get("actions", [])
@@ -74,7 +76,7 @@ def _validate_payload(payload, profile_id, audience):
             raise Denied("Notification action scope mismatch")
 
 
-async def async_dispatch_payload(hass, entry, profile_id, audience, payload, *, still_current=None):
+async def async_dispatch_payload(hass, entry, profile_id, audience, payload, *, still_current=None, recipient_principal=None):
     """Submit a prepared fictional payload to currently authorized accounts.
 
     Return counts of submitted and failed device attempts, not proof of receipt.
@@ -83,7 +85,7 @@ async def async_dispatch_payload(hass, entry, profile_id, audience, payload, *, 
     if (entry.state is not ConfigEntryState.LOADED
             or entry.data.get(CONF_SYNTHETIC_ONLY) is not True):
         raise Denied("Fictional preview required")
-    _validate_payload(payload, profile_id, audience)
+    _validate_payload(payload, profile_id, audience, recipient_principal)
     profiles = deepcopy(entry.options.get("profiles", []))
     policy = profile_policies(profiles).get(profile_id)
     if policy is None:
@@ -93,7 +95,7 @@ async def async_dispatch_payload(hass, entry, profile_id, audience, payload, *, 
     seen = set()
     for recipient in profiles:
         principal = recipient.get("ha_user_id")
-        if principal not in allowed:
+        if principal not in allowed or (recipient_principal is not None and principal != recipient_principal):
             continue
         target = recipient.get("notification_target", {})
         ids = target.get("device_id", []) if isinstance(target, dict) and not set(target) - {"device_id"} else []
