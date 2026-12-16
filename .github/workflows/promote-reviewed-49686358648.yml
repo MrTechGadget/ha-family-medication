@@ -1,0 +1,50 @@
+# One-time reviewed artifact transfer; never merged into main.
+name: Promote reviewed screenshot artifact 49686358648
+on:
+  push:
+    branches: ['maintenance/promote-reviewed-screenshots-49686358648']
+    paths: ['.github/workflows/promote-reviewed-49686358648.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '587b225357b728a963cc5c0fd6516068270fe3e7'
+      - name: Retrieve exact reviewed artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/MrTechGadget/ha-family-medication/actions/artifacts/16947884567/zip > "$RUNNER_TEMP/reviewed.zip"
+          echo "1a47e8f2c7a66a3865a870285371d36d7fc47304a069812590f054df9d5b7a6e  $RUNNER_TEMP/reviewed.zip" | sha256sum -c -
+          python - <<'PY'
+          import json, os, pathlib, zipfile
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          with zipfile.ZipFile(root / "reviewed.zip") as z:
+              manifest = json.loads(z.read("manifest.json"))
+              assert manifest["source_commit"] == "a2bcfaf949f638a5a1ef0b250bf5efdc9ff56fa2"
+              assert str(manifest["workflow_run_id"]) == "49686358648"
+              assert manifest["synthetic_only"] is True and manifest["review_required"] is True
+              assert set(z.namelist()) == {"manifest.json"} | {r["file"] for r in manifest["screenshots"]}
+              assert all(pathlib.Path(n).name == n for n in z.namelist())
+              z.extractall(root / "reviewed")
+          PY
+      - name: Promote and verify only reviewed documentation assets
+        run: |
+          python tools/promote_ha_docs.py "$RUNNER_TEMP/reviewed" --reviewed
+          cat >> docs/screenshots/README.md <<'EOF'
+
+          ## Approved capture — 2026-12-15
+
+          The complete 12-image set from [run 49686358648](https://github.com/MrTechGadget/ha-family-medication/actions/runs/49686358648), commit `a2bcfaf949f638a5a1ef0b250bf5efdc9ff56fa2`, Core 2026.10.4, passed live tests and screenshot validation. The downloaded ZIP SHA-256 and all PNG hashes matched; all views were visually reviewed. Eight images changed and four were byte-identical. These screenshots depict the original blueprint, not the replacement custom integration, real iOS delivery or an actual HAOS installation.
+          EOF
+          git add -- docs/screenshots docs/installation.md docs/user-guide.md
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Promote reviewed 12-image synthetic screenshot set from run 49686358648'
+          git push origin HEAD:refs/heads/docs/refresh-screenshots-49686358648
