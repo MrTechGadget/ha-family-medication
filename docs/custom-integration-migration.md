@@ -22,7 +22,7 @@ This revises the blueprint-specific implementation choices in D11, D12, D22 and 
 | Reconciliation | Native 30-second timer, single running batch, failure isolation, cancellation and drain on unload |
 | Dashboard | Authenticated profile discovery, daily status, redacted recent history and acknowledgment/undo API, scoped to member or caregiver; bundled Lovelace card under development; no globally visible medication entities |
 | Security alerts | Generic persistent Repairs issue, actor ID in HA logs and bounded administrator Companion security push; physical delivery unverified |
-| Validation | 204 native tests passed on PR #57 head `56bb5a4`; PR #56 merged as `542c836` using Core 2026.12.2; standard CI and dependency audit also passed |
+| Validation | 207 native tests passed on PR #57 head `b4cf848`; PR #57 merged as `a2bcfaf` using Core 2026.12.2; standard CI and dependency audit also passed |
 
 The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. No project-origin pytest warnings were reported; upstream warnings remain visible in CI. JavaScript tests and the documentation build also passed.
 
@@ -113,8 +113,20 @@ The second compatibility run resolved NumPy but identified missing `ha-ffmpeg` a
 
 The native preflight subsequently identified the Supervisor client required by Core's voice-support import chain. The test-only requirements now pin `aiohasupervisor==0.11.0` from the Core 2026.12.2 hassio manifest. No Supervisor connection or runtime dependency is required by our integration. Reverification is pending.
 
+### Merged validation checkpoint
+
+PR #57 merged as `a2bcfaf` after 207 native tests passed on Core 2026.12.2, including actual mobile_app service registration and simulated local/cloud/disconnected delivery paths. The merged revision passed standard CI and documentation deployment. Manual [live run 49686358648](https://github.com/MrTechGadget/ha-family-medication/actions/runs/49686358648) passed the legacy blueprint's synthetic checks on Core 2026.10.4 and captured all 12 documentation views. This is legacy regression evidence, not a browser test of the replacement integration or a physical iOS delivery test.
+
 ### Native browser and live transport validation
 
 A separate disposable Core 2026.12.2 workflow, `Native integration live tests (manual)`, now exercises native config/options flows, separately authenticated synthetic parent/child/unmapped users, scoped WebSocket reads and REST/WS commands, replay, caregiver undo, actual bundled Lovelace rendering, browser acknowledgment, narrow viewport and reload recovery. It captures six distinct native screenshot candidates with source SHA and individual hashes. Do not promote until the entire run passes and the images are visually reviewed. Legacy blueprint screenshots and their promotion script remain separate. This first native live harness has not yet passed CI; no devices are registered and physical Companion delivery is out of scope. The workflow runs automatically only on harness/workflow changes and can be run manually thereafter.
 
 The first native live run (49692136049) reached the real frontend but timed out selecting the integration in the new category-based Add integration dialog. The harness now uses the pinned frontend's domain-specific add route, verifies native config-flow discovery, captures and explicitly cancels the actual browser-created flow, and uses the installed integration link and accessible Configure icon button for options. Screenshot visibility and viewport framing are checked. Retesting is required; no screenshots from the failed run were promoted.
+
+#### Live test workflow troubleshooting and manual execution
+
+Docker Hub rejected the Testcontainers Ryuk helper image pull in both the legacy and native workflows before Home Assistant started. The GitHub-hosted Ubuntu runners now set `TESTCONTAINERS_RYUK_DISABLED=true` and verify that the installed Testcontainers library honors it. The pinned Home Assistant images still come from GHCR; both harnesses explicitly remove their test container on exit and the upstream HATestContainer cleans up failed startups. Runner destruction covers abrupt termination. Do not apply this override to local or persistent self-hosted runners, where normal Ryuk cleanup remains useful. No application dependency or authentication check is removed.
+
+Before merging the native workflow, use the existing **Home Assistant live tests (manual)** entry in the repository's Actions tab. Choose **Run workflow**, select the PR head branch (not `main`), and start a **new** run. On the updated branch it runs both the legacy and native harnesses in separate jobs; the latter calls the reusable native workflow from the same commit. This avoids needing the new workflow to be present on the default branch for manual dispatch. Do not use the rerun button on an obsolete commit. After merge, **Native integration live tests (manual)** can also be dispatched directly for native-only checks. If the automatic native PR run is already active, wait for it before starting a redundant manual run.
+
+Review the run's tested commit, individual job outcomes and distinct artifacts: `ha-doc-screenshots-<sha>` for legacy views, and `ha-native-doc-screenshots-<sha>` for native candidates. Only successful jobs publish complete screenshot sets. Promote native screenshots after reviewing them, never substitute legacy screenshots for the new integration. Live verification is still pending; the pinned Core versions and synthetic-only data remain unchanged.

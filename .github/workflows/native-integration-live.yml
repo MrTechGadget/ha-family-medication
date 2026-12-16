@@ -2,9 +2,11 @@
 name: Native integration live tests (manual)
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     paths:
       - 'tools/live_native_ha_test.py'
+      - 'tools/requirements-live-ha.txt'
       - '.github/workflows/native-integration-live.yml'
 permissions:
   contents: read
@@ -15,6 +17,10 @@ jobs:
   native-live:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # GitHub-hosted runners are disposable. HATestContainer explicitly stops
+    # its container on exit/startup failure; local runs retain normal Ryuk.
+    env:
+      TESTCONTAINERS_RYUK_DISABLED: 'true'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -26,6 +32,8 @@ jobs:
         run: |
           python -m pip install -r tools/requirements-live-ha.txt
           python -m playwright install --with-deps chromium
+      - name: Verify Testcontainers cleanup mode
+        run: python -c "from testcontainers.core.config import testcontainers_config; assert testcontainers_config.ryuk_disabled, 'Expected Ryuk disabled on disposable CI runner'"
       - name: Test native integration and capture screenshots
         run: python tools/live_native_ha_test.py --documentation-screenshots "$RUNNER_TEMP/native-doc-screenshots"
       - name: Upload native screenshot candidates

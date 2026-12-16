@@ -19,7 +19,8 @@
 - [x] Verify fictional mobile action authorization and replay tests (136 native tests passed).
 - [x] Verify pure Companion payload construction and stable replacement/clear tags (142 native tests passed; PR #56 merged).
 - [x] Verify internal actionable routing with synthetic registry-backed tests (148 native tests passed).
-- [ ] Verify pinned Core's actual mobile_app notification service (local, cloud and disconnected paths); physical delivery remains a separate release gate.
+- [x] Verify pinned Core's actual mobile_app notification service (local, cloud and disconnected paths; 207 native tests passed; PR #57 merged).
+- [ ] Verify physical Companion delivery.
 - [x] Verify durable reminder attempt claims, including interrupted commit and restart (155 native tests passed).
 - [x] Verify timer-driven personal fictional reminder submission, freshness and failure handling (160 native tests passed).
 - [x] Verify once-per-occurrence caregiver escalation, snooze independence and authorized parent confirmation (165 native tests passed).

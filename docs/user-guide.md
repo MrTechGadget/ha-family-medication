@@ -1,6 +1,6 @@
 # Family user guide
 
-**Scope: original blueprint preview.** This guide and its screenshots do not describe the replacement native integration. See [native integration progress and testing](custom-integration-migration.md) for its capabilities and limitations.
+**Scope: original blueprint preview (Core 2026.10.4).** This guide and its screenshots do not describe the replacement native integration. See [native integration progress and testing](custom-integration-migration.md) for its capabilities and limitations.
 
 **Synthetic test only; native device behavior is awaiting release-candidate validation.** The software records a user's acknowledgment of a scheduled occurrence. It does not verify ingestion, prescribe medications or advise whether to take a missed dose.
 
