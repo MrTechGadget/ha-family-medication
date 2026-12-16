@@ -30,3 +30,6 @@ mutagen==1.48.1
 
 # Core 2026.12.2 ffmpeg manifest (imported by tts)
 ha-ffmpeg==3.2.2
+
+# Core 2026.12.2 hassio manifest (imported by voice_support)
+aiohasupervisor==0.11.0
