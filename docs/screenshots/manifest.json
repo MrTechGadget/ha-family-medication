@@ -2,8 +2,8 @@
   "schema_version": 1,
   "synthetic_only": true,
   "core_version": "2026.10.4",
-  "source_commit": "363a7bfa1ffac58e4ee28007396dc0c58af14932",
-  "workflow_run_id": "47971391581",
+  "source_commit": "a2bcfaf949f638a5a1ef0b250bf5efdc9ff56fa2",
+  "workflow_run_id": "49686358648",
   "workflow_run_attempt": "1",
   "review_required": false,
   "screenshots": [
@@ -27,7 +27,7 @@
         "width": 1440,
         "height": 1350
       },
-      "sha256": "ea69639c26936473e7f11a31c648ca105a599739a8d095de3131012feb9f2b57"
+      "sha256": "202f8a785b73588c481ea8c756290f35d17051c537334f6d71088b0cad8b5914"
     },
     {
       "file": "03-profile-configuration.png",
@@ -38,7 +38,7 @@
         "width": 1440,
         "height": 1350
       },
-      "sha256": "b35c380f6af4d1c7255ecd2e70bbe2eb6720e872fae2e31a03b349ce52b592c2"
+      "sha256": "79e75fe7295a9025a8835a17a6090f4da3f0db51be6de8fac410997feb8aa926"
     },
     {
       "file": "04-morning-schedule.png",
@@ -49,7 +49,7 @@
         "width": 1440,
         "height": 1350
       },
-      "sha256": "f35b8e8a4a2684c4d8f2f96c282161269db868f3d812bf8ef79ed354a375c649",
+      "sha256": "40aeaa793fa0f33943f45eb44d27ceda3a01970bc03653058f82dd9c96b0ed4f",
       "clip": {
         "x": 0,
         "y": 842,
@@ -117,7 +117,7 @@
         "width": 1280,
         "height": 900
       },
-      "sha256": "8ec5fad0503c7adbd82a362c517554e06cf602912b56e2357dfb39a9c566e7a4"
+      "sha256": "cbecf44277b7a18126991ac3cd41261c4f040e63c06e3db68c87655b63c39702"
     },
     {
       "file": "08-family-status-acknowledged.png",
@@ -128,7 +128,7 @@
         "width": 1280,
         "height": 900
       },
-      "sha256": "4633da5be97f93925d7d58eb5afd08011a8c9316ba499c556b4fd4556f03c71b"
+      "sha256": "548521ad5e2ed3598a96bb1c5c12254629b9179b7c8f9caaae012cd62aac6c1d"
     },
     {
       "file": "09-history.png",
@@ -139,7 +139,7 @@
         "width": 1280,
         "height": 900
       },
-      "sha256": "919efe8d1c9d6796ce220a35f3bf4f70158e33c0565e929c8c9a66ac4cc57403"
+      "sha256": "7321f05802aae1e3ee1f7e8ef89855f4a2ec61de18ac677a4bf0442196bb526b"
     },
     {
       "file": "10-other-dates.png",
@@ -150,7 +150,7 @@
         "width": 1280,
         "height": 1200
       },
-      "sha256": "493faf96a2f2f8893bcb3d5e2c95c62e13a392213114f61b4da687249b6ab09d"
+      "sha256": "44376f2ad61876f87a007192d7783050ac92f9d32013b8d1b5ffd7d5224ed2b9"
     },
     {
       "file": "11-family-status-mobile.png",
@@ -161,7 +161,7 @@
         "width": 430,
         "height": 932
       },
-      "sha256": "1b8b179607e4415cb74eaa858f8d9d2f69cbb732c7e78a49c3a3e37fde56c52f"
+      "sha256": "a5ed9b6afdad3f01d8822beed1fe49f1e394ab831ec0ab176cc7bab95a836ea0"
     }
   ]
 }
