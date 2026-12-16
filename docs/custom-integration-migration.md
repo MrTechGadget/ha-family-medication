@@ -22,7 +22,7 @@ This revises the blueprint-specific implementation choices in D11, D12, D22 and 
 | Reconciliation | Native 30-second timer, single running batch, failure isolation, cancellation and drain on unload |
 | Dashboard | Authenticated profile discovery, daily status, redacted recent history and acknowledgment/undo API, scoped to member or caregiver; bundled Lovelace card under development; no globally visible medication entities |
 | Security alerts | Generic persistent Repairs issue, actor ID in HA logs and bounded administrator Companion security push; physical delivery unverified |
-| Validation | 204 native tests passed on PR #57 head `56bb5a4`; PR #56 merged as `542c836` using Core 2026.12.2; standard CI and dependency audit also passed |
+| Validation | 207 native tests passed on PR #57 head `b4cf848`; PR #57 merged as `a2bcfaf` using Core 2026.12.2; standard CI and dependency audit also passed |
 
 The test count is a checkpoint, not a guarantee about later commits. See the [native CI workflow](https://github.com/MrTechGadget/ha-family-medication/actions/workflows/integration-tests.yml) and [native test guide](../integration_tests/README.md) for current results and the temporary, verified upstream JSON dependency audit exceptions. No project-origin pytest warnings were reported; upstream warnings remain visible in CI. JavaScript tests and the documentation build also passed.
 
@@ -112,3 +112,7 @@ The first native-service compatibility run (`e5838ca`) failed at import because 
 The second compatibility run resolved NumPy but identified missing `ha-ffmpeg` and the system TurboJPEG library. CI now installs the verified Core FFmpeg pin and Ubuntu 24.04's `libturbojpeg`, and runs an explicit import/library preflight before pytest. This is test infrastructure only; the custom integration remains dependency-free in its manifest. Native compatibility and security revalidation are pending.
 
 The native preflight subsequently identified the Supervisor client required by Core's voice-support import chain. The test-only requirements now pin `aiohasupervisor==0.11.0` from the Core 2026.12.2 hassio manifest. No Supervisor connection or runtime dependency is required by our integration. Reverification is pending.
+
+### Merged validation checkpoint
+
+PR #57 merged as `a2bcfaf` after 207 native tests passed on Core 2026.12.2, including actual mobile_app service registration and simulated local/cloud/disconnected delivery paths. The merged revision passed standard CI and documentation deployment. Manual [live run 49686358648](https://github.com/MrTechGadget/ha-family-medication/actions/runs/49686358648) passed the legacy blueprint's synthetic checks on Core 2026.10.4 and captured all 12 documentation views. This is legacy regression evidence, not a browser test of the replacement integration or a physical iOS delivery test.
