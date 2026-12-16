@@ -41,3 +41,5 @@ Original project documentation: [CC-BY-SA-4.0](../../LICENSES/CC-BY-SA-4.0.txt).
 ## Approved capture — 2026-12-15
 
 The complete 12-image set from [run 49686358648](https://github.com/MrTechGadget/ha-family-medication/actions/runs/49686358648), commit `a2bcfaf949f638a5a1ef0b250bf5efdc9ff56fa2`, Core 2026.10.4, passed live tests and screenshot validation. The downloaded ZIP SHA-256 and all PNG hashes matched; all views were visually reviewed. Eight images changed and four were byte-identical. These screenshots depict the original blueprint, not the replacement custom integration, real iOS delivery or an actual HAOS installation.
+
+The promoted manifest and the eight changed PNGs are present in the documentation branch; the four unchanged PNGs retain their verified hashes. Standard CI must complete on the promoted revision before merging.
