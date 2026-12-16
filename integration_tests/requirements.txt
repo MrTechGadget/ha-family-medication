@@ -27,3 +27,6 @@ home-assistant-intents==2026.12.1
 home-assistant-frontend==20261125.5
 # Core 2026.12.2 tts manifest
 mutagen==1.48.1
+
+# Core 2026.12.2 ffmpeg manifest (imported by tts)
+ha-ffmpeg==3.2.2
