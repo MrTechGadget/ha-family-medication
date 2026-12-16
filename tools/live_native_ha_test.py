@@ -1,0 +1,286 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Manual synthetic live test: native integration, independent accounts and real browser."""
+import argparse
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import tempfile
+from zoneinfo import ZoneInfo
+
+from ha_testcontainer import HATestContainer
+from ha_testcontainer.visual import inject_ha_token
+from playwright.sync_api import sync_playwright
+
+from live_ha_test import create_family_user, require, wait_for, ws_result
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = '2026.12.2'
+DOMAIN = 'ha_family_medication'
+SERVICE = DOMAIN + '/preview_dashboard_command'
+PARENT = 'fictional_parent'
+CHILD = 'fictional_child'
+FLOW = 'config/config_entries/flow'
+OPTIONS = 'config/config_entries/options/flow'
+DASHBOARD = '/native-medication-test/status'
+RESOURCE = '/ha_family_medication/family-medication-card.js'
+
+
+def api(client, method, path, **kwargs):
+    response = client.api(method, path, **kwargs)
+    require(response.ok, f'HA API {method} {path.split("/")[-1]} returned {response.status_code}')
+    return response.json()
+
+
+def step(client, path, flow, data):
+    return api(client, 'POST', path + '/' + flow['flow_id'], json=data)
+
+
+def expect(flow, kind, name=None):
+    require(flow.get('type') == kind and (name is None or flow.get('step_id') == name),
+            f'Unexpected config flow outcome: expected {kind}/{name}, got {flow.get("type")}/{flow.get("step_id")}')
+    return flow
+
+
+def options(ha, entry, menu, fields, profile=None):
+    flow = api(ha, 'POST', OPTIONS, json={'handler': entry})
+    if flow['type'] == 'menu':
+        expect(flow, 'menu', 'init')
+        flow = step(ha, OPTIONS, flow, {'next_step_id': menu})
+    expect(flow, 'form', menu)
+    if profile is not None:
+        flow = step(ha, OPTIONS, flow, {'profile_id': profile})
+        expect(flow, 'form')
+    expect(step(ha, OPTIONS, flow, fields), 'create_entry')
+
+
+def discover(client):
+    return set(ws_result(client, DOMAIN + '/dashboard_profiles')['profiles'])
+
+
+def query(client, profile):
+    return client._ws_call({'id': 1, 'type': DOMAIN + '/dashboard_status', 'profile_id': profile})
+
+
+def view(client, profile, status=None):
+    result = query(client, profile)
+    if not result.get('success'):
+        return False
+    data = result['result']
+    require(set(data) == {'view', 'dashboard_actions', 'history'}, 'Unexpected private status response fields')
+    require(data['view']['profile'] == profile, 'Wrong profile returned')
+    if status is not None and data['view']['periods'].get('morning', {}).get('status') != status:
+        return False
+    return data
+
+
+def selection(client, profile, action):
+    data = view(client, profile)
+    require(data, 'Authorized view unavailable')
+    matching = [s for s in data['dashboard_actions']['morning'] if s['action'] == action]
+    require(len(matching) == 1, 'Expected one current morning action')
+    return {'profile_id': profile, **{k: matching[0][k] for k in ('period', 'action', 'due', 'generation')}}
+
+
+def command(client, data):
+    return client.api('POST', 'services/' + SERVICE, json=data)
+
+
+def deny_read(client, profile):
+    result = query(client, profile)
+    require(result.get('success') is False and result.get('error', {}).get('code') == 'unauthorized'
+            and 'result' not in result, 'Cross-profile data was exposed')
+
+
+class Captures:
+    """Native screenshot candidate set, intentionally separate from legacy promotion."""
+    def __init__(self, folder):
+        self.folder = folder
+        self.rows = []
+        folder.mkdir(parents=True, exist_ok=False)
+
+    def capture(self, page, filename, caption, required):
+        required.wait_for(state='visible', timeout=60000)
+        page.screenshot(path=str(self.folder / filename), animations='disabled')
+        data = (self.folder / filename).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        require(all(row['sha256'] != digest for row in self.rows), 'Duplicate native screenshot')
+        self.rows.append({'file': filename, 'caption': caption,
+                          'route': page.url.split('://', 1)[-1].partition('/')[2],
+                          'viewport': page.viewport_size, 'sha256': digest})
+
+    def finish(self):
+        require(len(self.rows) == 6, 'Incomplete native documentation coverage')
+        manifest = {'schema_version': 1, 'synthetic_only': True, 'integration': DOMAIN,
+                    'core_version': VERSION, 'source_commit': os.environ.get('GITHUB_SHA', ''),
+                    'workflow_run_id': os.environ.get('GITHUB_RUN_ID', ''),
+                    'workflow_run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT', ''),
+                    'review_required': True, 'screenshots': self.rows}
+        (self.folder / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+
+
+def browser_config(ha, captures):
+    """Capture real HA integration setup and option menu, never the login screen."""
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(viewport={'width': 1440, 'height': 1050})
+            inject_ha_token(page, ha.get_url(), ha.get_token())
+            page.goto(ha.get_url() + '/config/integrations/dashboard')
+            page.get_by_role('button', name='Add integration', exact=False).click(timeout=60000)
+            page.get_by_text('HA Family Medication', exact=True).click(timeout=60000)
+            consent = page.get_by_text('I understand this preview is for fictional data only', exact=True)
+            captures.capture(page, '01-native-consent.png', 'Native integration fictional data consent', consent)
+            # Do not submit through both browser and API; close this flow before
+            # the deterministic API setup below.
+            page.keyboard.press('Escape')
+        finally:
+            browser.close()
+
+
+def browser_views(ha, parent, child, captures):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            admin_page = browser.new_page(viewport={'width': 1440, 'height': 1050})
+            inject_ha_token(admin_page, ha.get_url(), ha.get_token())
+            admin_page.goto(ha.get_url() + '/config/integrations/dashboard')
+            title = admin_page.get_by_text('HA Family Medication', exact=True)
+            captures.capture(admin_page, '02-native-integration.png', 'Installed native integration', title.first)
+            title.first.click()
+            # HA config entry page exposes the options action as Configure.
+            admin_page.get_by_text('Configure', exact=True).first.click(timeout=60000)
+            menu = admin_page.get_by_text('Add profile', exact=True)
+            captures.capture(admin_page, '03-native-options.png', 'Native profile configuration menu', menu)
+            admin_page.close()
+
+            page = browser.new_page(viewport={'width': 1280, 'height': 1000})
+            inject_ha_token(page, parent.get_url(), parent.get_token())
+            page.goto(parent.get_url() + DASHBOARD)
+            card = page.locator('ha-family-medication-card')
+            card.get_by_text(PARENT, exact=True).wait_for(timeout=60000)
+            card.get_by_text(CHILD, exact=True).wait_for(timeout=60000)
+            section = card.locator('section').filter(has=page.get_by_text(PARENT, exact=True))
+            due = section.get_by_text('morning: Due', exact=False)
+            captures.capture(page, '04-native-dashboard-due.png', 'Caregiver dashboard with two authorized fictional profiles', due)
+            section.get_by_role('button', name='Acknowledge morning', exact=False).first.click()
+            wait_for('browser acknowledgment persisted', lambda: view(parent, PARENT, 'taken'))
+            captures.capture(page, '05-native-dashboard-history.png', 'Acknowledged morning and recent history', section.get_by_text('morning: Acknowledged', exact=False))
+            require(view(child, CHILD, 'due'), 'Other profile changed during browser action')
+            mobile = browser.new_page(viewport={'width': 430, 'height': 932}, is_mobile=True, has_touch=True)
+            inject_ha_token(mobile, child.get_url(), child.get_token())
+            mobile.goto(child.get_url() + DASHBOARD)
+            mobile_card = mobile.locator('ha-family-medication-card')
+            captures.capture(mobile, '06-native-dashboard-mobile.png', 'Child scoped dashboard in narrow browser viewport',
+                             mobile_card.get_by_text(CHILD, exact=True))
+            require(mobile_card.get_by_text(PARENT, exact=True).count() == 0, 'Parent profile rendered for child')
+        finally:
+            browser.close()
+
+
+def fixture(config):
+    config.mkdir()
+    zone = next(z for z in ('UTC', 'Pacific/Honolulu', 'Asia/Tokyo')
+                if 3 <= datetime.now(ZoneInfo(z)).hour < 19)
+    shutil.copytree(ROOT / 'custom_components' / DOMAIN, config / 'custom_components' / DOMAIN)
+    (config / 'configuration.yaml').write_text(
+        'homeassistant:\n  name: Synthetic native CI\n  latitude: 0\n  longitude: 0\n  elevation: 0\n'
+        '  unit_system: metric\n  time_zone: ' + zone + '\n'
+        'frontend:\napi:\nconfig:\nperson:\nzone:\n'
+        'lovelace:\n  resource_mode: yaml\n  resources:\n'
+        '    - url: ' + RESOURCE + '\n      type: module\n'
+        '  dashboards:\n    native-medication-test:\n      mode: yaml\n'
+        '      title: Synthetic native medication\n      filename: native-dashboard.yaml\n'
+        '      show_in_sidebar: true\n')
+    (config / 'native-dashboard.yaml').write_text(json.dumps({'views': [
+        {'title': 'Native status', 'path': 'status',
+         'cards': [{'type': 'custom:ha-family-medication-card'}]}]}))
+    return zone
+
+
+def exercise(ha, zone, captures):
+    # Start with actual native flow, verify refusal of absent consent.
+    # Use the real UI for the consent capture; abort any remaining browser flow.
+    browser_config(ha, captures)
+    flow = api(ha, 'POST', FLOW, json={'handler': DOMAIN, 'show_advanced_options': False})
+    expect(flow, 'form', 'user')
+    denied = step(ha, FLOW, flow, {'synthetic_only': False})
+    expect(denied, 'form', 'user')
+    require(denied.get('errors', {}).get('base') == 'synthetic_only_required', 'Consent not enforced')
+    created = expect(step(ha, FLOW, denied, {'synthetic_only': True}), 'create_entry')
+    entry = created['result']['entry_id']
+    parent, parent_id = create_family_user(ha, PARENT)
+    child, child_id = create_family_user(ha, CHILD)
+    outsider, _ = create_family_user(ha, 'fictional_outsider')
+    # Future occurrence ensures the native runtime observes the schedule
+    # before due; do not seed or manipulate private checkpoints.
+    due = (datetime.now(ZoneInfo(zone)) + timedelta(minutes=3)).strftime('%H:%M')
+    for profile, user_id in ((PARENT, parent_id), (CHILD, child_id)):
+        options(ha, entry, 'add', {'profile_id': profile, 'morning': due, 'evening': '22:00'})
+        options(ha, entry, 'identity', {'ha_user_id': user_id}, profile)
+    options(ha, entry, 'caregivers', {'caregiver_profiles': [PARENT]}, CHILD)
+    require(discover(parent) == {PARENT, CHILD}, 'Caregiver discovery incorrect')
+    require(discover(child) == {CHILD} and discover(outsider) == set() and discover(ha) == set(),
+            'Discovery exposed unrelated profiles')
+    wait_for('native parent due', lambda: view(parent, PARENT, 'due'), timeout=300)
+    wait_for('native child due', lambda: view(child, CHILD, 'due'))
+    deny_read(child, PARENT)
+    deny_read(outsider, CHILD)
+    deny_read(ha, CHILD)
+    current = selection(parent, PARENT, 'acknowledge')
+    require(not command(child, current).ok, 'Cross-profile REST command accepted')
+    forged = {**current, 'ha_user_id': parent_id}
+    require(not command(child, forged).ok, 'Forged identity accepted')
+    require(view(parent, PARENT, 'due'), 'Denied command changed occurrence')
+    require(command(parent, current).ok, 'Authorized REST command rejected')
+    wait_for('authorized REST acknowledgment', lambda: view(parent, PARENT, 'taken'))
+    require(not command(parent, current).ok, 'Replay accepted')
+    require(command(parent, selection(parent, PARENT, 'undo')).ok, 'Authorized undo rejected')
+    wait_for('authorized undo', lambda: view(parent, PARENT, 'due'))
+    # Separate native WS service transport using the child's credentials.
+    child_command = selection(child, CHILD, 'acknowledge')
+    response = outsider._ws_call({'id': 1, 'type': 'call_service', 'domain': DOMAIN,
+                                  'service': 'preview_dashboard_command', 'service_data': child_command})
+    require(response.get('success') is False, 'Outsider WS command accepted')
+    ws_result(child, 'call_service', domain=DOMAIN, service='preview_dashboard_command', service_data=child_command)
+    wait_for('authorized WS acknowledgment', lambda: view(child, CHILD, 'taken'))
+    require(command(parent, selection(parent, CHILD, 'undo')).ok, 'Caregiver undo rejected')
+    wait_for('caregiver undo', lambda: view(child, CHILD, 'due'))
+    browser_views(ha, parent, child, captures)
+    # Reload through supported HA API and prove durable state survives.
+    api(ha, 'POST', 'config/config_entries/entry/' + entry + '/reload')
+    wait_for('native acknowledged state survives reload', lambda: view(parent, PARENT, 'taken'))
+    require(view(child, CHILD, 'due'), 'Child state not retained')
+    deny_read(child, PARENT)
+    captures.finish()
+    print('PASS: native synthetic live tests and six screenshot candidates', flush=True)
+
+
+def run(output):
+    subprocess.run(['docker', 'pull', 'ghcr.io/home-assistant/home-assistant:' + VERSION], check=True, timeout=600)
+    temp = Path(tempfile.mkdtemp(prefix='family-native-live-'))
+    config = temp / 'config'
+    try:
+        zone = fixture(config)
+        captures = Captures(output)
+        ha = HATestContainer(version=VERSION, config_path=config, password=secrets.token_urlsafe(32))
+        ha.ports['8123'] = ('127.0.0.1', None)
+        with ha:
+            exercise(ha, zone, captures)
+    finally:
+        if config.exists():
+            subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0:0',
+                            '--entrypoint', '/bin/chown', '-v', str(config) + ':/config',
+                            'ghcr.io/home-assistant/home-assistant:' + VERSION,
+                            '-hR', f'{os.getuid()}:{os.getgid()}', '/config'], check=True, timeout=60)
+        shutil.rmtree(temp)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--documentation-screenshots', type=Path, required=True)
+    run(parser.parse_args().documentation_screenshots)
