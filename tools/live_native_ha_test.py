@@ -105,12 +105,16 @@ class Captures:
 
     def capture(self, page, filename, caption, required):
         required.wait_for(state='visible', timeout=60000)
+        required.scroll_into_view_if_needed()
+        bounds = required.bounding_box()
+        require(bounds and bounds['y'] >= 0 and bounds['y'] + bounds['height'] <= page.viewport_size['height'],
+                'Required screenshot content does not fit viewport')
         page.screenshot(path=str(self.folder / filename), animations='disabled')
         data = (self.folder / filename).read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         require(all(row['sha256'] != digest for row in self.rows), 'Duplicate native screenshot')
         self.rows.append({'file': filename, 'caption': caption,
-                          'route': page.url.split('://', 1)[-1].partition('/')[2],
+                          'route': '/' + page.url.split('://', 1)[-1].partition('/')[2],
                           'viewport': page.viewport_size, 'sha256': digest})
 
     def finish(self):
@@ -130,14 +134,22 @@ def browser_config(ha, captures):
         try:
             page = browser.new_page(viewport={'width': 1440, 'height': 1050})
             inject_ha_token(page, ha.get_url(), ha.get_token())
-            page.goto(ha.get_url() + '/config/integrations/dashboard')
-            page.get_by_role('button', name='Add integration', exact=False).click(timeout=60000)
-            page.get_by_text('HA Family Medication', exact=True).click(timeout=60000)
+            # The current frontend's Add integration dialog initially shows
+            # categories/brands, not every custom integration. Use HA's own
+            # domain-specific add route (the same route used by My links).
+            page.goto(ha.get_url() + '/config/integrations/add?domain=' + DOMAIN)
+            with page.expect_response(
+                    lambda r: r.request.method == 'POST'
+                    and r.url.endswith('/api/' + FLOW), timeout=60000) as started:
+                page.get_by_role('button', name='OK', exact=True).click(timeout=60000)
+            require(started.value.ok, 'Browser config flow failed to start')
+            flow = expect(started.value.json(), 'form', 'user')
             consent = page.get_by_text('I understand this preview is for fictional data only', exact=True)
             captures.capture(page, '01-native-consent.png', 'Native integration fictional data consent', consent)
-            # Do not submit through both browser and API; close this flow before
-            # the deterministic API setup below.
-            page.keyboard.press('Escape')
+            print('PASS: browser displayed actual native consent form', flush=True)
+            # Explicitly abort the exact browser-started flow before API setup.
+            # Closing a page alone does not guarantee HA aborts its flow.
+            api(ha, 'DELETE', FLOW + '/' + flow['flow_id'])
         finally:
             browser.close()
 
@@ -149,11 +161,12 @@ def browser_views(ha, parent, child, captures):
             admin_page = browser.new_page(viewport={'width': 1440, 'height': 1050})
             inject_ha_token(admin_page, ha.get_url(), ha.get_token())
             admin_page.goto(ha.get_url() + '/config/integrations/dashboard')
-            title = admin_page.get_by_text('HA Family Medication', exact=True)
-            captures.capture(admin_page, '02-native-integration.png', 'Installed native integration', title.first)
-            title.first.click()
-            # HA config entry page exposes the options action as Configure.
-            admin_page.get_by_text('Configure', exact=True).first.click(timeout=60000)
+            link = admin_page.locator('a[href="/config/integrations/integration/' + DOMAIN + '"]')
+            captures.capture(admin_page, '02-native-integration.png', 'Installed native integration', link)
+            link.click()
+            # Configure is an icon button with an accessible label, not text.
+            admin_page.locator('ha-config-entry-row').get_by_role(
+                'button', name='Configure', exact=True).click(timeout=60000)
             menu = admin_page.get_by_text('Add profile', exact=True)
             captures.capture(admin_page, '03-native-options.png', 'Native profile configuration menu', menu)
             admin_page.close()
@@ -164,7 +177,7 @@ def browser_views(ha, parent, child, captures):
             card = page.locator('ha-family-medication-card')
             card.get_by_text(PARENT, exact=True).wait_for(timeout=60000)
             card.get_by_text(CHILD, exact=True).wait_for(timeout=60000)
-            section = card.locator('section').filter(has=page.get_by_text(PARENT, exact=True))
+            section = card.locator('section').filter(has_text=PARENT)
             due = section.get_by_text('morning: Due', exact=False)
             captures.capture(page, '04-native-dashboard-due.png', 'Caregiver dashboard with two authorized fictional profiles', due)
             section.get_by_role('button', name='Acknowledge morning', exact=False).first.click()
@@ -203,8 +216,11 @@ def fixture(config):
 
 
 def exercise(ha, zone, captures):
+    # Verify Core sees the installed custom integration before opening its UI.
+    handlers = api(ha, 'GET', 'config/config_entries/flow_handlers')
+    require(DOMAIN in handlers, 'Native integration is missing from HA config flow handlers')
+    print('PASS: native integration discovered by Home Assistant', flush=True)
     # Start with actual native flow, verify refusal of absent consent.
-    # Use the real UI for the consent capture; abort any remaining browser flow.
     browser_config(ha, captures)
     flow = api(ha, 'POST', FLOW, json={'handler': DOMAIN, 'show_advanced_options': False})
     expect(flow, 'form', 'user')
@@ -213,6 +229,9 @@ def exercise(ha, zone, captures):
     require(denied.get('errors', {}).get('base') == 'synthetic_only_required', 'Consent not enforced')
     created = expect(step(ha, FLOW, denied, {'synthetic_only': True}), 'create_entry')
     entry = created['result']['entry_id']
+    wait_for('native integration loaded', lambda: any(
+        item.get('domain') == DOMAIN and item.get('state') == 'loaded'
+        for item in api(ha, 'GET', 'config/config_entries/entry')))
     parent, parent_id = create_family_user(ha, PARENT)
     child, child_id = create_family_user(ha, CHILD)
     outsider, _ = create_family_user(ha, 'fictional_outsider')
