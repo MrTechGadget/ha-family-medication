@@ -1,2 +1,35 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 pytest-homeassistant==2026.12.2
+
+# Test-only dependencies for importing the actual native mobile_app service.
+# Its pre-import chain includes cloud, camera/stream, backup and voice components.
+# Pins match the Core 2026.12.2 integration manifests; no custom runtime dependency.
+# Core 2026.12.2 mobile_app manifest
+PyNaCl==1.6.2
+# Core 2026.12.2 stream manifest
+PyTurboJPEG==1.8.3
+av==19.0.2
+numpy==2.3.2
+# Core 2026.12.2 cloud manifest
+hass-nabucasa==2.9.1
+openai==3.26.0
+# Core 2026.12.2 backup manifest
+cronsim==2.8
+securetar==2026.10.0
+# Core 2026.12.2 assist_pipeline manifest
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
+# Core 2026.12.2 conversation manifest
+gazetteer-matcher==1.1.0
+hassil==3.13.1
+home-assistant-intents==2026.12.1
+# Core 2026.12.2 frontend manifest
+home-assistant-frontend==20261125.5
+# Core 2026.12.2 tts manifest
+mutagen==1.48.1
+
+# Core 2026.12.2 ffmpeg manifest (imported by tts)
+ha-ffmpeg==3.2.2
+
+# Core 2026.12.2 hassio manifest (imported by voice_support)
+aiohasupervisor==0.11.0

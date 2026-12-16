@@ -10,6 +10,17 @@
 - Add bounded generic security push to mapped active administrators' validated Companion notify entities, retaining actor attribution in system logs and Repairs fallback.
 - Add account-scoped fictional Companion action handling for acknowledgment, undo, skip and timed snooze using durable replay guards; no outbound medication reminders yet.
 - Prepare generic actionable Companion payloads and stable occurrence replacement/clear tags; keep medication dispatch disconnected until routing and durable cadence are verified.
+- Add internal account-scoped Companion actionable routing with explicit private targets; scheduler remains disconnected pending durability and compatibility tests.
+- Add journaled current-generation reminder attempt claims at the 15-minute default interval; no timer or transport hookup yet.
+- Connect timer-driven fictional personal reminders to committed claims and validated transport, with bounded submission and per-recipient freshness/rollover guards. Caregiver effects and clearing remain pending.
+- Connect journaled one-time fictional caregiver escalation at 30 minutes, independent of snooze; verify scoped parent confirmation and reload behavior.
+- Connect once-per-occurrence fictional caregiver skip and overdue acknowledgment updates to accepted phone/dashboard commands; preserve durable actions on failed submission.
+- Clear exact fictional personal reminder tags on accepted actions, send phone undo corrections only to the acknowledging account, and clear the original actor's correction on undo.
+- Add per-profile repeat interval, per-period escalation delays, escalation enablement, critical alerts and skip/resolution preferences using native options and approved defaults.
+- Add optional native Person/zone deferral with account-scoped presence, configurable fallback and location-specific actionable buttons.
+- Add configurable early acknowledgment and undo windows without historical schedule migration; evaluate dashboard command deadlines after serialization.
+- Track attempted notification tags in a bounded private journal ledger and clear obsolete rollover/correction tags before new timer sends.
+- Add pinned Core native mobile_app service compatibility coverage for local, cloud and disconnected routing without external delivery.
 - Native browser validation, actionable notification delivery, HAOS and minimum-version compatibility, Marketplace/HACS validation and real-data deployment remain outstanding.
 - Retain original blueprint and documentation; label original screenshots and publish native migration status separately.
 

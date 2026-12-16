@@ -14,7 +14,7 @@ HA Family Medication brings personal reminders, caregiver notifications and a sh
 
 The project is moving from the original blueprint and generated support bundle to a self-contained Home Assistant custom integration. The intended distribution channel is Home Assistant Marketplace, with HACS-compatible packaging. The existing blueprint preview is retained while the replacement is developed and validated.
 
-The native preview currently supports configuration for up to five fictional profiles, weekday/weekend schedules, mapped members and caregivers, durable state and schedule recovery, periodic reconciliation, and authenticated acknowledgment, undo, scoped profile discovery, status and recent history requests. A bundled replacement Lovelace card is under development; browser validation and mobile reminder delivery remain pending. Generic security warnings may be sent to configured devices of mapped active administrators. No real medication deployment or Marketplace listing is approved.
+The native preview currently supports configuration for up to five fictional profiles, weekday/weekend schedules, mapped members and caregivers, durable state and schedule recovery, periodic reconciliation, and authenticated acknowledgment, undo, scoped profile discovery, status and recent history requests. A bundled replacement Lovelace card is under development; browser validation remains pending. Fictional personal reminder delivery is under development, with critical test notifications possible on configured devices; caregiver escalation, resolution and skip follow-up are under development. Generic security warnings may be sent to configured devices of mapped active administrators. No real medication deployment or Marketplace listing is approved.
 
 Follow the [native integration progress and testing guide](docs/custom-integration-migration.md). The installation guide, screenshots and import badge below describe the original blueprint preview, not the replacement integration.
 
@@ -44,7 +44,7 @@ The goal is to reduce repetitive reminders and make follow-up easier, not to rep
 
 | Component | Purpose | Status |
 | --- | --- | --- |
-| Native custom integration | Native profile configuration, durable runtime and scoped command/status API | Fictional preview; dashboard UI and notification delivery pending |
+| Native custom integration | Native profile configuration, durable runtime and scoped command/status API | Fictional preview; dashboard UI and personal notification dispatch under test |
 | Original Home Assistant blueprint | Per-person automation blueprint, notification transport, state and history coordinator, and read-only profile sensors | Synthetic preview; Core CI tested |
 | Family dashboard | Shared status, acknowledgment, undo and recent history | Synthetic preview; Core CI tested |
 | iOS Companion App notifications | Personal reminders and caregiver follow-up with actionable controls | Synthetic notification tests passed; physical iOS validation pending |

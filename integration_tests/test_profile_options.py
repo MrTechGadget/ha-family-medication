@@ -238,3 +238,42 @@ async def test_reload_rejects_unrelated_schedule_mismatch(hass):
     from homeassistant.config_entries import ConfigEntryState
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert entry.options["profiles"] == [unrelated]
+
+
+async def test_notification_preferences_options_preserve_schedule_and_identity(hass):
+    from zoneinfo import ZoneInfo
+    from custom_components.ha_family_medication.profile_config import runtime_schedule
+    from custom_components.ha_family_medication.notification_preferences import preferences, DEFAULTS
+
+    profile = {"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"},
+               "ha_user_id": "fictional-user"}
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "preferences"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1"})
+    assert result["step_id"] == "notification_preferences"
+    values = {**DEFAULTS, "repeat_minutes": 0, "critical_alerts": False,
+              "escalation_morning": 45, "escalation_evening": 60}
+    result = await manager.async_configure(result["flow_id"], values)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    updated = entry.options["profiles"][0]
+    assert preferences(updated) == values
+    assert updated["ha_user_id"] == profile["ha_user_id"]
+    zone = ZoneInfo(hass.config.time_zone)
+    assert runtime_schedule(updated, zone) == runtime_schedule(profile, zone)
+
+
+async def test_location_options_keep_native_zone_ids(hass):
+    profile = {"profile_id": "p1", "periods": {"morning": "07:00", "evening": "20:00"}}
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SYNTHETIC_ONLY: True}, options={"profiles": [profile]})
+    entry.add_to_hass(hass)
+    hass.states.async_set("zone.fictional_home", "0", {"friendly_name": "Fictional home"})
+    manager = hass.config_entries.options
+    result = await manager.async_init(entry.entry_id)
+    result = await manager.async_configure(result["flow_id"], {"next_step_id": "locations"})
+    result = await manager.async_configure(result["flow_id"], {"profile_id": "p1"})
+    result = await manager.async_configure(result["flow_id"], {"location_zones": ["zone.fictional_home"]})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["profiles"][0] == {**profile, "location_zones": ["zone.fictional_home"]}
