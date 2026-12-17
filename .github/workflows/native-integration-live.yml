@@ -35,7 +35,9 @@ jobs:
       - name: Verify Testcontainers cleanup mode
         run: python -c "from testcontainers.core.config import testcontainers_config; assert testcontainers_config.ryuk_disabled, 'Expected Ryuk disabled on disposable CI runner'"
       - name: Test native integration and capture screenshots
-        run: python tools/live_native_ha_test.py --documentation-screenshots "$RUNNER_TEMP/native-doc-screenshots"
+        run: |
+          python tools/live_native_ha_test.py --documentation-screenshots "$RUNNER_TEMP/native-doc-screenshots" \
+            --diagnostics "$RUNNER_TEMP/native-live-diagnostics"
       - name: Upload native screenshot candidates
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -44,3 +46,11 @@ jobs:
           path: ${{ runner.temp }}/native-doc-screenshots/
           retention-days: 90
           if-no-files-found: error
+      - name: Upload synthetic browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-live-diagnostics-${{ github.sha }}
+          path: ${{ runner.temp }}/native-live-diagnostics/
+          retention-days: 7
+          if-no-files-found: warn

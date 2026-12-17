@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 import secrets
 import shutil
 import subprocess
@@ -28,6 +29,8 @@ FLOW = 'config/config_entries/flow'
 OPTIONS = 'config/config_entries/options/flow'
 DASHBOARD = '/native-medication-test/status'
 RESOURCE = '/ha_family_medication/family-medication-card.js'
+INTEGRATIONS_PAGE = '/config/integrations/dashboard'
+ADD_INTEGRATION = INTEGRATIONS_PAGE + '/add?domain=' + DOMAIN
 
 
 def api(client, method, path, **kwargs):
@@ -127,50 +130,92 @@ class Captures:
         (self.folder / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
 
-def browser_config(ha, captures):
+def browser_failure(page, diagnostics, stage):
+    """Capture only the synthetic UI and structural metadata, not auth/session data."""
+    if diagnostics is None:
+        return
+    # Diagnostics must never obscure the original test failure. Keep them
+    # separate from the successful, reviewable documentation candidates.
+    try:
+        diagnostics.mkdir(parents=True, exist_ok=True)
+        state = {'stage': stage, 'route': urlsplit(page.url).path if page else None}
+        (diagnostics / 'browser-failure.json').write_text(json.dumps(state, indent=2) + '\n')
+        if page is not None and not page.is_closed():
+            page.screenshot(path=str(diagnostics / 'browser-failure.png'),
+                            animations='disabled', timeout=10000)
+        print('Captured synthetic browser failure diagnostics: ' + stage, flush=True)
+    except Exception as error:
+        print('Unable to capture browser failure diagnostics: ' + type(error).__name__, flush=True)
+
+
+def browser_config(ha, captures, diagnostics=None):
     """Capture real HA integration setup and option menu, never the login screen."""
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
+        page = None
+        stage = 'config-authentication'
         try:
             page = browser.new_page(viewport={'width': 1440, 'height': 1050})
             inject_ha_token(page, ha.get_url(), ha.get_token())
-            # The current frontend's Add integration dialog initially shows
-            # categories/brands, not every custom integration. Use HA's own
-            # domain-specific add route (the same route used by My links).
-            page.goto(ha.get_url() + '/config/integrations/add?domain=' + DOMAIN)
+            # Core 2026.12.2 bundles frontend 20261125.5. The integration
+            # router mounts the dashboard under /dashboard; its child route
+            # /add opens the domain-specific confirmation. /integrations/add
+            # is not a registered page and never opens that dialog.
+            stage = 'config-add-route'
+            page.goto(ha.get_url() + ADD_INTEGRATION)
+            page.wait_for_url(lambda url: urlsplit(url).path == INTEGRATIONS_PAGE, timeout=60000)
+            stage = 'config-confirmation'
+            dialog = page.locator('dialog-box')
+            dialog.locator('#dialog-box-title').filter(has_text='HA Family Medication').wait_for(
+                state='visible', timeout=60000)
+            # HA's generic dialog uses a slotted ha-button; its native role
+            # and accessible name are implementation details of Web Awesome.
+            confirm = dialog.locator('ha-button[slot="primaryAction"]')
+            confirm.wait_for(state='visible', timeout=60000)
             with page.expect_response(
                     lambda r: r.request.method == 'POST'
-                    and r.url.endswith('/api/' + FLOW), timeout=60000) as started:
-                page.get_by_role('button', name='OK', exact=True).click(timeout=60000)
+                    and urlsplit(r.url).path == '/api/' + FLOW, timeout=60000) as started:
+                confirm.click(timeout=60000)
             require(started.value.ok, 'Browser config flow failed to start')
             flow = expect(started.value.json(), 'form', 'user')
-            consent = page.get_by_text('I understand this preview is for fictional data only', exact=True)
+            require(flow.get('handler') == DOMAIN, 'Browser started the wrong integration flow')
+            stage = 'config-consent'
+            consent = page.locator('dialog-data-entry-flow').get_by_text(
+                'I understand this preview is for fictional data only', exact=True)
             captures.capture(page, '01-native-consent.png', 'Native integration fictional data consent', consent)
             print('PASS: browser displayed actual native consent form', flush=True)
             # Explicitly abort the exact browser-started flow before API setup.
             # Closing a page alone does not guarantee HA aborts its flow.
+            stage = 'config-cancel-flow'
             api(ha, 'DELETE', FLOW + '/' + flow['flow_id'])
+        except Exception:
+            browser_failure(page, diagnostics, stage)
+            raise
         finally:
             browser.close()
 
 
-def browser_views(ha, parent, child, captures):
+def browser_views(ha, parent, child, captures, diagnostics=None):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
+        page = None
+        stage = 'installed-integration'
         try:
-            admin_page = browser.new_page(viewport={'width': 1440, 'height': 1050})
+            admin_page = page = browser.new_page(viewport={'width': 1440, 'height': 1050})
             inject_ha_token(admin_page, ha.get_url(), ha.get_token())
-            admin_page.goto(ha.get_url() + '/config/integrations/dashboard')
+            admin_page.goto(ha.get_url() + INTEGRATIONS_PAGE)
             link = admin_page.locator('a[href="/config/integrations/integration/' + DOMAIN + '"]')
             captures.capture(admin_page, '02-native-integration.png', 'Installed native integration', link)
+            stage = 'integration-options'
             link.click()
             # Configure is an icon button with an accessible label, not text.
             admin_page.locator('ha-config-entry-row').get_by_role(
                 'button', name='Configure', exact=True).click(timeout=60000)
-            menu = admin_page.get_by_text('Add profile', exact=True)
+            menu = admin_page.locator('dialog-data-entry-flow').get_by_text('Add profile', exact=True)
             captures.capture(admin_page, '03-native-options.png', 'Native profile configuration menu', menu)
             admin_page.close()
 
+            stage = 'caregiver-dashboard-due'
             page = browser.new_page(viewport={'width': 1280, 'height': 1000})
             inject_ha_token(page, parent.get_url(), parent.get_token())
             page.goto(parent.get_url() + DASHBOARD)
@@ -180,17 +225,22 @@ def browser_views(ha, parent, child, captures):
             section = card.locator('section').filter(has_text=PARENT)
             due = section.get_by_text('morning: Due', exact=False)
             captures.capture(page, '04-native-dashboard-due.png', 'Caregiver dashboard with two authorized fictional profiles', due)
-            section.get_by_role('button', name='Acknowledge morning', exact=False).first.click()
+            stage = 'caregiver-dashboard-acknowledge'
+            section.get_by_role('button', name='Acknowledge morning', exact=False).click()
             wait_for('browser acknowledgment persisted', lambda: view(parent, PARENT, 'taken'))
             captures.capture(page, '05-native-dashboard-history.png', 'Acknowledged morning and recent history', section.get_by_text('morning: Acknowledged', exact=False))
             require(view(child, CHILD, 'due'), 'Other profile changed during browser action')
-            mobile = browser.new_page(viewport={'width': 430, 'height': 932}, is_mobile=True, has_touch=True)
+            stage = 'child-mobile-dashboard'
+            mobile = page = browser.new_page(viewport={'width': 430, 'height': 932}, is_mobile=True, has_touch=True)
             inject_ha_token(mobile, child.get_url(), child.get_token())
             mobile.goto(child.get_url() + DASHBOARD)
             mobile_card = mobile.locator('ha-family-medication-card')
             captures.capture(mobile, '06-native-dashboard-mobile.png', 'Child scoped dashboard in narrow browser viewport',
                              mobile_card.get_by_text(CHILD, exact=True))
             require(mobile_card.get_by_text(PARENT, exact=True).count() == 0, 'Parent profile rendered for child')
+        except Exception:
+            browser_failure(page, diagnostics, stage)
+            raise
         finally:
             browser.close()
 
@@ -215,13 +265,13 @@ def fixture(config):
     return zone
 
 
-def exercise(ha, zone, captures):
+def exercise(ha, zone, captures, diagnostics=None):
     # Verify Core sees the installed custom integration before opening its UI.
     handlers = api(ha, 'GET', 'config/config_entries/flow_handlers')
     require(DOMAIN in handlers, 'Native integration is missing from HA config flow handlers')
     print('PASS: native integration discovered by Home Assistant', flush=True)
     # Start with actual native flow, verify refusal of absent consent.
-    browser_config(ha, captures)
+    browser_config(ha, captures, diagnostics)
     flow = api(ha, 'POST', FLOW, json={'handler': DOMAIN, 'show_advanced_options': False})
     expect(flow, 'form', 'user')
     denied = step(ha, FLOW, flow, {'synthetic_only': False})
@@ -269,7 +319,7 @@ def exercise(ha, zone, captures):
     wait_for('authorized WS acknowledgment', lambda: view(child, CHILD, 'taken'))
     require(command(parent, selection(parent, CHILD, 'undo')).ok, 'Caregiver undo rejected')
     wait_for('caregiver undo', lambda: view(child, CHILD, 'due'))
-    browser_views(ha, parent, child, captures)
+    browser_views(ha, parent, child, captures, diagnostics)
     # Reload through supported HA API and prove durable state survives.
     api(ha, 'POST', 'config/config_entries/entry/' + entry + '/reload')
     wait_for('native acknowledged state survives reload', lambda: view(parent, PARENT, 'taken'))
@@ -279,7 +329,7 @@ def exercise(ha, zone, captures):
     print('PASS: native synthetic live tests and six screenshot candidates', flush=True)
 
 
-def run(output):
+def run(output, diagnostics=None):
     subprocess.run(['docker', 'pull', 'ghcr.io/home-assistant/home-assistant:' + VERSION], check=True, timeout=600)
     temp = Path(tempfile.mkdtemp(prefix='family-native-live-'))
     config = temp / 'config'
@@ -289,7 +339,7 @@ def run(output):
         ha = HATestContainer(version=VERSION, config_path=config, password=secrets.token_urlsafe(32))
         ha.ports['8123'] = ('127.0.0.1', None)
         with ha:
-            exercise(ha, zone, captures)
+            exercise(ha, zone, captures, diagnostics)
     finally:
         if config.exists():
             subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0:0',
@@ -302,4 +352,7 @@ def run(output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--documentation-screenshots', type=Path, required=True)
-    run(parser.parse_args().documentation_screenshots)
+    parser.add_argument('--diagnostics', type=Path,
+                        help='Separate directory for failure-only synthetic browser screenshots')
+    args = parser.parse_args()
+    run(args.documentation_screenshots, args.diagnostics)
