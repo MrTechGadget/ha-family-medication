@@ -15,9 +15,10 @@ from zoneinfo import ZoneInfo
 
 from ha_testcontainer import HATestContainer
 from ha_testcontainer.visual import inject_ha_token
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect as browser_expect, sync_playwright
 
 from live_ha_test import create_family_user, require, wait_for, ws_result
+from live_screenshot_viewport import prepare_screenshot_target
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = '2026.12.2'
@@ -107,11 +108,9 @@ class Captures:
         folder.mkdir(parents=True, exist_ok=False)
 
     def capture(self, page, filename, caption, required):
-        required.wait_for(state='visible', timeout=60000)
-        required.scroll_into_view_if_needed()
-        bounds = required.bounding_box()
-        require(bounds and bounds['y'] >= 0 and bounds['y'] + bounds['height'] <= page.viewport_size['height'],
-                'Required screenshot content does not fit viewport')
+        prepare_screenshot_target(
+            required, page.viewport_size,
+            lambda target: browser_expect(target).to_be_in_viewport(ratio=0.99, timeout=10000))
         page.screenshot(path=str(self.folder / filename), animations='disabled')
         data = (self.folder / filename).read_bytes()
         digest = hashlib.sha256(data).hexdigest()
@@ -119,6 +118,7 @@ class Captures:
         self.rows.append({'file': filename, 'caption': caption,
                           'route': '/' + page.url.split('://', 1)[-1].partition('/')[2],
                           'viewport': page.viewport_size, 'sha256': digest})
+        print('PASS: captured ' + filename, flush=True)
 
     def finish(self):
         require(len(self.rows) == 6, 'Incomplete native documentation coverage')
@@ -211,8 +211,13 @@ def browser_views(ha, parent, child, captures, diagnostics=None):
             # Configure is an icon button with an accessible label, not text.
             admin_page.locator('ha-config-entry-row').get_by_role(
                 'button', name='Configure', exact=True).click(timeout=60000)
-            menu = admin_page.locator('dialog-data-entry-flow').get_by_text('Add profile', exact=True)
-            captures.capture(admin_page, '03-native-options.png', 'Native profile configuration menu', menu)
+            menu = admin_page.locator('dialog-data-entry-flow step-flow-menu')
+            # Validate both ends of the actual native options list. Capture
+            # the list container rather than an inner animated text label.
+            for label in ('Add profile', 'Remove profile'):
+                menu.get_by_text(label, exact=True).wait_for(state='visible', timeout=60000)
+            captures.capture(admin_page, '03-native-options.png', 'Native profile configuration menu',
+                             menu.locator('ha-list-base.options'))
             admin_page.close()
 
             stage = 'caregiver-dashboard-due'

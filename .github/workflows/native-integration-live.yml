@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'tools/live_native_ha_test.py'
+      - 'tools/live_screenshot_viewport.py'
+      - 'tests/test_live_screenshot_viewport.py'
       - 'tools/requirements-live-ha.txt'
       - '.github/workflows/native-integration-live.yml'
 permissions:
